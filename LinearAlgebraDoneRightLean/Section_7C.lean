@@ -185,7 +185,7 @@ theorem toMatrixOrthonormal_eq_diagonal {n : ℕ} {T : V →ₗ[𝕜] V}
 for {lit}`R ∈ ℒ(V, U)` into any other finite-dimensional inner product space. -/
 theorem adjoint_comp_self_isPositive {U : Type*} [NormedAddCommGroup U] [InnerProductSpace 𝕜 U]
     [FiniteDimensional 𝕜 U] (R : V →ₗ[𝕜] U) :
-    (R† ∘ₗ R).IsPositive := by
+    (R∗ ∘ₗ R).IsPositive := by
   constructor
   · intro x y
     simp only [LinearMap.comp_apply]
@@ -288,8 +288,8 @@ so {lit}`R² = R* R` ((e) ⟹ (f)). -/
 /-- (e) ⟹ (f): a self-adjoint square root {lit}`R` of {lit}`T` exhibits
 {lit}`T = R* R`. -/
 theorem adjoint_comp_self_eq_of_isSymmetric_isSquareRoot {T R : V →ₗ[𝕜] V}
-    (hR : R.IsSymmetric) (hRT : IsSquareRoot R T) : R† ∘ₗ R = T := by
-  have hadj : R† = R := by
+    (hR : R.IsSymmetric) (hRT : IsSquareRoot R T) : R∗ ∘ₗ R = T := by
+  have hadj : R∗ = R := by
     rw [← LinearMap.star_eq_adjoint]
     exact (LinearMap.isSymmetric_iff_isSelfAdjoint R).mp hR
   rw [hadj]
@@ -304,7 +304,7 @@ theorem tfae_isPositive (T : V →ₗ[𝕜] V) :
       HasNonnegDiagonalMatrix T,
       ∃ R : V →ₗ[𝕜] V, R.IsPositive ∧ IsSquareRoot R T,
       ∃ R : V →ₗ[𝕜] V, R.IsSymmetric ∧ IsSquareRoot R T,
-      ∃ R : V →ₗ[𝕜] V, R† ∘ₗ R = T].TFAE := by
+      ∃ R : V →ₗ[𝕜] V, R∗ ∘ₗ R = T].TFAE := by
   tfae_have 1 → 2 := fun hT => ⟨hT.isSymmetric, fun _ hμ => eigenvalue_nonneg hT hμ⟩
   tfae_have 2 → 3 := fun h =>
     hasNonnegDiagonalMatrix_of_eigenvalue_nonneg h.1 fun μ hμ => (h.2 μ hμ).1
@@ -612,14 +612,14 @@ theorem exercise_7C_7 (S T : V →ₗ[𝕜] V) (hS : S.IsPositive) (hSinv : Func
 
 /-- 7C.8 {lit}`T` is positive iff its pseudoinverse {lit}`T†` is positive. -/
 theorem exercise_7C_8 (T : V →ₗ[𝕜] V) :
-    T.IsPositive ↔ (LADR.Section_6C.pinv T).IsPositive := by
+    T.IsPositive ↔ T†.IsPositive := by
   sorry
 
 /-- 7C.9 If {lit}`T` is positive on {lit}`V` and {lit}`S ∈ ℒ(W, V)`, then
 {lit}`S* T S` is positive on {lit}`W`. -/
 theorem exercise_7C_9 {W : Type*} [NormedAddCommGroup W] [InnerProductSpace 𝕜 W]
     [FiniteDimensional 𝕜 W] (T : V →ₗ[𝕜] V) (hT : T.IsPositive) (S : W →ₗ[𝕜] V) :
-    (S† ∘ₗ T ∘ₗ S).IsPositive := by
+    (S∗ ∘ₗ T ∘ₗ S).IsPositive := by
   sorry
 
 /-- 7C.10 If {lit}`T` is positive, {lit}`Tv = w` and {lit}`Tw = v`, then
@@ -660,7 +660,7 @@ theorem exercise_7C_14 (T : V →ₗ[𝕜] V) (hT : T.IsPositive) {m : ℕ} (v :
 {lit}`T = A − B`, {lit}`√(T*T) = A + B`, and {lit}`AB = BA = 0`. -/
 theorem exercise_7C_15 (T : V →ₗ[𝕜] V) (hT : LinearMap.IsSymmetric T) :
     ∃ A B : V →ₗ[𝕜] V, A.IsPositive ∧ B.IsPositive ∧ T = A - B ∧
-      sqrt (T† ∘ₗ T) = A + B ∧ A ∘ₗ B = 0 ∧ B ∘ₗ A = 0 := by
+      sqrt (T∗ ∘ₗ T) = A + B ∧ A ∘ₗ B = 0 ∧ B ∘ₗ A = 0 := by
   sorry
 
 /-- 7C.16 For positive {lit}`T`, {lit}`null √T = null T` and
