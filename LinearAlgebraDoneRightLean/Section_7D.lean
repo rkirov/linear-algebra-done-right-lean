@@ -727,7 +727,7 @@ theorem eq_gramSchmidtNormed_of_span {m : ℕ} (v : Fin m → V) (hv : LinearInd
   rw [hea, inner_smul_left, hfv] at hp
   obtain ⟨x, hx, hxa⟩ := RCLike.pos_iff_exists_ofReal.mp hp
   have hta : a = ((x / ‖f‖ ^ 2 : ℝ) : 𝕜) := by
-    have hc : (starRingEnd 𝕜) a = ((x / ‖f‖ ^ 2 : ℝ) : 𝕜) := by
+    have hc : conj a =((x / ‖f‖ ^ 2 : ℝ) : 𝕜) := by
       have hne : ((‖f‖ ^ 2 : ℝ) : 𝕜) ≠ 0 := RCLike.ofReal_ne_zero.mpr (by positivity)
       rw [RCLike.ofReal_div, hxa, mul_div_cancel_right₀ _ hne]
     rw [← RCLike.conj_conj a, hc, RCLike.conj_ofReal]
@@ -983,9 +983,9 @@ theorem posDef_iff_toEuclideanLin {N : ℕ} (B : Matrix (Fin N) (Fin N) 𝕜) :
   refine and_congr_right fun hsym => ?_
   -- ⟨B x, x⟩ = ⟨x, B x⟩ = xᴴ B x, and it is real
   have hq : ∀ x : EuclideanSpace 𝕜 (Fin N),
-      ⟪B.toEuclideanLin x, x⟫_𝕜 = star (WithLp.ofLp x) ⬝ᵥ (B *ᵥ WithLp.ofLp x) := by
+      ⟪B.toEuclideanLin x, x⟫_𝕜 = ∑ i, conj (WithLp.ofLp x i) * (B *ᵥ WithLp.ofLp x) i := by
     intro x
-    rw [hsym]
+    rw [← LADR.Section_7C.conj_dotProduct, hsym]
     simp [PiLp.inner_apply, RCLike.inner_apply, dotProduct, Matrix.toLpLin_apply]
     exact Finset.sum_congr rfl fun _ _ => mul_comm _ _
   have him : ∀ x : EuclideanSpace 𝕜 (Fin N), RCLike.im ⟪B.toEuclideanLin x, x⟫_𝕜 = 0 := by
@@ -996,12 +996,14 @@ theorem posDef_iff_toEuclideanLin {N : ℕ} (B : Matrix (Fin N) (Fin N) 𝕜) :
   constructor
   · intro h x hx
     have := h (x := WithLp.ofLp x) (fun h0 => hx (by simpa using congrArg (WithLp.toLp 2) h0))
+    rw [LADR.Section_7C.conj_dotProduct] at this
     rw [hq]
     exact (RCLike.pos_iff.mp this).1
   · intro h x hx
     have h1 := h (WithLp.toLp 2 x) (fun h0 => hx (by simpa using congrArg WithLp.ofLp h0))
     have h2 := him (WithLp.toLp 2 x)
     rw [hq, WithLp.ofLp_toLp] at h1 h2
+    rw [LADR.Section_7C.conj_dotProduct]
     exact RCLike.pos_iff.mpr ⟨h1, h2⟩
 
 open scoped ComplexOrder in
@@ -1252,8 +1254,7 @@ theorem exercise_7D_10 {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ
     [FiniteDimensional ℂ E] (T : E →ₗ[ℂ] E) (hT : LinearMap.IsSymmetric T)
     (hnorm : ∀ v, ‖T v‖ ≤ ‖v‖) :
     (1 - T ∘ₗ T).IsPositive ∧
-      ∀ R : E →ₗ[ℂ] E, R.IsPositive → R ∘ₗ R = 1 - T ∘ₗ T →
-        T + Complex.I • R ∈ unitary (E →ₗ[ℂ] E) := by
+      T + Complex.I • LADR.Section_7C.sqrt (1 - T ∘ₗ T) ∈ unitary (E →ₗ[ℂ] E) := by
   sorry
 
 /-- 7D.11 {lit}`S` is unitary iff it maps the closed unit ball onto itself. -/

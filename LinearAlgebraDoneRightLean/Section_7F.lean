@@ -574,8 +574,7 @@ positive (its matrix in {lit}`e` is diagonal with nonnegative entries, 7.38) and
 {lit}`S eₖ = fFull k` makes {lit}`S` an isometry (it maps an orthonormal basis to
 an orthonormal basis) with {lit}`(S ∘ R) eₖ = sₖ fₖ = T eₖ`. -/
 theorem polarDecomposition (T : V →ₗ[𝕜] V) :
-    ∃ S R : V →ₗ[𝕜] V, Isometry S ∧ R.IsPositive ∧
-      R ∘ₗ R = T† ∘ₗ T ∧ T = S ∘ₗ R := by
+    ∃ S : V →ₗ[𝕜] V, Isometry S ∧ T = S ∘ₗ sqrt (T† ∘ₗ T) := by
   -- Axler's `√(T* T)`: the operator `R v = s₁⟨v, e₁⟩e₁ + ⋯`, i.e. `R eₖ = sₖ eₖ`.
   set R := (svdBasis T).toBasis.constr 𝕜
     (fun i => (singularValues T i : 𝕜) • svdBasis T i) with hRdef
@@ -608,7 +607,9 @@ theorem polarDecomposition (T : V →ₗ[𝕜] V) :
     rw [isometry_iff_orthonormal_image (svdBasis T) S]
     simp only [hSe]
     exact fFull.orthonormal
-  refine ⟨S, R, hSiso, hRpos, hRR, ?_⟩
+  -- by 7.39, `R` is `√(T* T)`
+  rw [← eq_sqrt (adjoint_comp_self_isPositive T) hRpos hRR]
+  refine ⟨S, hSiso, ?_⟩
   apply (svdBasis T).toBasis.ext
   intro i
   simp only [OrthonormalBasis.coe_toBasis, LinearMap.comp_apply]
@@ -622,12 +623,11 @@ theorem polarDecomposition (T : V →ₗ[𝕜] V) :
     exact svdBasis_image_eq T i
 
 /-- 7.93 packaged with the unitary predicate: for {lit}`T ∈ ℒ(V)` there is a
-unitary {lit}`S` and positive {lit}`R = √(T* T)` with {lit}`T = S ∘ R`. -/
+unitary {lit}`S` with {lit}`T = S √(T* T)`. -/
 theorem polarDecomposition_unitary (T : V →ₗ[𝕜] V) :
-    ∃ S R : V →ₗ[𝕜] V, S ∈ unitary (V →ₗ[𝕜] V) ∧ R.IsPositive ∧
-      R ∘ₗ R = T† ∘ₗ T ∧ T = S ∘ₗ R := by
-  obtain ⟨S, R, hS, hRpos, hRR, hT⟩ := polarDecomposition T
-  exact ⟨S, R, (mem_unitary_iff_isometry S).mpr hS, hRpos, hRR, hT⟩
+    ∃ S : V →ₗ[𝕜] V, S ∈ unitary (V →ₗ[𝕜] V) ∧ T = S ∘ₗ sqrt (T† ∘ₗ T) := by
+  obtain ⟨S, hS, hT⟩ := polarDecomposition T
+  exact ⟨S, (mem_unitary_iff_isometry S).mpr hS, hT⟩
 
 /-! # Operators Applied to Ellipsoids and Parallelepipeds -/
 
@@ -938,10 +938,9 @@ theorem exercise_7F_11 {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ
         0 < opNorm (T - S) ∧ opNorm (T - S) < ε := by
   sorry
 
-/-- 7F.12 For a positive operator {lit}`T` with positive square root {lit}`R`,
-{lit}`‖R‖ = √‖T‖`. -/
-theorem exercise_7F_12 {T R : V →ₗ[𝕜] V} (hT : T.IsPositive) (hR : R.IsPositive)
-    (hRT : R ∘ₗ R = T) : opNorm R = Real.sqrt (opNorm T) := by
+/-- 7F.12 For a positive operator {lit}`T`, {lit}`‖√T‖ = √‖T‖`. -/
+theorem exercise_7F_12 {T : V →ₗ[𝕜] V} (hT : T.IsPositive) :
+    opNorm (sqrt T) = Real.sqrt (opNorm T) := by
   sorry
 
 /-- 7F.13 For positive operators {lit}`S, T`,
@@ -961,9 +960,9 @@ theorem exercise_7F_14 (U W' : Submodule 𝕜 V)
 {lit}`S` with {lit}`T = S√(T*T)` (polar decomposition). -/
 theorem exercise_7F_15 (T : EuclideanSpace 𝕜 (Fin 3) →ₗ[𝕜] EuclideanSpace 𝕜 (Fin 3))
     (hT : ∀ z : EuclideanSpace 𝕜 (Fin 3), T z = !₂[z 2, 2 * z 0, 3 * z 1]) :
-    ∃ S R : EuclideanSpace 𝕜 (Fin 3) →ₗ[𝕜] EuclideanSpace 𝕜 (Fin 3),
-      S ∈ unitary (EuclideanSpace 𝕜 (Fin 3) →ₗ[𝕜] EuclideanSpace 𝕜 (Fin 3)) ∧ R.IsPositive ∧
-        R ∘ₗ R = T† ∘ₗ T ∧ T = S ∘ₗ R := by
+    ∃ S : EuclideanSpace 𝕜 (Fin 3) →ₗ[𝕜] EuclideanSpace 𝕜 (Fin 3),
+      S ∈ unitary (EuclideanSpace 𝕜 (Fin 3) →ₗ[𝕜] EuclideanSpace 𝕜 (Fin 3)) ∧
+        T = S ∘ₗ sqrt (T† ∘ₗ T) := by
   sorry
 
 /-- 7F.16 If {lit}`S` is positive invertible, there is {lit}`δ > 0` such that every
@@ -1037,17 +1036,15 @@ theorem exercise_7F_24 (T : V ≃ₗ[𝕜] V) :
 /-- 7F.25 For {lit}`T v = ⟨v, u⟩ x` with {lit}`u ≠ 0`,
 {lit}`√(T*T) v = (‖x‖/‖u‖) ⟨v, u⟩ u`. -/
 theorem exercise_7F_25 (u x : V) (hu : u ≠ 0) (T : V →ₗ[𝕜] V)
-    (hT : ∀ v, T v = ⟪u, v⟫_𝕜 • x) (R : V →ₗ[𝕜] V) (hR : R.IsPositive)
-    (hRT : R ∘ₗ R = T† ∘ₗ T) (v : V) :
-    R v = ((((‖x‖ / ‖u‖ : ℝ) : 𝕜)) * ⟪u, v⟫_𝕜) • u := by
+    (hT : ∀ v, T v = ⟪u, v⟫_𝕜 • x) (v : V) :
+    sqrt (T† ∘ₗ T) v =((((‖x‖ / ‖u‖ : ℝ) : 𝕜)) * ⟪u, v⟫_𝕜) • u := by
   sorry
 
 /-- 7F.26 {lit}`T` is invertible iff there is a unique unitary {lit}`S` with
 {lit}`T = S√(T*T)`. -/
 theorem exercise_7F_26 (T : V →ₗ[𝕜] V) :
     Function.Bijective T ↔
-      ∃! S : V →ₗ[𝕜] V, S ∈ unitary (V →ₗ[𝕜] V) ∧ ∃ R : V →ₗ[𝕜] V, R.IsPositive ∧
-        R ∘ₗ R = T† ∘ₗ T ∧ T = S ∘ₗ R := by
+      ∃! S : V →ₗ[𝕜] V, S ∈ unitary (V →ₗ[𝕜] V) ∧ T = S ∘ₗ sqrt (T† ∘ₗ T) := by
   sorry
 
 /-- 7F.27 The unitary {lit}`S v = ∑ ⟨v, eₖ⟩ fₖ` from an SVD of {lit}`T` is unitary
@@ -1061,10 +1058,9 @@ theorem exercise_7F_27 {n : ℕ} (T : V →ₗ[𝕜] V) (e f : Fin n → V) (s :
   sorry
 
 /-- 7F.28 A "right" polar decomposition: {lit}`T = √(T T*) ∘ S` for a unitary
-{lit}`S`. Here {lit}`R` is the positive square root of {lit}`T T*`. -/
+{lit}`S`. -/
 theorem exercise_7F_28 (T : V →ₗ[𝕜] V) :
-    ∃ S R : V →ₗ[𝕜] V, S ∈ unitary (V →ₗ[𝕜] V) ∧ R.IsPositive ∧
-      R ∘ₗ R = T ∘ₗ T† ∧ T = R ∘ₗ S := by
+    ∃ S : V →ₗ[𝕜] V, S ∈ unitary (V →ₗ[𝕜] V) ∧ T = sqrt (T ∘ₗ T†) ∘ₗ S := by
   sorry
 
 /-- 7F.29(a) There is a unitary {lit}`S` with {lit}`T T* = S (T* T) S*`. -/
@@ -1081,18 +1077,19 @@ theorem exercise_7F_29b (T : V →ₗ[𝕜] V) :
   sorry
 
 /-- 7F.30 Uniqueness of the positive factor: if {lit}`S` is unitary, {lit}`R` is
-positive, and {lit}`T = S R`, then {lit}`R = √(T* T)`, i.e. {lit}`R ∘ R = T* T`. -/
+positive, and {lit}`T = S R`, then {lit}`R = √(T* T)`. -/
 theorem exercise_7F_30 {T S R : V →ₗ[𝕜] V} (hS : S ∈ unitary (V →ₗ[𝕜] V)) (hR : R.IsPositive)
-    (hT : T = S ∘ₗ R) : R ∘ₗ R = T† ∘ₗ T := by
+    (hT : T = S ∘ₗ R) : R = sqrt (T† ∘ₗ T) := by
   sorry
 
 /-- 7F.31 Over {lit}`ℂ`, a normal {lit}`T` has a polar decomposition {lit}`T = SR`
 where {lit}`S` and {lit}`R = √(T*T)` are simultaneously diagonalizable. -/
 theorem exercise_7F_31 {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ E]
     [FiniteDimensional ℂ E] (T : E →ₗ[ℂ] E) (hN : IsStarNormal T) :
-    ∃ (S R : E →ₗ[ℂ] E) (m : ℕ) (b : OrthonormalBasis (Fin m) ℂ E),
-      S ∈ unitary (E →ₗ[ℂ] E) ∧ R.IsPositive ∧ R ∘ₗ R = T† ∘ₗ T ∧ T = S ∘ₗ R ∧
-        (∀ i, ∃ μ : ℂ, S (b i) = μ • b i) ∧ (∀ i, ∃ ν : ℂ, R (b i) = ν • b i) := by
+    ∃ (S : E →ₗ[ℂ] E) (m : ℕ) (b : OrthonormalBasis (Fin m) ℂ E),
+      S ∈ unitary (E →ₗ[ℂ] E) ∧ T = S ∘ₗ sqrt (T† ∘ₗ T) ∧
+        (∀ i, ∃ μ : ℂ, S (b i) = μ • b i) ∧
+        (∀ i, ∃ ν : ℂ, sqrt (T† ∘ₗ T) (b i) = ν • b i) := by
   sorry
 
 /-- 7F.32 For {lit}`T ≠ 0` with positive singular values {lit}`s₁, …, sₘ`, there

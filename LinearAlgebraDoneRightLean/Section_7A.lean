@@ -821,23 +821,24 @@ theorem exercise_7A_8 {m n : ℕ} (A : Matrix (Fin m) (Fin n) 𝕜) :
   -- Hence A.transpose.rank = A.conj.rank = rank range T† = rank range T (by 7b)
   -- Conjugating every entry does not change the rank: v ↦ conj v is a
   -- conjugate-linear bijection carrying range B onto range (conj B).
-  have hconj : ∀ {k l : ℕ} (B : Matrix (Fin k) (Fin l) 𝕜), (B.map star).rank = B.rank := by
+  have hconj : ∀ {k l : ℕ} (B : Matrix (Fin k) (Fin l) 𝕜), (B.map conj).rank = B.rank := by
     intro k l B
     -- (conj C)(conj v) = conj (C v), so conj maps range C into range (conj C)
     have hmem : ∀ (C : Matrix (Fin k) (Fin l) 𝕜) (y : Fin k → 𝕜),
-        y ∈ LinearMap.range C.mulVecLin → star y ∈ LinearMap.range (C.map star).mulVecLin := by
+        y ∈ LinearMap.range C.mulVecLin →
+          (fun i => conj (y i)) ∈ LinearMap.range (C.map conj).mulVecLin := by
       rintro C y ⟨v, rfl⟩
-      exact ⟨star v, by ext i; simp [Matrix.mulVec, dotProduct, star_sum]⟩
-    have hBB : (B.map star).map star = B := by ext; simp
-    let j : LinearMap.range B.mulVecLin ≃+ LinearMap.range (B.map star).mulVecLin :=
-      { toFun y := ⟨star y.1, hmem B y.1 y.2⟩
-        invFun y := ⟨star y.1, by have := hmem _ y.1 y.2; rwa [hBB] at this⟩
-        left_inv y := by simp
-        right_inv y := by simp
-        map_add' x y := by ext1; simp }
-    have := rank_eq_of_equiv_equiv (starRingEnd 𝕜) j
+      exact ⟨fun i => conj (v i), by ext i; simp [Matrix.mulVec, dotProduct]⟩
+    have hBB : (B.map conj).map conj = B := by ext; simp
+    let j : LinearMap.range B.mulVecLin ≃+ LinearMap.range (B.map conj).mulVecLin :=
+      { toFun y := ⟨fun i => conj (y.1 i), hmem B y.1 y.2⟩
+        invFun y := ⟨fun i => conj (y.1 i), by have := hmem _ y.1 y.2; rwa [hBB] at this⟩
+        left_inv y := by ext; simp
+        right_inv y := by ext; simp
+        map_add' x y := by ext; simp }
+    have := rank_eq_of_equiv_equiv (conj : 𝕜 →+* 𝕜) j
       (Function.Involutive.bijective (fun a => by simp))
-      (fun r y => by ext1; simp [j, star_smul])
+      (fun r y => by ext; simp [j])
     exact (congrArg Cardinal.toNat this).symm
   -- The matrix of T† (standard orthonormal bases) is Aᴴ, by 7.9.
   let b := EuclideanSpace.basisFun (Fin n) 𝕜
@@ -1428,11 +1429,12 @@ theorem exercise_7A_20 (P : V →ₗ[𝕜] V) (hP : P ∘ₗ P = P) :
         OrthonormalBasis.coe_toBasis, OrthonormalBasis.repr_apply_apply, ContinuousLinearMap.coe_coe,
         hPb, inner_smul_right, orthonormal_iff_ite.mp b.orthonormal, Matrix.diagonal_apply]
       split_ifs with h <;> simp [h]
-    have hd : star d = d := by
-      funext j; simp only [Pi.star_apply, d]; split_ifs <;> simp
+    have hd : (fun j => conj (d j)) = d := by
+      funext j; simp only [d]; split_ifs <;> simp
     rw [isSelfAdjoint_iff]
     apply (LinearMap.toMatrix b.toBasis b.toBasis).injective
-    rw [toMatrix_adjoint_eq_conjTranspose, hM, Matrix.diagonal_conjTranspose, hd]
+    rw [toMatrix_adjoint_eq_conjTranspose, hM, Matrix.diagonal_conjTranspose]
+    exact congrArg Matrix.diagonal hd
   tfae_finish
 
 /-- 7A.21 For the differentiation operator {lit}`D p = p′` on {lit}`𝒫₈(ℝ)`, no
@@ -1534,7 +1536,7 @@ theorem exercise_7A_23 {T : V →ₗ[𝕜] V} (hT : IsStarNormal T) {v w : V}
 minimal polynomial of {lit}`T*` has the conjugated coefficients — i.e. it is
 {lit}`(minpoly T)` with {lit}`conj` applied to each coefficient. -/
 theorem exercise_7A_24 (T : V →ₗ[𝕜] V) :
-    minpoly 𝕜 T† = (minpoly 𝕜 T).map (starRingEnd 𝕜) := by
+    minpoly 𝕜 T† = (minpoly 𝕜 T).map conj := by
   -- p(T) = 0 iff ⟨pT v, w⟩ = 0 for all v, w iff
   -- ⟨v, p(T)† w⟩ = 0 for all v,w, where p(T)† is map conj to p coeffs.
   -- iff p(T)† = 0
@@ -1550,29 +1552,29 @@ theorem exercise_7A_24 (T : V →ₗ[𝕜] V) :
       rw [pow_succ, Module.End.mul_eq_comp, adjoint_comp, ih, ← Module.End.mul_eq_comp,
         ← pow_succ']
   have key : ∀ (S : V →ₗ[𝕜] V) (p : Polynomial 𝕜),
-      (Polynomial.aeval S p)† = Polynomial.aeval S† (p.map (starRingEnd 𝕜)) := by
+      (Polynomial.aeval S p)† = Polynomial.aeval S† (p.map conj) := by
     intro S p
     induction p using Polynomial.induction_on' with
     | add p q hp hq => rw [map_add, adjoint_add, hp, hq, Polynomial.map_add, map_add]
     | monomial n a =>
       rw [Polynomial.map_monomial, Polynomial.aeval_monomial, Polynomial.aeval_monomial,
         ← Algebra.smul_def, ← Algebra.smul_def, adjoint_smul, hpow]
-  have hconj : ∀ p : Polynomial 𝕜, (p.map (starRingEnd 𝕜)).map (starRingEnd 𝕜) = p := by
+  have hconj : ∀ p : Polynomial 𝕜, (p.map conj).map conj = p := by
     intro p; ext n; simp
   -- so p̄ kills T† exactly when p kills T
   have hiff : ∀ p : Polynomial 𝕜,
-      Polynomial.aeval T† (p.map (starRingEnd 𝕜)) = 0 ↔ Polynomial.aeval T p = 0 := by
+      Polynomial.aeval T† (p.map conj) = 0 ↔ Polynomial.aeval T p = 0 := by
     intro p
     rw [← key, show (Polynomial.aeval T p)† = 0 ↔ Polynomial.aeval T p = 0 from
       ⟨fun h => by rw [← adjoint_adjoint (Polynomial.aeval T p), h, map_zero], fun h => by
         rw [h, map_zero]⟩]
-  have hmon := (minpoly.monic (Algebra.IsIntegral.isIntegral (R := 𝕜) T)).map (starRingEnd 𝕜)
+  have hmon := (minpoly.monic (Algebra.IsIntegral.isIntegral (R := 𝕜) T)).map conj
   refine (minpoly.unique 𝕜 T† hmon ((hiff _).mpr (minpoly.aeval 𝕜 T)) fun q hq hq0 => ?_).symm
   -- minimality: if q kills T†, then q̄ kills T, so deg minpoly T ≤ deg q̄ = deg q
   rw [Polynomial.degree_map]
-  have hq' : Polynomial.aeval T (q.map (starRingEnd 𝕜)) = 0 := by
+  have hq' : Polynomial.aeval T (q.map conj) = 0 := by
     rw [← hiff, hconj]; exact hq0
-  have := minpoly.min 𝕜 T (hq.map (starRingEnd 𝕜)) hq'
+  have := minpoly.min 𝕜 T (hq.map conj) hq'
   rwa [Polynomial.degree_map] at this
 
 /-- 7A.25 {lit}`T` is diagonalizable iff {lit}`T*` is diagonalizable, using the
@@ -1586,20 +1588,20 @@ theorem exercise_7A_25 (T : V →ₗ[𝕜] V) :
   -- so the roots are conjugated, but distinct split of one implies
   -- distinct split of the other and vice versa.
   have hconj : ∀ s : Finset 𝕜,
-      (∏ a ∈ s, (Polynomial.X - Polynomial.C a)).map (starRingEnd 𝕜) =
-        ∏ a ∈ s.image (starRingEnd 𝕜), (Polynomial.X - Polynomial.C a) := by
+      (∏ a ∈ s, (Polynomial.X - Polynomial.C a)).map conj =
+        ∏ a ∈ s.image conj, (Polynomial.X - Polynomial.C a) := by
     intro s
-    rw [Polynomial.map_prod, Finset.prod_image fun a _ b _ h => (starRingEnd 𝕜).injective h]
+    rw [Polynomial.map_prod, Finset.prod_image fun a _ b _ h => (conj : 𝕜 →+* 𝕜).injective h]
     simp [Polynomial.map_sub]
-  have hT : minpoly 𝕜 T = (minpoly 𝕜 T†).map (starRingEnd 𝕜) := by
+  have hT : minpoly 𝕜 T = (minpoly 𝕜 T†).map conj := by
     rw [exercise_7A_24]; ext n; simp
   rw [Section_5D.isDiagonalizable_iff_minpoly_eq_prod_distinct,
     Section_5D.isDiagonalizable_iff_minpoly_eq_prod_distinct]
   constructor
   · rintro ⟨s, hs⟩
-    exact ⟨s.image (starRingEnd 𝕜), by rw [exercise_7A_24, hs, hconj]⟩
+    exact ⟨s.image conj, by rw [exercise_7A_24, hs, hconj]⟩
   · rintro ⟨s, hs⟩
-    exact ⟨s.image (starRingEnd 𝕜), by rw [hT, hs, hconj]⟩
+    exact ⟨s.image conj, by rw [hT, hs, hconj]⟩
 
 /-- The adjoint of {lit}`T v = ⟨v, u⟩ x` is {lit}`T* w = ⟨w, x⟩ u` (used in 7A.26). -/
 theorem adjoint_rankOne {u x : V} {T : V →ₗ[𝕜] V} (hT : ∀ v, T v = ⟪u, v⟫_𝕜 • x)

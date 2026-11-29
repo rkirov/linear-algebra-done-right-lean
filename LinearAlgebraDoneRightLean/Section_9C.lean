@@ -652,12 +652,12 @@ theorem exercise_9C_13 {V : Type*} [AddCommGroup V] [Module ℂ V] [Finite ℂ V
         (-1) ^ (finrank ℂ V - 1) * (LinearMap.charpoly T).roots.esymm (finrank ℂ V - 1) := by
   sorry
 
-/-- 9C.14 For a positive operator {lit}`T` with positive square root {lit}`R`,
-{lit}`det √T = √(det T)`. -/
+/-- 9C.14 For a positive operator {lit}`T`, {lit}`det √T = √(det T)`. -/
 theorem exercise_9C_14 {𝕜 E : Type*} [RCLike 𝕜] [NormedAddCommGroup E]
-    [InnerProductSpace 𝕜 E] [FiniteDimensional 𝕜 E] (T R : E →ₗ[𝕜] E)
-    (hT : T.IsPositive) (hR : R.IsPositive) (hRT : R ∘ₗ R = T) :
-    LinearMap.det R = ((Real.sqrt (RCLike.re (LinearMap.det T)) : ℝ) : 𝕜) := by
+    [InnerProductSpace 𝕜 E] [FiniteDimensional 𝕜 E] (T : E →ₗ[𝕜] E)
+    (hT : T.IsPositive) :
+    LinearMap.det (LADR.Section_7C.sqrt T) =
+      ((Real.sqrt (RCLike.re (LinearMap.det T)) : ℝ) : 𝕜) := by
   sorry
 
 /-- 9C.15 Via the polar decomposition, {lit}`|det T| = √(det(T*T))`. -/
