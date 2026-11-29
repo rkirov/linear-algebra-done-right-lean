@@ -895,7 +895,7 @@ theorem exercise_7A_23 {T : V →ₗ[𝕜] V} (hT : IsStarNormal T) {v w : V}
 minimal polynomial of {lit}`T*` has the conjugated coefficients — i.e. it is
 {lit}`(minpoly T)` with {lit}`conj` applied to each coefficient. -/
 theorem exercise_7A_24 (T : V →ₗ[𝕜] V) :
-    minpoly 𝕜 T† = (minpoly 𝕜 T).map (starRingEnd 𝕜) := by
+    minpoly 𝕜 T† = (minpoly 𝕜 T).map conj := by
   sorry
 
 /-- 7A.25 {lit}`T` is diagonalizable iff {lit}`T*` is diagonalizable, using the

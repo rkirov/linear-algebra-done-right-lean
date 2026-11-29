@@ -181,8 +181,10 @@ theorem toMatrixOrthonormal_eq_diagonal {n : ℕ} {T : V →ₗ[𝕜] V}
   · simp
   · simp [hji]
 
-/-- {lit}`R* R` is always a positive operator (7.38 (f) ⟹ (a)). -/
-theorem adjoint_comp_self_isPositive (R : V →ₗ[𝕜] V) :
+/-- {lit}`R* R` is always a positive operator (7.38 (f) ⟹ (a)). The same proof works
+for {lit}`R ∈ ℒ(V, U)` into any other finite-dimensional inner product space. -/
+theorem adjoint_comp_self_isPositive {U : Type*} [NormedAddCommGroup U] [InnerProductSpace 𝕜 U]
+    [FiniteDimensional 𝕜 U] (R : V →ₗ[𝕜] U) :
     (R† ∘ₗ R).IsPositive := by
   constructor
   · intro x y
@@ -391,6 +393,28 @@ theorem positive_sqrt_unique {T R S : V →ₗ[𝕜] V} (hR : R.IsPositive) (hRT
   have hwS : (S ∘ₗ S) (b i) = ((μ i : ℝ) : 𝕜) • b i := by rw [hST]; exact hTb i
   rw [sqrt_eigenvector hR (hμnn i) hwR, sqrt_eigenvector hS (hμnn i) hwS]
 
+open Classical in
+/-- 7.40 Notation {lit}`√T`: for a positive operator {lit}`T`, the unique positive square
+root of {lit}`T` (which exists by 7.38 and is unique by 7.39). On operators that are not
+positive it is defined to be {lit}`0`. -/
+noncomputable def sqrt (T : V →ₗ[𝕜] V) : V →ₗ[𝕜] V :=
+  if h : T.IsPositive then (exists_positive_sqrt h).choose else 0
+
+/-- {lit}`√T` is positive. -/
+theorem sqrt_isPositive {T : V →ₗ[𝕜] V} (hT : T.IsPositive) : (sqrt T).IsPositive := by
+  rw [sqrt, dif_pos hT]
+  exact (exists_positive_sqrt hT).choose_spec.1
+
+/-- {lit}`√T √T = T`. -/
+theorem sqrt_comp_sqrt {T : V →ₗ[𝕜] V} (hT : T.IsPositive) : sqrt T ∘ₗ sqrt T = T := by
+  rw [sqrt, dif_pos hT]
+  exact (exists_positive_sqrt hT).choose_spec.2
+
+/-- 7.39 restated with {lit}`√T`: any positive square root of {lit}`T` is {lit}`√T`. -/
+theorem eq_sqrt {T R : V →ₗ[𝕜] V} (hT : T.IsPositive) (hR : R.IsPositive) (hRT : R ∘ₗ R = T) :
+    R = sqrt T :=
+  positive_sqrt_unique hR hRT (sqrt_isPositive hT) (sqrt_comp_sqrt hT)
+
 /-! 7.41 Example: square roots of positive operators
 
 Axler works out two operators on {lit}`𝐑²` with the usual Euclidean inner
@@ -537,32 +561,42 @@ theorem exercise_7C_1 (T : V →ₗ[𝕜] V) (hT : T.IsPositive) (hnT : (-T).IsP
     T = 0 := by
   sorry
 
+/-- Mathlib writes the quadratic form {lit}`⟨Ax, x⟩` of a matrix as {lit}`star x ⬝ᵥ A x`,
+where {lit}`star x` is the vector of complex conjugates; this unfolds it to
+{lit}`∑ conj(xᵢ) (Ax)ᵢ`, the form Axler uses. -/
+theorem conj_dotProduct {ι : Type*} [Fintype ι] (x v : ι → 𝕜) :
+    star x ⬝ᵥ v = ∑ i, conj (x i) * v i := by
+  simp [dotProduct, RCLike.star_def]
+
+open scoped ComplexOrder in
 /-- 7C.2 The tridiagonal operator on {lit}`𝔽⁴` with matrix
 {lit}`[[2,−1,0,0],[−1,2,−1,0],[0,−1,2,−1],[0,0,−1,2]]` is an invertible positive
 operator (its matrix is positive definite). -/
 theorem exercise_7C_2 :
     (Matrix.of ![![2, -1, 0, 0], ![-1, 2, -1, 0], ![0, -1, 2, -1], ![0, 0, -1, 2]] :
-      Matrix (Fin 4) (Fin 4) ℝ).PosDef := by
+      Matrix (Fin 4) (Fin 4) 𝕜).PosDef := by
   sorry
 
+open scoped ComplexOrder in
 /-- 7C.3 The operator on {lit}`𝔽ⁿ` whose matrix is all {lit}`1`s is a positive
 operator (its matrix is positive semidefinite). -/
 theorem exercise_7C_3 {n : ℕ} :
-    (Matrix.of (fun _ _ => 1) : Matrix (Fin n) (Fin n) ℝ).PosSemidef := by
+    (Matrix.of (fun _ _ => 1) : Matrix (Fin n) (Fin n) 𝕜).PosSemidef := by
   sorry
 
+open scoped ComplexOrder in
 /-- 7C.4 For {lit}`n > 1` there is an {lit}`n×n` Hermitian matrix with all entries
 positive whose operator is not positive. -/
 theorem exercise_7C_4 {n : ℕ} (hn : 1 < n) :
-    ∃ A : Matrix (Fin n) (Fin n) ℝ,
+    ∃ A : Matrix (Fin n) (Fin n) 𝕜,
       (∀ i j, 0 < A i j) ∧ A.IsHermitian ∧ ¬ A.PosSemidef := by
   sorry
 
 /-- 7C.5 A self-adjoint {lit}`T` is positive iff for every orthonormal basis, all
-diagonal entries {lit}`⟨T eₖ, eₖ⟩` of its matrix are nonnegative. -/
+diagonal entries of its matrix {lit}`ℳ(T, (e₁, …, eₙ))` are nonnegative. -/
 theorem exercise_7C_5 (T : V →ₗ[𝕜] V) (hT : LinearMap.IsSymmetric T) :
     T.IsPositive ↔ ∀ (n : ℕ) (e : OrthonormalBasis (Fin n) 𝕜 V) (i : Fin n),
-      0 ≤ RCLike.re ⟪e i, T (e i)⟫_𝕜 := by
+      0 ≤ RCLike.re (LinearMap.toMatrixOrthonormal e T i i) := by
   sorry
 
 /-- 7C.6 The sum of two positive operators is positive. -/
@@ -602,7 +636,7 @@ theorem exercise_7C_11 (T : V →ₗ[𝕜] V) (hT : T.IsPositive) (U : Submodule
 
 /-- 7C.12 If {lit}`T` is positive, then {lit}`Tᵏ` is positive for every positive
 integer {lit}`k`. -/
-theorem exercise_7C_12 (T : V →ₗ[𝕜] V) (hT : T.IsPositive) (k : ℕ) (hk : 0 < k) :
+theorem exercise_7C_12 (T : V →ₗ[𝕜] V) (hT : T.IsPositive) (k : ℕ) :
     (T ^ k).IsPositive := by
   sorry
 
@@ -623,25 +657,23 @@ theorem exercise_7C_14 (T : V →ₗ[𝕜] V) (hT : T.IsPositive) {m : ℕ} (v :
   sorry
 
 /-- 7C.15 For self-adjoint {lit}`T` there exist positive {lit}`A, B` with
-{lit}`T = A − B`, {lit}`(A + B)² = T*T` (so {lit}`A + B = √(T*T)`), and
-{lit}`AB = BA = 0`. -/
+{lit}`T = A − B`, {lit}`√(T*T) = A + B`, and {lit}`AB = BA = 0`. -/
 theorem exercise_7C_15 (T : V →ₗ[𝕜] V) (hT : LinearMap.IsSymmetric T) :
     ∃ A B : V →ₗ[𝕜] V, A.IsPositive ∧ B.IsPositive ∧ T = A - B ∧
-      (A + B) ∘ₗ (A + B) = T† ∘ₗ T ∧ A ∘ₗ B = 0 ∧ B ∘ₗ A = 0 := by
+      sqrt (T† ∘ₗ T) = A + B ∧ A ∘ₗ B = 0 ∧ B ∘ₗ A = 0 := by
   sorry
 
-/-- 7C.16 For positive {lit}`T` with positive square root {lit}`R` ({lit}`R² = T`),
-{lit}`null R = null T` and {lit}`range R = range T`. -/
-theorem exercise_7C_16 (T R : V →ₗ[𝕜] V) (hT : T.IsPositive) (hR : R.IsPositive)
-    (hRT : R ∘ₗ R = T) :
-    LinearMap.ker R = LinearMap.ker T ∧ LinearMap.range R = LinearMap.range T := by
+/-- 7C.16 For positive {lit}`T`, {lit}`null √T = null T` and
+{lit}`range √T = range T`. -/
+theorem exercise_7C_16 (T : V →ₗ[𝕜] V) (hT : T.IsPositive) :
+    LinearMap.ker (sqrt T) = LinearMap.ker T ∧
+      LinearMap.range (sqrt T) = LinearMap.range T := by
   sorry
 
-/-- 7C.17 For positive {lit}`T` with positive square root {lit}`R`, there is a
-real-coefficient polynomial {lit}`p` with {lit}`R = p(T)`. -/
-theorem exercise_7C_17 (T R : V →ₗ[𝕜] V) (hT : T.IsPositive) (hR : R.IsPositive)
-    (hRT : R ∘ₗ R = T) :
-    ∃ p : Polynomial ℝ, R = Polynomial.aeval T (p.map (algebraMap ℝ 𝕜)) := by
+/-- 7C.17 For positive {lit}`T`, there is a real-coefficient polynomial {lit}`p` with
+{lit}`√T = p(T)`. -/
+theorem exercise_7C_17 (T : V →ₗ[𝕜] V) (hT : T.IsPositive) :
+    ∃ p : Polynomial ℝ, sqrt T = Polynomial.aeval T (p.map (algebraMap ℝ 𝕜)) := by
   sorry
 
 /-- 7C.18 For positive {lit}`S, T`, the product {lit}`ST` is positive iff
@@ -653,7 +685,7 @@ theorem exercise_7C_18 (S T : V →ₗ[𝕜] V) (hS : S.IsPositive) (hT : T.IsPo
 /-- 7C.19 The identity operator on {lit}`𝔽²` has infinitely many self-adjoint
 square roots. -/
 theorem exercise_7C_19 :
-    {R : EuclideanSpace ℝ (Fin 2) →ₗ[ℝ] EuclideanSpace ℝ (Fin 2) |
+    {R : EuclideanSpace 𝕜 (Fin 2) →ₗ[𝕜] EuclideanSpace 𝕜 (Fin 2) |
       LinearMap.IsSymmetric R ∧ R ∘ₗ R = LinearMap.id}.Infinite := by
   sorry
 
@@ -664,10 +696,14 @@ theorem exercise_7C_20 {n : ℕ} (T : V →ₗ[𝕜] V) (e : OrthonormalBasis (F
     T.IsPositive ↔ ∃ v : Fin n → V, ∀ j k, ⟪e j, T (e k)⟫_𝕜 = ⟪v j, v k⟫_𝕜 := by
   sorry
 
-/-- 7C.21 The {lit}`n×n` Hilbert matrix ({lit}`1/(j+k−1)` entries) gives a positive
-invertible operator (its matrix is positive definite). -/
-theorem exercise_7C_21 {n : ℕ} (hn : 0 < n) :
-    (Matrix.of (fun j k : Fin n => (1 : ℝ) / ((j : ℝ) + (k : ℝ) + 1))).PosDef := by
+/-- 7C.21 If the matrix of {lit}`T` with respect to some orthonormal basis is the
+{lit}`n×n` Hilbert matrix ({lit}`1/(j+k−1)` entries, 1-indexed), then {lit}`T` is a
+positive invertible operator. -/
+theorem exercise_7C_21 {n : ℕ} (_hn : 0 < n) (T : V →ₗ[𝕜] V)
+    (e : OrthonormalBasis (Fin n) 𝕜 V)
+    (hT : LinearMap.toMatrixOrthonormal e T =
+      Matrix.of fun j k : Fin n => (((1 : ℝ) / ((j : ℝ) + (k : ℝ) + 1) : ℝ) : 𝕜)) :
+    T.IsPositive ∧ Function.Bijective T := by
   sorry
 
 /-- 7C.22 If {lit}`T` is positive, {lit}`‖u‖ = 1`, and {lit}`u` maximizes
