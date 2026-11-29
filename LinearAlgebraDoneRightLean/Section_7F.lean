@@ -297,25 +297,25 @@ theorem opNorm_id [Nontrivial V] : opNorm (LinearMap.id : V →ₗ[𝕜] V) = 1 
 
 /-- 7.91 half: {lit}`‖T*‖ ≤ ‖T‖`, from
 {lit}`‖T* w‖² = ⟨T T* w, w⟩ ≤ ‖T T* w‖ ‖w‖ ≤ ‖T‖ ‖T* w‖ ‖w‖` and 7.88(c). -/
-theorem opNorm_adjoint_le (T : V →ₗ[𝕜] W) : opNorm T† ≤ opNorm T := by
+theorem opNorm_adjoint_le (T : V →ₗ[𝕜] W) : opNorm T∗ ≤ opNorm T := by
   refine (opNorm_le_iff (opNorm_nonneg T)).mpr fun w => ?_
-  have h : ‖T† w‖ * ‖T† w‖ ≤ ‖T† w‖ * (opNorm T * ‖w‖) := by
-    calc ‖T† w‖ * ‖T† w‖ = RCLike.re ⟪T (T† w), w⟫_𝕜 := by
-          rw [← LinearMap.adjoint_inner_right T (T† w) w, ← sq, ← @inner_self_eq_norm_sq 𝕜]
-      _ ≤ ‖⟪T (T† w), w⟫_𝕜‖ := RCLike.re_le_norm _
-      _ ≤ ‖T (T† w)‖ * ‖w‖ := norm_inner_le_norm _ _
-      _ ≤ (opNorm T * ‖T† w‖) * ‖w‖ :=
+  have h : ‖T∗ w‖ * ‖T∗ w‖ ≤ ‖T∗ w‖ * (opNorm T * ‖w‖) := by
+    calc ‖T∗ w‖ * ‖T∗ w‖ = RCLike.re ⟪T (T∗ w), w⟫_𝕜 := by
+          rw [← LinearMap.adjoint_inner_right T (T∗ w) w, ← sq, ← @inner_self_eq_norm_sq 𝕜]
+      _ ≤ ‖⟪T (T∗ w), w⟫_𝕜‖ := RCLike.re_le_norm _
+      _ ≤ ‖T (T∗ w)‖ * ‖w‖ := norm_inner_le_norm _ _
+      _ ≤ (opNorm T * ‖T∗ w‖) * ‖w‖ :=
           mul_le_mul_of_nonneg_right (opNorm_apply_le T _) (norm_nonneg w)
-      _ = ‖T† w‖ * (opNorm T * ‖w‖) := by ring
-  rcases (norm_nonneg (T† w)).eq_or_lt with h0 | hpos
+      _ = ‖T∗ w‖ * (opNorm T * ‖w‖) := by ring
+  rcases (norm_nonneg (T∗ w)).eq_or_lt with h0 | hpos
   · rw [← h0]; exact mul_nonneg (opNorm_nonneg T) (norm_nonneg w)
   · exact le_of_mul_le_mul_left h hpos
 
 /-- 7.91 A linear map and its adjoint have the same norm: {lit}`‖T*‖ = ‖T‖`. Apply
 {name}`opNorm_adjoint_le` to {lit}`T` and to {lit}`T*`, using {lit}`(T*)* = T`. -/
 @[avoiding ContinuousLinearMap.adjoint.norm_map]
-theorem opNorm_adjoint (T : V →ₗ[𝕜] W) : opNorm T† = opNorm T :=
-  le_antisymm (opNorm_adjoint_le T) (by simpa using opNorm_adjoint_le T†)
+theorem opNorm_adjoint (T : V →ₗ[𝕜] W) : opNorm T∗ = opNorm T :=
+  le_antisymm (opNorm_adjoint_le T) (by simpa using opNorm_adjoint_le T∗)
 
 /-! # 7.92 Best approximation by a linear map whose range has dimension {lit}`≤ k` -/
 
@@ -574,7 +574,7 @@ positive (its matrix in {lit}`e` is diagonal with nonnegative entries, 7.38) and
 {lit}`S eₖ = fFull k` makes {lit}`S` an isometry (it maps an orthonormal basis to
 an orthonormal basis) with {lit}`(S ∘ R) eₖ = sₖ fₖ = T eₖ`. -/
 theorem polarDecomposition (T : V →ₗ[𝕜] V) :
-    ∃ S : V →ₗ[𝕜] V, Isometry S ∧ T = S ∘ₗ sqrt (T† ∘ₗ T) := by
+    ∃ S : V →ₗ[𝕜] V, Isometry S ∧ T = S ∘ₗ sqrt (T∗ ∘ₗ T) := by
   -- Axler's `√(T* T)`: the operator `R v = s₁⟨v, e₁⟩e₁ + ⋯`, i.e. `R eₖ = sₖ eₖ`.
   set R := (svdBasis T).toBasis.constr 𝕜
     (fun i => (singularValues T i : 𝕜) • svdBasis T i) with hRdef
@@ -587,7 +587,7 @@ theorem polarDecomposition (T : V →ₗ[𝕜] V) :
   have hRdiag : HasNonnegDiagonalMatrix R := ⟨_, svdBasis T, singularValues T,
     singularValues_nonneg T, toMatrixOrthonormal_eq_diagonal _ hRe⟩
   have hRpos : R.IsPositive := ((tfae_isPositive R).out 3 1).mp hRdiag
-  have hRR : R ∘ₗ R = T† ∘ₗ T := by
+  have hRR : R ∘ₗ R = T∗ ∘ₗ T := by
     apply (svdBasis T).toBasis.ext
     intro i
     rw [OrthonormalBasis.coe_toBasis, LinearMap.comp_apply, hRe, map_smul, hRe, smul_smul,
@@ -625,7 +625,7 @@ theorem polarDecomposition (T : V →ₗ[𝕜] V) :
 /-- 7.93 packaged with the unitary predicate: for {lit}`T ∈ ℒ(V)` there is a
 unitary {lit}`S` with {lit}`T = S √(T* T)`. -/
 theorem polarDecomposition_unitary (T : V →ₗ[𝕜] V) :
-    ∃ S : V →ₗ[𝕜] V, S ∈ unitary (V →ₗ[𝕜] V) ∧ T = S ∘ₗ sqrt (T† ∘ₗ T) := by
+    ∃ S : V →ₗ[𝕜] V, S ∈ unitary (V →ₗ[𝕜] V) ∧ T = S ∘ₗ sqrt (T∗ ∘ₗ T) := by
   obtain ⟨S, hS, hT⟩ := polarDecomposition T
   exact ⟨S, (mem_unitary_iff_isometry S).mpr hS, hT⟩
 
@@ -876,7 +876,7 @@ theorem exercise_7F_2 (T : V →ₗ[𝕜] V) (hT : LinearMap.IsSymmetric T) :
 /-- 7F.3 {lit}`‖T v‖ = ‖T‖ ‖v‖ ⟺ T* T v = ‖T‖² v`. -/
 theorem exercise_7F_3 (T : V →ₗ[𝕜] W) (v : V) :
     ‖T v‖ = opNorm T * ‖v‖ ↔
-      (T† ∘ₗ T) v = ((opNorm T ^ 2 : ℝ) : 𝕜) • v := by
+      (T∗ ∘ₗ T) v = ((opNorm T ^ 2 : ℝ) : 𝕜) • v := by
   sorry
 
 /-- 7F.4 If {lit}`‖T v‖ = ‖T‖ ‖v‖` and {lit}`⟨u, v⟩ = 0`, then
@@ -962,7 +962,7 @@ theorem exercise_7F_15 (T : EuclideanSpace 𝕜 (Fin 3) →ₗ[𝕜] EuclideanSp
     (hT : ∀ z : EuclideanSpace 𝕜 (Fin 3), T z = !₂[z 2, 2 * z 0, 3 * z 1]) :
     ∃ S : EuclideanSpace 𝕜 (Fin 3) →ₗ[𝕜] EuclideanSpace 𝕜 (Fin 3),
       S ∈ unitary (EuclideanSpace 𝕜 (Fin 3) →ₗ[𝕜] EuclideanSpace 𝕜 (Fin 3)) ∧
-        T = S ∘ₗ sqrt (T† ∘ₗ T) := by
+        T = S ∘ₗ sqrt (T∗ ∘ₗ T) := by
   sorry
 
 /-- 7F.16 If {lit}`S` is positive invertible, there is {lit}`δ > 0` such that every
@@ -995,12 +995,12 @@ theorem exercise_7F_18b (T : V →ₗ[𝕜] W) (e : OrthonormalBasis (Fin (finra
 theory of C-star-algebras. -/
 @[avoiding ContinuousLinearMap.norm_adjoint_comp_self]
 theorem exercise_7F_19 (T : V →ₗ[𝕜] W) :
-    opNorm (T† ∘ₗ T) = opNorm T ^ 2 := by
+    opNorm (T∗ ∘ₗ T) = opNorm T ^ 2 := by
   sorry
 
 /-- 7F.20 For a normal operator {lit}`T` and {lit}`k ≥ 1`, {lit}`‖Tᵏ‖ = ‖T‖ᵏ`. -/
 theorem exercise_7F_20 {T : V →ₗ[𝕜] V}
-    (hT : T† ∘ₗ T = T ∘ₗ T†) (k : ℕ) (hk : 0 < k) :
+    (hT : T∗ ∘ₗ T = T ∘ₗ T∗) (k : ℕ) (hk : 0 < k) :
     opNorm (T ^ k) = opNorm T ^ k := by
   sorry
 
@@ -1037,14 +1037,14 @@ theorem exercise_7F_24 (T : V ≃ₗ[𝕜] V) :
 {lit}`√(T*T) v = (‖x‖/‖u‖) ⟨v, u⟩ u`. -/
 theorem exercise_7F_25 (u x : V) (hu : u ≠ 0) (T : V →ₗ[𝕜] V)
     (hT : ∀ v, T v = ⟪u, v⟫_𝕜 • x) (v : V) :
-    sqrt (T† ∘ₗ T) v =((((‖x‖ / ‖u‖ : ℝ) : 𝕜)) * ⟪u, v⟫_𝕜) • u := by
+    sqrt (T∗ ∘ₗ T) v =((((‖x‖ / ‖u‖ : ℝ) : 𝕜)) * ⟪u, v⟫_𝕜) • u := by
   sorry
 
 /-- 7F.26 {lit}`T` is invertible iff there is a unique unitary {lit}`S` with
 {lit}`T = S√(T*T)`. -/
 theorem exercise_7F_26 (T : V →ₗ[𝕜] V) :
     Function.Bijective T ↔
-      ∃! S : V →ₗ[𝕜] V, S ∈ unitary (V →ₗ[𝕜] V) ∧ T = S ∘ₗ sqrt (T† ∘ₗ T) := by
+      ∃! S : V →ₗ[𝕜] V, S ∈ unitary (V →ₗ[𝕜] V) ∧ T = S ∘ₗ sqrt (T∗ ∘ₗ T) := by
   sorry
 
 /-- 7F.27 The unitary {lit}`S v = ∑ ⟨v, eₖ⟩ fₖ` from an SVD of {lit}`T` is unitary
@@ -1060,26 +1060,26 @@ theorem exercise_7F_27 {n : ℕ} (T : V →ₗ[𝕜] V) (e f : Fin n → V) (s :
 /-- 7F.28 A "right" polar decomposition: {lit}`T = √(T T*) ∘ S` for a unitary
 {lit}`S`. -/
 theorem exercise_7F_28 (T : V →ₗ[𝕜] V) :
-    ∃ S : V →ₗ[𝕜] V, S ∈ unitary (V →ₗ[𝕜] V) ∧ T = sqrt (T ∘ₗ T†) ∘ₗ S := by
+    ∃ S : V →ₗ[𝕜] V, S ∈ unitary (V →ₗ[𝕜] V) ∧ T = sqrt (T ∘ₗ T∗) ∘ₗ S := by
   sorry
 
 /-- 7F.29(a) There is a unitary {lit}`S` with {lit}`T T* = S (T* T) S*`. -/
 theorem exercise_7F_29a (T : V →ₗ[𝕜] V) :
     ∃ S : V →ₗ[𝕜] V, S ∈ unitary (V →ₗ[𝕜] V) ∧
-      T ∘ₗ T† =
-        S ∘ₗ (T† ∘ₗ T) ∘ₗ S† := by
+      T ∘ₗ T∗ =
+        S ∘ₗ (T∗ ∘ₗ T) ∘ₗ S∗ := by
   sorry
 
 /-- 7F.29(b) {lit}`T` and {lit}`T*` have the same singular values. -/
 theorem exercise_7F_29b (T : V →ₗ[𝕜] V) :
     {r : ℝ | ∃ i, LADR.Section_7E.singularValues T i = r} =
-      {r : ℝ | ∃ i, LADR.Section_7E.singularValues T† i = r} := by
+      {r : ℝ | ∃ i, LADR.Section_7E.singularValues T∗ i = r} := by
   sorry
 
 /-- 7F.30 Uniqueness of the positive factor: if {lit}`S` is unitary, {lit}`R` is
 positive, and {lit}`T = S R`, then {lit}`R = √(T* T)`. -/
 theorem exercise_7F_30 {T S R : V →ₗ[𝕜] V} (hS : S ∈ unitary (V →ₗ[𝕜] V)) (hR : R.IsPositive)
-    (hT : T = S ∘ₗ R) : R = sqrt (T† ∘ₗ T) := by
+    (hT : T = S ∘ₗ R) : R = sqrt (T∗ ∘ₗ T) := by
   sorry
 
 /-- 7F.31 Over {lit}`ℂ`, a normal {lit}`T` has a polar decomposition {lit}`T = SR`
@@ -1087,9 +1087,9 @@ where {lit}`S` and {lit}`R = √(T*T)` are simultaneously diagonalizable. -/
 theorem exercise_7F_31 {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ E]
     [FiniteDimensional ℂ E] (T : E →ₗ[ℂ] E) (hN : IsStarNormal T) :
     ∃ (S : E →ₗ[ℂ] E) (m : ℕ) (b : OrthonormalBasis (Fin m) ℂ E),
-      S ∈ unitary (E →ₗ[ℂ] E) ∧ T = S ∘ₗ sqrt (T† ∘ₗ T) ∧
+      S ∈ unitary (E →ₗ[ℂ] E) ∧ T = S ∘ₗ sqrt (T∗ ∘ₗ T) ∧
         (∀ i, ∃ μ : ℂ, S (b i) = μ • b i) ∧
-        (∀ i, ∃ ν : ℂ, sqrt (T† ∘ₗ T) (b i) = ν • b i) := by
+        (∀ i, ∃ ν : ℂ, sqrt (T∗ ∘ₗ T) (b i) = ν • b i) := by
   sorry
 
 /-- 7F.32 For {lit}`T ≠ 0` with positive singular values {lit}`s₁, …, sₘ`, there

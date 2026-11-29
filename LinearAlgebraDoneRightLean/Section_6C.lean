@@ -698,7 +698,10 @@ noncomputable def pinv (T : V →ₗ[𝕜] W) : W →ₗ[𝕜] V :=
   (Submodule.orthogonal (LinearMap.ker T)).subtype ∘ₗ (restrEquiv T).symm.toLinearMap ∘ₗ
     ((LinearMap.range T).orthogonalProjectionOnto : W →L[𝕜] (LinearMap.range T))
 
-@[inherit_doc] scoped postfix:max "†" => pinv
+/-- Axler's {lit}`T†` for the pseudoinverse {name}`LADR.Section_6C.pinv`. Scoped to {lit}`LADR`, so
+it is active in every later section file (Chapter 7 writes the adjoint as
+{lit}`T∗`). -/
+scoped[LADR] postfix:max "†" => LADR.Section_6C.pinv
 
 /-- 6.69 (a) If {lit}`T` is invertible then {lit}`T† = T⁻¹`. Axler's proof reads
 this straight off the definition: {lit}`null T = {0}` gives

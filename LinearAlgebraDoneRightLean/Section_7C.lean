@@ -185,7 +185,7 @@ theorem toMatrixOrthonormal_eq_diagonal {n : ℕ} {T : V →ₗ[𝕜] V}
 for {lit}`R ∈ ℒ(V, U)` into any other finite-dimensional inner product space. -/
 theorem adjoint_comp_self_isPositive {U : Type*} [NormedAddCommGroup U] [InnerProductSpace 𝕜 U]
     [FiniteDimensional 𝕜 U] (R : V →ₗ[𝕜] U) :
-    (R† ∘ₗ R).IsPositive := by
+    (R∗ ∘ₗ R).IsPositive := by
   constructor
   · intro x y
     simp only [LinearMap.comp_apply]
@@ -288,8 +288,8 @@ so {lit}`R² = R* R` ((e) ⟹ (f)). -/
 /-- (e) ⟹ (f): a self-adjoint square root {lit}`R` of {lit}`T` exhibits
 {lit}`T = R* R`. -/
 theorem adjoint_comp_self_eq_of_isSymmetric_isSquareRoot {T R : V →ₗ[𝕜] V}
-    (hR : R.IsSymmetric) (hRT : IsSquareRoot R T) : R† ∘ₗ R = T := by
-  have hadj : R† = R := by
+    (hR : R.IsSymmetric) (hRT : IsSquareRoot R T) : R∗ ∘ₗ R = T := by
+  have hadj : R∗ = R := by
     rw [← LinearMap.star_eq_adjoint]
     exact (LinearMap.isSymmetric_iff_isSelfAdjoint R).mp hR
   rw [hadj]
@@ -304,7 +304,7 @@ theorem tfae_isPositive (T : V →ₗ[𝕜] V) :
       HasNonnegDiagonalMatrix T,
       ∃ R : V →ₗ[𝕜] V, R.IsPositive ∧ IsSquareRoot R T,
       ∃ R : V →ₗ[𝕜] V, R.IsSymmetric ∧ IsSquareRoot R T,
-      ∃ R : V →ₗ[𝕜] V, R† ∘ₗ R = T].TFAE := by
+      ∃ R : V →ₗ[𝕜] V, R∗ ∘ₗ R = T].TFAE := by
   tfae_have 1 → 2 := fun hT => ⟨hT.isSymmetric, fun _ hμ => eigenvalue_nonneg hT hμ⟩
   tfae_have 2 → 3 := fun h =>
     hasNonnegDiagonalMatrix_of_eigenvalue_nonneg h.1 fun μ hμ => (h.2 μ hμ).1
@@ -803,9 +803,9 @@ theorem exercise_7C_7 (S T : V →ₗ[𝕜] V) (hS : S.IsPositive) (hSinv : Func
 
 /-- 7C.8 {lit}`T` is positive iff its pseudoinverse {lit}`T†` is positive. -/
 theorem exercise_7C_8 (T : V →ₗ[𝕜] V) :
-    T.IsPositive ↔ (LADR.Section_6C.pinv T).IsPositive := by
+    T.IsPositive ↔ T†.IsPositive := by
   -- enough to show => , for <= apply same with T† and use that (T†)† = T
-  suffices h : ∀ T : V →ₗ[𝕜] V, T.IsPositive → (LADR.Section_6C.pinv T).IsPositive by
+  suffices h : ∀ T : V →ₗ[𝕜] V, T.IsPositive → T†.IsPositive by
     refine ⟨h T, fun hP => ?_⟩
     have := h _ hP
     rwa [LADR.Section_6C.exercise_6C_23] at this
@@ -821,7 +821,7 @@ theorem exercise_7C_8 (T : V →ₗ[𝕜] V) :
   -- in the same basis, the pseudoinverse is also diagonal with
   -- non-negative diagonal entries (λi -> 1/λi for λi ≠ 0, and 0 stays 0)
   set ν : Fin n → ℝ := fun i => if μ i = 0 then 0 else (μ i)⁻¹
-  have hP : ∀ i, LADR.Section_6C.pinv T (e i) = ((ν i : ℝ) : 𝕜) • e i := by
+  have hP : ∀ i, T† (e i) = ((ν i : ℝ) : 𝕜) • e i := by
     intro i
     rw [LADR.Section_7B.exercise_7B_25 T e _ he i]
     by_cases h0 : μ i = 0 <;> simp [ν, h0]
@@ -829,22 +829,22 @@ theorem exercise_7C_8 (T : V →ₗ[𝕜] V) :
     simp only [ν]; split_ifs
     · exact le_rfl
     · exact inv_nonneg.mpr (hμ i)
-  have hdiag : HasNonnegDiagonalMatrix (LADR.Section_6C.pinv T) :=
+  have hdiag : HasNonnegDiagonalMatrix T† :=
     ⟨n, e, ν, hν, toMatrixOrthonormal_eq_diagonal e hP⟩
-  exact ((tfae_isPositive (LADR.Section_6C.pinv T)).out 3 1).mp hdiag
+  exact ((tfae_isPositive T†).out 3 1).mp hdiag
 
 /-- 7C.9 If {lit}`T` is positive on {lit}`V` and {lit}`S ∈ ℒ(W, V)`, then
 {lit}`S* T S` is positive on {lit}`W`. -/
 theorem exercise_7C_9 {W : Type*} [NormedAddCommGroup W] [InnerProductSpace 𝕜 W]
     [FiniteDimensional 𝕜 W] (T : V →ₗ[𝕜] V) (hT : T.IsPositive) (S : W →ₗ[𝕜] V) :
-    (S† ∘ₗ T ∘ₗ S).IsPositive := by
+    (S∗ ∘ₗ T ∘ₗ S).IsPositive := by
   -- by characterization, exists R s.t. T = R ∘ₗ R, where R is positive, hence self-adjoint.
   obtain ⟨R, hR, hRT⟩ := exists_positive_sqrt hT
-  have hadj : R† = R := by
+  have hadj : R∗ = R := by
     rw [← LinearMap.star_eq_adjoint]
     exact (LinearMap.isSymmetric_iff_isSelfAdjoint R).mp hR.isSymmetric
-  -- Then S† T S = S† R R S = (R S)† (R S), which by characterization is positive too.
-  have h : S† ∘ₗ T ∘ₗ S = (R ∘ₗ S)† ∘ₗ (R ∘ₗ S) := by
+  -- Then S∗ T S = S∗ R R S = (R S)∗ (R S), which by characterization is positive too.
+  have h : S∗ ∘ₗ T ∘ₗ S = (R ∘ₗ S)∗ ∘ₗ (R ∘ₗ S) := by
     rw [LADR.Section_7A.adjoint_comp, hadj, ← hRT]
     rfl
   rw [h]
@@ -996,7 +996,7 @@ theorem exercise_7C_14 (T : V →ₗ[𝕜] V) (hT : T.IsPositive) {m : ℕ} (v :
 {lit}`T = A − B`, {lit}`√(T*T) = A + B`, and {lit}`AB = BA = 0`. -/
 theorem exercise_7C_15 (T : V →ₗ[𝕜] V) (hT : LinearMap.IsSymmetric T) :
     ∃ A B : V →ₗ[𝕜] V, A.IsPositive ∧ B.IsPositive ∧ T = A - B ∧
-      sqrt (T† ∘ₗ T) = A + B ∧ A ∘ₗ B = 0 ∧ B ∘ₗ A = 0 := by
+      sqrt (T∗ ∘ₗ T) = A + B ∧ A ∘ₗ B = 0 ∧ B ∘ₗ A = 0 := by
   -- by spectral theorem pick a basis in which T is diagonal
   -- and we know the diagonal entries are the eigenvalues of T, which are real
   obtain ⟨n, e, μ, he⟩ := LADR.Section_7B.exists_orthonormalBasis_eigenvectors T hT
@@ -1037,12 +1037,12 @@ theorem exercise_7C_15 (T : V →ₗ[𝕜] V) (hT : LinearMap.IsSymmetric T) :
   -- 3) A + B is positive by ex6. and (A + B)^2 = A^2 + B^2 = (A - B)^2 (by 4)
   --    = T^2 = T* T.
   --    by uniqueness of the positive square root, it is sqrt T*T
-  have hsq : (A + B) ∘ₗ (A + B) = T† ∘ₗ T := by
+  have hsq : (A + B) ∘ₗ (A + B) = T∗ ∘ₗ T := by
     rw [(LADR.Section_7A.isSelfAdjoint_iff T).mp hT, hTAB]
     simp only [LinearMap.add_comp, LinearMap.comp_add, LinearMap.sub_comp, LinearMap.comp_sub,
       hAB, hBA]
     abel
-  have hsqrt : A + B = sqrt (T† ∘ₗ T) :=
+  have hsqrt : A + B = sqrt (T∗ ∘ₗ T) :=
     eq_sqrt (adjoint_comp_self_isPositive T) (exercise_7C_6 A B hA hB) hsq
   exact ⟨A, B, hA, hB, hTAB, hsqrt.symm, hAB, hBA⟩
 
@@ -1148,8 +1148,8 @@ theorem exercise_7C_17 (T : V →ₗ[𝕜] V) (hT : T.IsPositive) :
 {lit}`S` and {lit}`T` commute. -/
 theorem exercise_7C_18 (S T : V →ₗ[𝕜] V) (hS : S.IsPositive) (hT : T.IsPositive) :
     (S ∘ₗ T).IsPositive ↔ S ∘ₗ T = T ∘ₗ S := by
-  have hSadj : S† = S := (LADR.Section_7A.isSelfAdjoint_iff S).mp hS.isSymmetric
-  have hTadj : T† = T := (LADR.Section_7A.isSelfAdjoint_iff T).mp hT.isSymmetric
+  have hSadj : S∗ = S := (LADR.Section_7A.isSelfAdjoint_iff S).mp hS.isSymmetric
+  have hTadj : T∗ = T := (LADR.Section_7A.isSelfAdjoint_iff T).mp hT.isSymmetric
   constructor
   -- => ST positive means ST is self-adjoint, ST = (ST)* = T*S* = TS since S and T are also self-adjoint.
   · intro hST
@@ -1240,7 +1240,7 @@ theorem exercise_7C_20 {n : ℕ} (T : V →ₗ[𝕜] V) (e : OrthonormalBasis (F
   -- j,k entry of R* R for some R, which gives the desired vₖ.
   -- and if we take vₖ to be the k-th column of R, ⟪vⱼ, vₖ⟫
   -- is same as the j,k entry of R* R = T as desired
-  have hentry : ∀ (R : V →ₗ[𝕜] V) j k, ⟪e j, (R† ∘ₗ R) (e k)⟫_𝕜 = ⟪R (e j), R (e k)⟫_𝕜 :=
+  have hentry : ∀ (R : V →ₗ[𝕜] V) j k, ⟪e j, (R∗ ∘ₗ R) (e k)⟫_𝕜 = ⟪R (e j), R (e k)⟫_𝕜 :=
     fun R j k => by rw [LinearMap.comp_apply, LADR.Section_7A.adjoint_inner]
   constructor
   · intro hT
@@ -1251,11 +1251,11 @@ theorem exercise_7C_20 {n : ℕ} (T : V →ₗ[𝕜] V) (e : OrthonormalBasis (F
     rintro ⟨v, hv⟩
     set R := e.toBasis.constr 𝕜 v
     have hRe : ∀ k, R (e k) = v k := fun k => by simp [R]
-    have hRT : R† ∘ₗ R = T := e.toBasis.ext fun k =>
+    have hRT : R∗ ∘ₗ R = T := e.toBasis.ext fun k =>
       InnerProductSpace.ext_inner_left_basis e.toBasis fun j => by
         simp only [OrthonormalBasis.coe_toBasis]
         rw [hentry, hRe, hRe, hv]
-    exact ((tfae_isPositive T).out 1 6).mpr (show ∃ R : V →ₗ[𝕜] V, R† ∘ₗ R = T from ⟨R, hRT⟩)
+    exact ((tfae_isPositive T).out 1 6).mpr (show ∃ R : V →ₗ[𝕜] V, R∗ ∘ₗ R = T from ⟨R, hRT⟩)
 
 section Hilbert
 
@@ -1399,7 +1399,7 @@ theorem exercise_7C_21 {n : ℕ} (_hn : 0 < n) (T : V →ₗ[𝕜] V)
     rw [← OrthonormalBasis.coe_toBasis]
     exact Module.Basis.equiv_apply _ _ _ _
   -- T and R*R have the same matrix in e
-  have hRT : R† ∘ₗ R = T := e.toBasis.ext fun k =>
+  have hRT : R∗ ∘ₗ R = T := e.toBasis.ext fun k =>
     InnerProductSpace.ext_inner_left_basis e.toBasis fun j => by
       simp only [OrthonormalBasis.coe_toBasis]
       rw [LinearMap.comp_apply, ← LADR.Section_7A.adjoint_inner, hRe, hRe, PolyL2.inner_mono,

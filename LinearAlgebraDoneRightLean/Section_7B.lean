@@ -494,15 +494,15 @@ theorem normal_ut_diagonal {n : ℕ} (T : V →ₗ[𝕜] V) (hN : IsStarNormal T
     intro k
     simp only [ha]
     exact (OrthonormalBasis.sum_sq_norm_inner_right e (T (e k))).symm
-  have hParsA : ∀ k, ‖T† (e k)‖ ^ 2 = ∑ i, ‖a k i‖ ^ 2 := by
+  have hParsA : ∀ k, ‖T∗ (e k)‖ ^ 2 = ∑ i, ‖a k i‖ ^ 2 := by
     intro k
-    rw [← OrthonormalBasis.sum_sq_norm_inner_right e (T† (e k))]
+    rw [← OrthonormalBasis.sum_sq_norm_inner_right e (T∗ (e k))]
     refine Finset.sum_congr rfl fun i _ => ?_
     simp only [ha]
     rw [LinearMap.adjoint_inner_right]
     congr 1
     exact norm_inner_symm (T (e i)) (e k)
-  have hN2 : ∀ v, ‖T v‖ = ‖T† v‖ := (LADR.Section_7A.normal_iff_norm T).mp hN
+  have hN2 : ∀ v, ‖T v‖ = ‖T∗ v‖ := (LADR.Section_7A.normal_iff_norm T).mp hN
   have hQaux : ∀ m : ℕ, ∀ k : Fin n, k.val = m → ∀ j : Fin n, k < j → a k j = 0 := by
     intro m
     induction m using Nat.strong_induction_on with
@@ -712,13 +712,13 @@ theorem exercise_7B_3 {V : Type*} [NormedAddCommGroup V] [InnerProductSpace ℂ 
 ({lit}`T* = −T`) iff all its eigenvalues are purely imaginary. -/
 theorem exercise_7B_4 {V : Type*} [NormedAddCommGroup V] [InnerProductSpace ℂ V]
     [FiniteDimensional ℂ V] (T : V →ₗ[ℂ] V) (hN : IsStarNormal T) :
-    T† = -T ↔ ∀ μ : ℂ, HasEigenvalue T μ → μ.re = 0 := by
-  -- => we shown that if μ eignevalue to T, then conj μ is eigenvalue to T†
-  -- if T† = -T, then conj μ = -μ, so μ is purely imaginary
+    T∗ = -T ↔ ∀ μ : ℂ, HasEigenvalue T μ → μ.re = 0 := by
+  -- => we shown that if μ eignevalue to T, then conj μ is eigenvalue to T∗
+  -- if T∗ = -T, then conj μ = -μ, so μ is purely imaginary
   -- <= by specral theorem, take an eigenvector basis,
   -- T ei = λi ei with λi purely imaginary, so conj λi = -λi.
-  -- by 7.21(e), T† ei = conj λi ei = -λi ei = -T ei,
-  -- so T† and -T agree on a basis, hence T† = -T.
+  -- by 7.21(e), T∗ ei = conj λi ei = -λi ei = -T ei,
+  -- so T∗ and -T agree on a basis, hence T∗ = -T.
   constructor
   · intro hadj μ hμ
     obtain ⟨v, hv⟩ := hμ.exists_hasEigenvector
@@ -881,15 +881,15 @@ also an eigenvector of {lit}`T*`. -/
 theorem exercise_7B_8 {V : Type*} [NormedAddCommGroup V] [InnerProductSpace ℂ V]
     [FiniteDimensional ℂ V] (T : V →ₗ[ℂ] V) :
     IsStarNormal T ↔ ∀ (v : V) (μ : ℂ), HasEigenvector T μ v →
-      ∃ ν : ℂ, HasEigenvector T† ν v := by
-  -- => proven in 7A with conj λ eigenvalue for T†
+      ∃ ν : ℂ, HasEigenvector T∗ ν v := by
+  -- => proven in 7A with conj λ eigenvalue for T∗
   -- <= by Schur over C we have an orthonormal basis s.t. the matrix is
-  --    upper diagonal the matrix of T† is conjugate transpose, which is lower triangular
+  --    upper diagonal the matrix of T∗ is conjugate transpose, which is lower triangular
   --    take the first basis vector (1, 0, ..., 0) in that basis
-  --    it is an eigenvector of T, thus it is eigenvector of T†
+  --    it is an eigenvector of T, thus it is eigenvector of T∗
   --    the non-zero entries in the first row of the upper triangular matrix
   --    have to be zero. Continue by induction on the dimension k.
-  --    so both T and T† are diagonal in that basis, hence there is
+  --    so both T and T∗ are diagonal in that basis, hence there is
   --    an orthonormal basis of eigenvectors for T, hence normal.
   constructor
   · intro hN v μ hv
@@ -918,7 +918,7 @@ theorem exercise_7B_8 {V : Type*} [NormedAddCommGroup V] [InnerProductSpace ℂ 
           rcases lt_or_gt_of_ne hik with h | h
           · exact IH i.val (by rw [← hk]; exact Fin.lt_def.mp h) i rfl k (ne_of_lt h).symm
           · exact hUTz i k h
-        -- so `e k` is an eigenvector of `T`, hence of `T†`, which kills row `k`
+        -- so `e k` is an eigenvector of `T`, hence of `T∗`, which kills row `k`
         obtain ⟨ν, hν⟩ := hev (e k) _ (hasEigenvector_of_orthonormalBasis e (hTk k hcol))
         rw [← LinearMap.adjoint_inner_left, hν.apply_eq_smul, inner_smul_left,
           e.orthonormal.inner_eq_zero hjk.symm, mul_zero]
@@ -931,7 +931,7 @@ theorem exercise_7B_8 {V : Type*} [NormedAddCommGroup V] [InnerProductSpace ℂ 
 polynomial {lit}`p ∈ 𝒫(ℂ)`. -/
 theorem exercise_7B_9 {V : Type*} [NormedAddCommGroup V] [InnerProductSpace ℂ V]
     [FiniteDimensional ℂ V] (T : V →ₗ[ℂ] V) :
-    IsStarNormal T ↔ ∃ p : Polynomial ℂ, T† = Polynomial.aeval T p := by
+    IsStarNormal T ↔ ∃ p : Polynomial ℂ, T∗ = Polynomial.aeval T p := by
   -- => by spectral theorem, there is orthonormal eigenbasis ei for T
   --    T*ei = conj(λi) ei. Define p(z) as interpolation polynomial
   --    with p(λi) = conj(λi) for each eigenvalue λi. This is doable because it is
@@ -1019,8 +1019,8 @@ theorem exercise_7B_11 (T : V →ₗ[𝕜] V) (hT : LinearMap.IsSymmetric T) :
 theorem exercise_7B_12 {V : Type*} [NormedAddCommGroup V] [InnerProductSpace ℂ V]
     [FiniteDimensional ℂ V] (T S : V →ₗ[ℂ] V) (hN : IsStarNormal T)
     (h : S ∘ₗ T = T ∘ₗ S) :
-    S ∘ₗ T† = T† ∘ₗ S := by
-  -- use ex9, that since normal, T† = p(T), and that is ST=TS, Sp(T) = p(T)S
+    S ∘ₗ T∗ = T∗ ∘ₗ S := by
+  -- use ex9, that since normal, T∗ = p(T), and that is ST=TS, Sp(T) = p(T)S
   obtain ⟨p, hp⟩ := (exercise_7B_9 T).mp hN
   rw [hp]
   have hc : Commute S T := h
@@ -1044,9 +1044,9 @@ theorem exercise_7B_13 {V : Type*} [NormedAddCommGroup V] [InnerProductSpace ℂ
   -- then we have a single orthonormal basis is which they are both upper triangular matrix
   -- but matrix T* = conj transpose of matrix T, so T is also lower triangular,
   -- which can only happen if T is diagonal.
-  have hcomm : ∀ A ∈ ({T, T†} : Set (V →ₗ[ℂ] V)), ∀ B ∈ ({T, T†} : Set (V →ₗ[ℂ] V)),
+  have hcomm : ∀ A ∈ ({T, T∗} : Set (V →ₗ[ℂ] V)), ∀ B ∈ ({T, T∗} : Set (V →ₗ[ℂ] V)),
       Commute A B := by
-    have h1 : Commute T† T := by
+    have h1 : Commute T∗ T := by
       have := hN.star_comm_self; rwa [LinearMap.star_eq_adjoint] at this
     rintro A (rfl | rfl) B (rfl | rfl)
     · exact Commute.refl _
@@ -1054,7 +1054,7 @@ theorem exercise_7B_13 {V : Type*} [NormedAddCommGroup V] [InnerProductSpace ℂ
     · exact h1
     · exact Commute.refl _
   obtain ⟨n, e, he, hUT⟩ := LADR.Section_6B.exercise_6B_20 _ hcomm
-  have hflag : ∀ X ∈ ({T, T†} : Set (V →ₗ[ℂ] V)), ∀ k,
+  have hflag : ∀ X ∈ ({T, T∗} : Set (V →ₗ[ℂ] V)), ∀ k,
       X (e k) ∈ Submodule.span ℂ (e '' {i | i ≤ k}) := fun X hX =>
     ((LADR.Section_5C.tfae_upperTriangular he X).out 1 3).mp (hUT X hX)
   -- `T` upper triangular: entries below the diagonal vanish
@@ -1062,7 +1062,7 @@ theorem exercise_7B_13 {V : Type*} [NormedAddCommGroup V] [InnerProductSpace ℂ
     inner_eq_zero_of_upperTriangular T e (hflag T (by simp)) h
   -- `T*` upper triangular, i.e. `T` lower triangular: entries above the diagonal vanish
   have hup : ∀ i j : Fin n, j < i → ⟪e j, T (e i)⟫_ℂ = 0 := fun i j h => by
-    have := inner_eq_zero_of_upperTriangular T† e (hflag T† (by simp)) h
+    have := inner_eq_zero_of_upperTriangular T∗ e (hflag T∗ (by simp)) h
     rw [LinearMap.adjoint_inner_right] at this
     rw [← inner_conj_symm, this, map_zero]
   -- so the matrix of `T` is diagonal: each `eₖ` is an eigenvector
@@ -1363,7 +1363,7 @@ theorem exercise_7B_20a (T : V →ₗ[𝕜] V) (hN : IsStarNormal T)
   -- Hence C = 0 and Uᗮ is invariant under T.
   -- (In Lean we avoid the basis f of Uᗮ: the squared norm of row j of C is
   --  ‖P_{Uᗮ} (T* uⱼ)‖², by Parseval in Uᗮ.)
-  have hnorm : ∀ v, ‖T v‖ = ‖T† v‖ := (Section_7A.normal_iff_norm T).mp hN
+  have hnorm : ∀ v, ‖T v‖ = ‖T∗ v‖ := (Section_7A.normal_iff_norm T).mp hN
   let u := stdOrthonormalBasis 𝕜 U
   -- the entries of the block A
   set a : _ → _ → 𝕜 := fun i j => ⟪(u i : V), T (u j)⟫_𝕜 with ha
@@ -1373,25 +1373,25 @@ theorem exercise_7B_20a (T : V →ₗ[𝕜] V) (hN : IsStarNormal T)
     simp only [Submodule.coe_inner] at this
     exact this.symm
   -- row j: `‖T* uⱼ‖² = Σᵢ |aⱼᵢ|² + ‖row j of C‖²`
-  have hrow : ∀ j, ‖T† (u j)‖ ^ 2 = ∑ i, ‖a j i‖ ^ 2 +
-      ‖Uᗮ.orthogonalProjectionOnto (T† (u j))‖ ^ 2 := fun j => by
+  have hrow : ∀ j, ‖T∗ (u j)‖ ^ 2 = ∑ i, ‖a j i‖ ^ 2 +
+      ‖Uᗮ.orthogonalProjectionOnto (T∗ (u j))‖ ^ 2 := fun j => by
     rw [Submodule.norm_sq_eq_add_norm_sq_projection _ U, ← u.sum_sq_norm_inner_right]
     congr 1
     refine Finset.sum_congr rfl fun i _ => ?_
     rw [Submodule.inner_orthogonalProjectionOnto_eq_of_mem_left, LinearMap.adjoint_inner_right,
       ← inner_conj_symm, RCLike.norm_conj]
   -- 7.20 for each uⱼ, summed over the U part: ‖A‖² = ‖A‖² + ‖C‖²
-  have hC : ∑ j, ‖Uᗮ.orthogonalProjectionOnto (T† (u j))‖ ^ 2 = 0 := by
-    have h1 : ∑ j, ‖T (u j)‖ ^ 2 = ∑ j, ‖T† (u j)‖ ^ 2 :=
+  have hC : ∑ j, ‖Uᗮ.orthogonalProjectionOnto (T∗ (u j))‖ ^ 2 = 0 := by
+    have h1 : ∑ j, ‖T (u j)‖ ^ 2 = ∑ j, ‖T∗ (u j)‖ ^ 2 :=
       Finset.sum_congr rfl fun j _ => by rw [hnorm]
     simp only [hcol, hrow, Finset.sum_add_distrib] at h1
     rw [Finset.sum_comm] at h1
     linarith
   -- so C = 0: every row of C vanishes, i.e. `T* uⱼ ∈ U`
-  have hCj : ∀ j, T† (u j) ∈ U := fun j => by
+  have hCj : ∀ j, T∗ (u j) ∈ U := fun j => by
     have h := (Finset.sum_eq_zero_iff_of_nonneg (fun _ _ => by positivity)).mp hC j
       (Finset.mem_univ _)
-    have h0 : Uᗮ.orthogonalProjectionOnto (T† (u j)) = 0 :=
+    have h0 : Uᗮ.orthogonalProjectionOnto (T∗ (u j)) = 0 :=
       norm_eq_zero.mp ((pow_eq_zero_iff two_ne_zero).mp h)
     rw [Submodule.orthogonalProjectionOnto_eq_zero_iff, Submodule.orthogonal_orthogonal] at h0
     exact h0
@@ -1410,7 +1410,7 @@ theorem exercise_7B_20a (T : V →ₗ[𝕜] V) (hN : IsStarNormal T)
 /-- 7B.20 (b) {lit}`U` is invariant under {lit}`T*`. -/
 theorem exercise_7B_20b (T : V →ₗ[𝕜] V) (hN : IsStarNormal T)
     (U : Submodule 𝕜 V) (hU : ∀ u ∈ U, T u ∈ U) :
-    ∀ u ∈ U, T† u ∈ U := by
+    ∀ u ∈ U, T∗ u ∈ U := by
   -- by 7Aex4, U is invariant under T implies Uᗮ is invariant under T*
   -- so apply with Uᗮ from a) to get invariance under T* for Uᗮᗮ = U.
   have h := (Section_7A.exercise_7A_4 T Uᗮ).mp (exercise_7B_20a T hN U hU)
@@ -1421,13 +1421,13 @@ theorem exercise_7B_20b (T : V →ₗ[𝕜] V) (hN : IsStarNormal T)
 needed to form the right-hand restriction is part (b). -/
 theorem exercise_7B_20c (T : V →ₗ[𝕜] V) (hN : IsStarNormal T)
     (U : Submodule 𝕜 V) (hU : ∀ u ∈ U, T u ∈ U) :
-    (T.restrict hU)† =
-      T†.restrict (exercise_7B_20b T hN U hU) := by
+    (T.restrict hU)∗ =
+      T∗.restrict (exercise_7B_20b T hN U hU) := by
   -- (T|U)* is the unique operator that ⟨(T|U)* u, v⟩ = ⟨u, T|U v⟩ for all u, v ∈ U
   -- but T|U is just the restriction of T to U
   -- so ⟪u, T v⟫ = ⟪T* u, v⟫ for all u, v ∈ U, and by b) T* u is well defined.
   -- so we can do (T*)|U without ambiguity, and it satisfies the defining property of (T|U)*.
-  exact ((LinearMap.eq_adjoint_iff (T†.restrict (exercise_7B_20b T hN U hU))
+  exact ((LinearMap.eq_adjoint_iff (T∗.restrict (exercise_7B_20b T hN U hU))
     (T.restrict hU)).mpr fun x y => LinearMap.adjoint_inner_left T (y : V) (x : V)).symm
 
 /-- 7B.20 (d) Both {lit}`T|U ∈ ℒ(U)` and {lit}`T|U⟂ ∈ ℒ(U⟂)` are normal. -/
@@ -1437,15 +1437,15 @@ theorem exercise_7B_20d (T : V →ₗ[𝕜] V) (hN : IsStarNormal T)
       IsStarNormal (T.restrict (exercise_7B_20a T hN U hU)) := by
   -- by T|U = T and c), we can move the restriction out and use normality of T.
   -- to prove T|U is normal, use a) to prove the second part for a new U = Uᗮ.
-  have hTT : T† * T = T * T† := by
+  have hTT : T∗ * T = T * T∗ := by
     have := hN.star_comm_self; rwa [LinearMap.star_eq_adjoint] at this
   -- for any T-invariant W: (T|W)* = (T*)|W by (c), and T*T = TT* restricts to W
   have key : ∀ (W : Submodule 𝕜 V) (hW : ∀ u ∈ W, T u ∈ W), IsStarNormal (T.restrict hW) := by
     intro W hW
     refine ⟨?_⟩
     rw [LinearMap.star_eq_adjoint, exercise_7B_20c T hN W hW]
-    show T†.restrict (exercise_7B_20b T hN W hW) * T.restrict hW =
-      T.restrict hW * T†.restrict (exercise_7B_20b T hN W hW)
+    show T∗.restrict (exercise_7B_20b T hN W hW) * T.restrict hW =
+      T.restrict hW * T∗.restrict (exercise_7B_20b T hN W hW)
     ext v
     exact congrArg (fun S : V →ₗ[𝕜] V => S v) hTT
   exact ⟨key U hU, key Uᗮ (exercise_7B_20a T hN U hU)⟩
@@ -1728,7 +1728,7 @@ theorem exercise_7B_24b {U : Type*} [NormedAddCommGroup U] [InnerProductSpace �
 else {lit}`0`. -/
 theorem exercise_7B_25 {n : ℕ} (T : V →ₗ[𝕜] V) (e : OrthonormalBasis (Fin n) 𝕜 V)
     (lam : Fin n → 𝕜) (he : ∀ k, T (e k) = lam k • e k) (k : Fin n) :
-    LADR.Section_6C.pinv T (e k) = (if lam k = 0 then 0 else (lam k)⁻¹ • e k) := by
+    T† (e k) = (if lam k = 0 then 0 else (lam k)⁻¹ • e k) := by
   -- the defintion of pseudoinverse is first project onto range T
   -- and then apply the inverse of the bijection from (null T)^⊥ to range T.
   -- in the orthogonal basis e, null T is spanned by e_k with lam k = 0
