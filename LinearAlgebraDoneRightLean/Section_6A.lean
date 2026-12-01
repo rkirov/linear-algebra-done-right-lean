@@ -756,10 +756,12 @@ theorem parallelogram {𝕜 : Type*} [RCLike 𝕜] {V : Type*} [NormedAddCommGro
 
 /-! # Exercises 6A -/
 
+open scoped ComplexOrder in
 /-- 6A.1 Prove or give a counterexample: if {lit}`v₁, …, vₘ ∈ V`, then
-{lit}`∑ⱼ ∑ₖ ⟨vⱼ, vₖ⟩ ≥ 0`. -/
+{lit}`∑ⱼ ∑ₖ ⟨vⱼ, vₖ⟩ ≥ 0`. As in the book, {lit}`≥ 0` on {lit}`𝕜` means "real and
+nonnegative" ({lit}`ComplexOrder`). -/
 def exercise_6A_1 {m : ℕ} (v : Fin m → V) :
-    Decidable (0 ≤ RCLike.re (∑ j, ∑ k, ⟪v j, v k⟫_𝕜)) := by
+    Decidable (0 ≤ ∑ j, ∑ k, ⟪v j, v k⟫_𝕜) := by
   apply isTrue
   -- use linearity to show ∑ j, ∑ k, ⟪v j, v k⟫ = ⟪∑ j, v j, ∑ k, v k⟫
   have hlin : ∑ j, ∑ k, ⟪v j, v k⟫_𝕜 = ⟪∑ j, v j, ∑ k, v k⟫_𝕜 := by
@@ -767,9 +769,10 @@ def exercise_6A_1 {m : ℕ} (v : Fin m → V) :
     refine Finset.sum_congr rfl fun j _ => ?_
     rw [inner_sum]
   -- equal to |∑ j, v j|² thus ≥ 0
-  rw [hlin, inner_self_eq_norm_sq_to_K, ← RCLike.ofReal_pow, RCLike.ofReal_re]
+  rw [hlin, inner_self_eq_norm_sq_to_K, ← RCLike.ofReal_pow, RCLike.ofReal_nonneg]
   exact sq_nonneg _
 
+open scoped ComplexOrder in
 /-- 6A.2 For {lit}`S ∈ ℒ(V)`, the form {lit}`(u, v) ↦ ⟨Su, Sv⟩` is an inner
 product on {lit}`V` if and only if {lit}`S` is injective. Additivity and
 homogeneity in the first slot, conjugate symmetry, and positivity hold for every
@@ -779,7 +782,7 @@ theorem exercise_6A_2 (S : V →ₗ[𝕜] V) :
     ((∀ u v w : V, ⟪S (u + v), S w⟫_𝕜 = ⟪S u, S w⟫_𝕜 + ⟪S v, S w⟫_𝕜) ∧
       (∀ (r : 𝕜) (u v : V), ⟪S (r • u), S v⟫_𝕜 = conj r * ⟪S u, S v⟫_𝕜) ∧
       (∀ u v : V, ⟪S u, S v⟫_𝕜 = conj ⟪S v, S u⟫_𝕜) ∧
-      (∀ v : V, 0 ≤ RCLike.re ⟪S v, S v⟫_𝕜) ∧
+      (∀ v : V, 0 ≤ ⟪S v, S v⟫_𝕜) ∧
       (∀ v : V, ⟪S v, S v⟫_𝕜 = 0 ↔ v = 0)) ↔ Function.Injective S := by
   constructor
   · rintro ⟨-, -, -, -, hdef⟩
@@ -794,7 +797,9 @@ theorem exercise_6A_2 (S : V →ₗ[𝕜] V) :
       fun r u v => by rw [map_smul, inner_smul_left], ?_, ?_, ?_⟩
     -- same as symmetry of the inner product and non-negativity of the inner product.
     · exact fun u v => (inner_conj_symm _ _).symm
-    · exact fun v => inner_self_nonneg
+    · intro v
+      rw [inner_self_eq_norm_sq_to_K, ← RCLike.ofReal_pow, RCLike.ofReal_nonneg]
+      exact sq_nonneg _
     -- only thing left is definiteness
     -- If S is injective, and v ≠ 0, S v ≠ 0, so ⟪S v, S v⟫_𝕜 ≠ 0, satisfying definiteness.
     · intro v

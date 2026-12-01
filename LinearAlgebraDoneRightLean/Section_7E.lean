@@ -153,8 +153,7 @@ theorem eigenvalues_nonneg (T : V →ₗ[𝕜] W) (i : Fin (finrank 𝕜 V)) :
   have hev : HasEigenvalue (T∗ ∘ₗ T) ((svdEigenvalues T i : ℝ) : 𝕜) :=
     Module.End.hasEigenvalue_of_hasEigenvector
       (LADR.Section_7B.hasEigenvector_of_orthonormalBasis _ (adjComp_apply_svdBasis_eigenvalue T i))
-  have := (LADR.Section_7C.eigenvalue_nonneg hpos hev).1
-  rwa [RCLike.ofReal_re] at this
+  exact RCLike.ofReal_nonneg.mp (LADR.Section_7C.eigenvalue_nonneg hpos hev)
 
 omit [FiniteDimensional 𝕜 V] in
 /-- Eigenspace dimensions from *any* diagonalizing orthonormal basis: if
@@ -1142,6 +1141,7 @@ theorem matrix_svd_ACC {p n : ℕ} (A : Matrix (Fin p) (Fin n) 𝕜) :
     rw [h1, Matrix.mulVec_single_one]
     congr 1
 
+open scoped ComplexOrder in
 /-- 7.80 Matrix version of the SVD, in Axler's generality: a {lit}`p`-by-{lit}`n` matrix
 {lit}`A` of rank {lit}`m` factors as {lit}`A = B D Cᴴ` where {lit}`B` is
 {lit}`p`-by-{lit}`m` with orthonormal columns, {lit}`D` is {lit}`m`-by-{lit}`m` diagonal
@@ -1158,7 +1158,8 @@ Euclidean inner product": the columns {lit}`B.col i` as vectors of {lit}`Euclide
 That is equivalent to {lit}`Bᴴ B = Cᴴ C = 1`, because {lit}`(Bᴴ B) i j` *is* the inner
 product of columns {lit}`i` and {lit}`j`
 ({name}`LADR.Section_7D.orthonormal_columns_iff`, which is how the proof below discharges
-it). The positive diagonal is {name}`LADR.Section_7D.HasPosRealDiag`.
+it). "Positive" diagonal entries are positive *reals*: {lit}`0 < D i i` in the
+{lit}`ComplexOrder` order on {lit}`𝕜`.
 
 Axler's hypothesis {lit}`m ≥ 1` is not needed: for {lit}`A = 0` the index type is empty and
 the factorization holds trivially. -/
@@ -1167,7 +1168,7 @@ theorem matrix_svd {p n : ℕ} (A : Matrix (Fin p) (Fin n) 𝕜) :
       (D : Matrix (posSingularIdx A) (posSingularIdx A) 𝕜),
       Orthonormal 𝕜 (fun i => (WithLp.toLp 2 (B.col i) : EuclideanSpace 𝕜 (Fin p))) ∧
         Orthonormal 𝕜 (fun i => (WithLp.toLp 2 (C.col i) : EuclideanSpace 𝕜 (Fin n))) ∧
-        D.IsDiag ∧ LADR.Section_7D.HasPosRealDiag D ∧ A = B * D * Cᴴ := by
+        D.IsDiag ∧ (∀ i, 0 < D i i) ∧ A = B * D * Cᴴ := by
   classical
   set T := Matrix.toEuclideanLin A with hTdef
   refine ⟨Matrix.of fun k i => svdImage T i.1 k, Matrix.of fun k i => svdBasis T i.1 k,
@@ -1190,10 +1191,8 @@ theorem matrix_svd {p n : ℕ} (A : Matrix (Fin p) (Fin n) 𝕜) :
       Function.comp_apply]
     ring
   · -- the diagonal entries are positive reals: `sᵢ ≥ 0` and `sᵢ ≠ 0`
-    rw [Matrix.diagonal_apply_eq]
-    exact ⟨by rw [RCLike.ofReal_re]
-              exact lt_of_le_of_ne (singularValues_nonneg T i.1) (Ne.symm i.2),
-      by rw [RCLike.ofReal_im]⟩
+    rw [Matrix.diagonal_apply_eq, RCLike.ofReal_pos]
+    exact lt_of_le_of_ne (singularValues_nonneg T i.1) (Ne.symm i.2)
   · -- Axler: `A C = B D` and `A C C* = A`, so `A = A C C* = B D C*`
     have h := matrix_svd_ACC A
     rw [matrix_svd_AC A] at h

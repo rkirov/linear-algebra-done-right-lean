@@ -46,9 +46,10 @@ hence (in finite dimensions) invertibility. We record the positivity step as
 {lit}`quadratic_pos` and the conclusion itself as {lit}`quadratic_isInvertible`. -/
 
 omit [FiniteDimensional 𝕜 V] in
+open scoped ComplexOrder in
 theorem quadratic_pos (T : V →ₗ[𝕜] V) (hT : LinearMap.IsSymmetric T) (b c : ℝ)
     (hbc : b ^ 2 < 4 * c) (v : V) (hv : v ≠ 0) :
-    0 < RCLike.re ⟪(T ∘ₗ T + (b : 𝕜) • T + (c : 𝕜) • (LinearMap.id : V →ₗ[𝕜] V)) v,
+    0 < ⟪(T ∘ₗ T + (b : 𝕜) • T + (c : 𝕜) • (LinearMap.id : V →ₗ[𝕜] V)) v,
       v⟫_𝕜 := by
   have hinner : ⟪(T ∘ₗ T + (b : 𝕜) • T + (c : 𝕜) • (LinearMap.id : V →ₗ[𝕜] V)) v, v⟫_𝕜
       = ((‖T v‖ ^ 2 : ℝ) : 𝕜) + (b : 𝕜) * ⟪T v, v⟫_𝕜 + ((c * ‖v‖ ^ 2 : ℝ) : 𝕜) := by
@@ -58,7 +59,13 @@ theorem quadratic_pos (T : V →ₗ[𝕜] V) (hT : LinearMap.IsSymmetric T) (b c
       inner_self_eq_norm_sq_to_K, RCLike.conj_ofReal, RCLike.conj_ofReal]
     push_cast
     ring
-  rw [hinner, map_add, map_add, RCLike.ofReal_re, RCLike.re_ofReal_mul, RCLike.ofReal_re]
+  -- `⟨Tv, v⟩` is real because `T` is self-adjoint, so the whole expression is real
+  have him : RCLike.im ⟪T v, v⟫_𝕜 = 0 :=
+    RCLike.conj_eq_iff_im.mp (by rw [inner_conj_symm, hT v v])
+  rw [hinner, RCLike.pos_iff, map_add, map_add, map_add, map_add, RCLike.ofReal_re,
+    RCLike.re_ofReal_mul, RCLike.ofReal_re, RCLike.ofReal_im, RCLike.im_ofReal_mul,
+    RCLike.ofReal_im, him]
+  refine ⟨?_, by ring⟩
   have hcs : RCLike.re ⟪T v, v⟫_𝕜 ^ 2 ≤ ‖T v‖ ^ 2 * ‖v‖ ^ 2 := by
     have h1 : ‖⟪T v, v⟫_𝕜‖ ≤ ‖T v‖ * ‖v‖ := norm_inner_le_norm (T v) v
     have h2 : |RCLike.re ⟪T v, v⟫_𝕜| ≤ ‖T v‖ * ‖v‖ :=
@@ -69,6 +76,7 @@ theorem quadratic_pos (T : V →ₗ[𝕜] V) (hT : LinearMap.IsSymmetric T) (b c
   nlinarith [hcs, hbc, hs, sq_nonneg (‖v‖ ^ 2 * b + 2 * RCLike.re ⟪T v, v⟫_𝕜),
     mul_pos hs hs]
 
+open scoped ComplexOrder in
 /-- 7.26 If {lit}`T` is self-adjoint and {lit}`b² < 4c`, then {lit}`T² + bT + cI`
 is invertible. -/
 theorem quadratic_isInvertible (T : V →ₗ[𝕜] V) (hT : LinearMap.IsSymmetric T) (b c : ℝ)
@@ -77,7 +85,7 @@ theorem quadratic_isInvertible (T : V →ₗ[𝕜] V) (hT : LinearMap.IsSymmetri
   refine (Section_3D.isInvertible_iff_injective rfl _).mpr fun x y hxy => ?_
   by_contra hne
   have hpos := quadratic_pos T hT b c hbc (x - y) (sub_ne_zero.mpr hne)
-  rw [map_sub, hxy, sub_self, inner_zero_left, map_zero] at hpos
+  rw [map_sub, hxy, sub_self, inner_zero_left] at hpos
   exact lt_irrefl 0 hpos
 
 /-! 7.27 Minimal polynomial of a self-adjoint operator

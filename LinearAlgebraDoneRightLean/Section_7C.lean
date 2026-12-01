@@ -33,9 +33,12 @@ An operator {lit}`T ∈ ℒ(V)` is *positive* if it is self-adjoint and
 (over a complex space the self-adjointness is automatic — 7.14). -/
 
 omit [FiniteDimensional 𝕜 V] in
+open scoped ComplexOrder in
+/-- 7.34, with {lit}`⟨Tv, v⟩ ≥ 0` read as in the book: {lit}`⟨Tv, v⟩` is a nonnegative
+real number ({lit}`ComplexOrder`). -/
 theorem isPositive_iff_symmetric_nonneg (T : V →ₗ[𝕜] V) :
-    T.IsPositive ↔ LinearMap.IsSymmetric T ∧ ∀ v, 0 ≤ RCLike.re ⟪T v, v⟫_𝕜 :=
-  ⟨fun h => ⟨h.1, h.2⟩, fun h => ⟨h.1, h.2⟩⟩
+    T.IsPositive ↔ LinearMap.IsSymmetric T ∧ ∀ v, 0 ≤ ⟪T v, v⟫_𝕜 :=
+  T.isPositive_iff
 
 /-! 7.35 Example: positive operators. Axler gives three illustrations of
 Definition 7.34: (a) the operator on {lit}`𝐅²` with matrix {lit}`!![2,-1;-1,1]`;
@@ -101,7 +104,7 @@ theorem quadratic_isPositive (T : V →ₗ[𝕜] V) (hT : LinearMap.IsSymmetric 
   · intro v
     rcases eq_or_ne v 0 with rfl | hv
     · simp
-    · exact (Section_7B.quadratic_pos T hT b c hbc v hv).le
+    · exact (RCLike.pos_iff.mp (Section_7B.quadratic_pos T hT b c hbc v hv)).1.le
 
 /-! 7.36 Definition: square root
 
@@ -196,12 +199,13 @@ theorem adjoint_comp_self_isPositive {U : Type*} [NormedAddCommGroup U] [InnerPr
     simp
 
 omit [FiniteDimensional 𝕜 V] in
+open scoped ComplexOrder in
 /-- (a) ⟹ (b): every eigenvalue of a positive operator is a nonnegative real. -/
 @[avoiding LinearMap.IsSymmetric.conj_eigenvalue_eq_self]
 theorem eigenvalue_nonneg {T : V →ₗ[𝕜] V} (hT : T.IsPositive) {μ : 𝕜}
-    (hμ : HasEigenvalue T μ) : 0 ≤ RCLike.re μ ∧ conj μ = μ := by
+    (hμ : HasEigenvalue T μ) : 0 ≤ μ := by
   have hreal := LADR.Section_7A.eigenvalue_real T hT.isSymmetric hμ
-  refine ⟨?_, hreal⟩
+  refine RCLike.nonneg_iff.mpr ⟨?_, RCLike.conj_eq_iff_im.mp hreal⟩
   obtain ⟨v, hTv, hv⟩ := hμ.exists_hasEigenvector
   have hmem : T v = μ • v := Module.End.mem_eigenspace_iff.mp hTv
   have hpos : 0 ≤ RCLike.re ⟪T v, v⟫_𝕜 := hT.2 v
@@ -217,16 +221,16 @@ nonnegative eigenvalues" into a diagonal matrix with nonnegative diagonal: the m
 with respect to an orthonormal basis of eigenvectors is diagonal, with the eigenvalues
 on the diagonal. -/
 
+open scoped ComplexOrder in
 /-- (b) ⟹ (c). -/
 @[avoiding LinearMap.IsSymmetric.eigenvectorBasis]
 theorem hasNonnegDiagonalMatrix_of_eigenvalue_nonneg {T : V →ₗ[𝕜] V}
-    (hs : T.IsSymmetric) (hev : ∀ μ : 𝕜, HasEigenvalue T μ → 0 ≤ RCLike.re μ) :
+    (hs : T.IsSymmetric) (hev : ∀ μ : 𝕜, HasEigenvalue T μ → 0 ≤ μ) :
     HasNonnegDiagonalMatrix T := by
   obtain ⟨n, e, μ, he⟩ := LADR.Section_7B.exists_orthonormalBasis_eigenvectors T hs
   refine ⟨n, e, μ, fun i => ?_, toMatrixOrthonormal_eq_diagonal e he⟩
-  have := hev _ (Module.End.hasEigenvalue_of_hasEigenvector
-    (LADR.Section_7B.hasEigenvector_of_orthonormalBasis e (he i)))
-  rwa [RCLike.ofReal_re] at this
+  exact RCLike.ofReal_nonneg.mp (hev _ (Module.End.hasEigenvalue_of_hasEigenvector
+    (LADR.Section_7B.hasEigenvector_of_orthonormalBasis e (he i))))
 
 /-! 7.38 (c) ⟹ (d) An operator that is diagonal with nonnegative diagonal
 {lit}`λ₁, …, λₙ` in some orthonormal basis has a positive square root: the
@@ -295,19 +299,20 @@ theorem adjoint_comp_self_eq_of_isSymmetric_isSquareRoot {T R : V →ₗ[𝕜] V
   rw [hadj]
   exact hRT
 
+open scoped ComplexOrder in
 /-- 7.38 Characterizations of positive operators: for {lit}`T ∈ ℒ(V)` the six
 conditions (a)–(f) are equivalent, proved as the cycle
 (a) ⟹ (b) ⟹ (c) ⟹ (d) ⟹ (e) ⟹ (f) ⟹ (a). -/
 theorem tfae_isPositive (T : V →ₗ[𝕜] V) :
     [T.IsPositive,
-      T.IsSymmetric ∧ ∀ μ : 𝕜, HasEigenvalue T μ → 0 ≤ RCLike.re μ ∧ conj μ = μ,
+      T.IsSymmetric ∧ ∀ μ : 𝕜, HasEigenvalue T μ → 0 ≤ μ,
       HasNonnegDiagonalMatrix T,
       ∃ R : V →ₗ[𝕜] V, R.IsPositive ∧ IsSquareRoot R T,
       ∃ R : V →ₗ[𝕜] V, R.IsSymmetric ∧ IsSquareRoot R T,
       ∃ R : V →ₗ[𝕜] V, R∗ ∘ₗ R = T].TFAE := by
   tfae_have 1 → 2 := fun hT => ⟨hT.isSymmetric, fun _ hμ => eigenvalue_nonneg hT hμ⟩
   tfae_have 2 → 3 := fun h =>
-    hasNonnegDiagonalMatrix_of_eigenvalue_nonneg h.1 fun μ hμ => (h.2 μ hμ).1
+    hasNonnegDiagonalMatrix_of_eigenvalue_nonneg h.1 h.2
   tfae_have 3 → 4 := exists_positive_sqrt_of_hasNonnegDiagonalMatrix
   tfae_have 4 → 5 := fun ⟨R, hR, hRT⟩ => ⟨R, hR.isSymmetric, hRT⟩
   tfae_have 5 → 6 := fun ⟨R, hR, hRT⟩ =>
@@ -338,8 +343,7 @@ theorem sqrt_eigenvector {S : V →ₗ[𝕜] V} (hS : S.IsPositive) {w : V} {c :
     intro i
     have hev : HasEigenvalue S ((σ i : ℝ) : 𝕜) := Module.End.hasEigenvalue_of_hasEigenvector
       (LADR.Section_7B.hasEigenvector_of_orthonormalBasis e (hSe i))
-    have := (eigenvalue_nonneg hS hev).1
-    rwa [RCLike.ofReal_re] at this
+    exact RCLike.ofReal_nonneg.mp (eigenvalue_nonneg hS hev)
   apply e.repr.injective
   ext i
   rw [OrthonormalBasis.repr_apply_apply, OrthonormalBasis.repr_apply_apply]
@@ -384,8 +388,7 @@ theorem positive_sqrt_unique {T R S : V →ₗ[𝕜] V} (hR : R.IsPositive) (hRT
     intro i
     have hev : HasEigenvalue T ((μ i : ℝ) : 𝕜) := Module.End.hasEigenvalue_of_hasEigenvector
       (LADR.Section_7B.hasEigenvector_of_orthonormalBasis b (hTb i))
-    have := (eigenvalue_nonneg hTpos hev).1
-    rwa [RCLike.ofReal_re] at this
+    exact RCLike.ofReal_nonneg.mp (eigenvalue_nonneg hTpos hev)
   apply b.toBasis.ext
   intro i
   simp only [OrthonormalBasis.coe_toBasis]
@@ -574,9 +577,8 @@ theorem exercise_7C_1 (T : V →ₗ[𝕜] V) (hT : T.IsPositive) (hnT : (-T).IsP
       (LADR.Section_7B.hasEigenvector_of_orthonormalBasis e hne)
   have hμ0 : ∀ i, μ i = 0 := by
     intro i
-    have h1 := (eigenvalue_nonneg hT (hev i)).1
-    have h2 := (eigenvalue_nonneg hnT (hnev i)).1
-    rw [RCLike.ofReal_re] at h1 h2
+    have h1 := RCLike.ofReal_nonneg.mp (eigenvalue_nonneg hT (hev i))
+    have h2 := RCLike.ofReal_nonneg.mp (eigenvalue_nonneg hnT (hnev i))
     linarith
   apply e.toBasis.ext
   intro i
@@ -687,18 +689,19 @@ theorem exercise_7C_4 {n : ℕ} (hn : 1 < n) :
     simp [Matrix.mulVec_sub, Matrix.mulVec_single, dotProduct_sub, i0, i1] at h
     norm_num at h
 
+open scoped ComplexOrder in
 /-- 7C.5 A self-adjoint {lit}`T` is positive iff for every orthonormal basis, all
 diagonal entries of its matrix {lit}`ℳ(T, (e₁, …, eₙ))` are nonnegative. -/
 theorem exercise_7C_5 (T : V →ₗ[𝕜] V) (hT : LinearMap.IsSymmetric T) :
     T.IsPositive ↔ ∀ (n : ℕ) (e : OrthonormalBasis (Fin n) 𝕜 V) (i : Fin n),
-      0 ≤ RCLike.re (LinearMap.toMatrixOrthonormal e T i i) := by
+      0 ≤ LinearMap.toMatrixOrthonormal e T i i := by
   -- => if T is positive, and ei is some orthonormal basis
   --    ⟪T (e i), e i⟫ = ⟨ith column of T as matrix in ei, ith basis vector⟩
   --    = i-th diagonal entry, thus by definition it must be nonnegative.
   constructor
   · intro hpos n e i
     rw [LinearMap.toMatrixOrthonormal_apply_apply, ← hT]
-    exact hpos.2 (e i)
+    exact hpos.inner_nonneg_left (e i)
   -- <= If the map is self-adjoint by the spectral theorem
   --    it has an orthonormal basis of eigenvectors that diagonalizes T
   intro h
@@ -709,7 +712,7 @@ theorem exercise_7C_5 (T : V →ₗ[𝕜] V) (hT : LinearMap.IsSymmetric T) :
     intro i
     have := h n e i
     rwa [toMatrixOrthonormal_eq_diagonal e he, Matrix.diagonal_apply_eq,
-      RCLike.ofReal_re] at this
+      RCLike.ofReal_nonneg] at this
   --    Then v = ∑ ai ei, so ⟪T v, v⟫ = ⟪∑ λi ai ei, ∑ ai ei⟫ = ∑ λi |ai|^2 ≥ 0
   set a : Fin n → 𝕜 := fun i => ⟪e i, v⟫_𝕜
   have hv : v = ∑ i, a i • e i := (e.sum_repr' v).symm
@@ -742,24 +745,25 @@ theorem exercise_7C_6 (S T : V →ₗ[𝕜] V) (hS : S.IsPositive) (hT : T.IsPos
   · rw [LinearMap.add_apply, inner_add_left, map_add]
     exact add_nonneg (hS.2 v) (hT.2 v)
 
+open scoped ComplexOrder in
 /-- A strict version of 7C.5: a positive operator {lit}`T` is invertible iff for every
 orthonormal basis, all diagonal entries of its matrix {lit}`ℳ(T, (e₁, …, eₙ))` are
 strictly positive. -/
 theorem bijective_iff_diagonal_pos (T : V →ₗ[𝕜] V) (hT : T.IsPositive) :
     Function.Bijective T ↔ ∀ (n : ℕ) (e : OrthonormalBasis (Fin n) 𝕜 V) (i : Fin n),
-      0 < RCLike.re (LinearMap.toMatrixOrthonormal e T i i) := by
+      0 < LinearMap.toMatrixOrthonormal e T i i := by
   constructor
   -- => for positive T, ⟪T v, v⟫ ≥ 0, and we can show that ⟪T v, v⟫ > 0 for v ≠ 0
   --    since T is invertible, T v ≠ 0, and T = R* R for some R, so ⟪T v, v⟫ = ⟪R v, R v⟫ = ‖R v‖² > 0
   --    since T v ≠ 0, R v ≠ 0 as well.
   · intro hbij
     obtain ⟨R, hRT⟩ := ((tfae_isPositive T).out 1 6).mp hT
-    have hpos : ∀ v, v ≠ 0 → 0 < RCLike.re ⟪T v, v⟫_𝕜 := by
+    have hpos : ∀ v, v ≠ 0 → 0 < ⟪T v, v⟫_𝕜 := by
       intro v hv
       have hTv : T v ≠ 0 := fun h0 => hv (hbij.1 (h0.trans (map_zero T).symm))
       have hRv : R v ≠ 0 := fun h0 => hTv (by rw [← hRT, LinearMap.comp_apply, h0, map_zero])
       rw [← hRT, LinearMap.comp_apply, LinearMap.adjoint_inner_left, inner_self_eq_norm_sq_to_K,
-        ← RCLike.ofReal_pow, RCLike.ofReal_re]
+        ← RCLike.ofReal_pow, RCLike.ofReal_pos]
       exact pow_pos (norm_pos_iff.mpr hRv) 2
     --    finally in any orthonormal basis, diag entry is ⟪T e_i, e_i⟫, and we showed it is > 0 for each basis vector e_i.
     intro n e i
@@ -772,7 +776,7 @@ theorem bijective_iff_diagonal_pos (T : V →ₗ[𝕜] V) (hT : T.IsPositive) :
       intro i
       have := h n e i
       rw [toMatrixOrthonormal_eq_diagonal e he, Matrix.diagonal_apply_eq,
-        RCLike.ofReal_re] at this
+        RCLike.ofReal_pos] at this
       exact this.ne'
     --    since diag > 0, T is invertible (can explicly construct the inverse using 1/diag entries)
     set Tinv := e.toBasis.constr 𝕜 (fun i => ((μ i : ℝ) : 𝕜)⁻¹ • e i)
@@ -788,6 +792,7 @@ theorem bijective_iff_diagonal_pos (T : V →ₗ[𝕜] V) (hT : T.IsPositive) :
     exact Function.bijective_iff_has_inverse.mpr
       ⟨Tinv, fun v => LinearMap.congr_fun hleft v, fun v => LinearMap.congr_fun hright v⟩
 
+open scoped ComplexOrder in
 /-- 7C.7 If {lit}`S` is an invertible positive operator and {lit}`T` is positive,
 then {lit}`S + T` is invertible. -/
 theorem exercise_7C_7 (S T : V →ₗ[𝕜] V) (hS : S.IsPositive) (hSinv : Function.Bijective S)
@@ -797,7 +802,7 @@ theorem exercise_7C_7 (S T : V →ₗ[𝕜] V) (hS : S.IsPositive) (hSinv : Func
   -- pick a basis, by ex5 and lemma, S diag is > 0 and T diag is ≥ 0, so their sum is > 0.
   rw [bijective_iff_diagonal_pos (S + T) (exercise_7C_6 S T hS hT)]
   intro n e i
-  rw [map_add, Matrix.add_apply, map_add]
+  rw [map_add, Matrix.add_apply]
   exact add_pos_of_pos_of_nonneg ((bijective_iff_diagonal_pos S hS).mp hSinv n e i)
     ((exercise_7C_5 T hT.isSymmetric).mp hT n e i)
 
@@ -815,9 +820,8 @@ theorem exercise_7C_8 (T : V →ₗ[𝕜] V) :
   obtain ⟨n, e, μ, he⟩ := LADR.Section_7B.exists_orthonormalBasis_eigenvectors T hT.isSymmetric
   have hμ : ∀ i, 0 ≤ μ i := by
     intro i
-    have := (eigenvalue_nonneg hT (Module.End.hasEigenvalue_of_hasEigenvector
-      (LADR.Section_7B.hasEigenvector_of_orthonormalBasis e (he i)))).1
-    rwa [RCLike.ofReal_re] at this
+    exact RCLike.ofReal_nonneg.mp (eigenvalue_nonneg hT (Module.End.hasEigenvalue_of_hasEigenvector
+      (LADR.Section_7B.hasEigenvector_of_orthonormalBasis e (he i))))
   -- in the same basis, the pseudoinverse is also diagonal with
   -- non-negative diagonal entries (λi -> 1/λi for λi ≠ 0, and 0 stays 0)
   set ν : Fin n → ℝ := fun i => if μ i = 0 then 0 else (μ i)⁻¹
@@ -899,6 +903,7 @@ theorem exercise_7C_12 (T : V →ₗ[𝕜] V) (hT : T.IsPositive) (k : ℕ) :
     ⟨n, e, fun i => d i ^ k, fun i => pow_nonneg (hd i) k, toMatrixOrthonormal_eq_diagonal e hTke⟩
   exact ((tfae_isPositive (T ^ k)).out 3 1).mp hdiag
 
+open scoped ComplexOrder in
 /-- 7C.13 For self-adjoint {lit}`T` and {lit}`α ∈ ℝ`: (a) {lit}`T − αI` is positive
 iff {lit}`α` is ≤ every eigenvalue; (b) {lit}`αI − T` is positive iff {lit}`α` is
 ≥ every eigenvalue. -/
@@ -945,14 +950,15 @@ theorem exercise_7C_13 (T : V →ₗ[𝕜] V) (hT : LinearMap.IsSymmetric T) (α
         (LADR.Section_7A.isSelfAdjoint_iff S).mp hS, map_neg, RCLike.conj_ofReal]
     constructor
     · intro hpos μ hμ
-      have := (eigenvalue_nonneg hpos (shift S _ μ hμ)).1
+      have := (RCLike.nonneg_iff.mp (eigenvalue_nonneg hpos (shift S _ μ hμ))).1
       rw [map_sub, RCLike.ofReal_re] at this
       linarith
     · intro h
       have hev : ∀ ν : 𝕜, HasEigenvalue (S - (β : 𝕜) • LinearMap.id) ν →
-          0 ≤ RCLike.re ν ∧ conj ν = ν := by
+          0 ≤ ν := by
         intro ν hν
-        refine ⟨?_, LADR.Section_7A.eigenvalue_real _ hSβ hν⟩
+        refine RCLike.nonneg_iff.mpr
+          ⟨?_, RCLike.conj_eq_iff_im.mp (LADR.Section_7A.eigenvalue_real _ hSβ hν)⟩
         have := h _ ((shift_iff S _ ν).mp hν)
         rw [map_add, RCLike.ofReal_re] at this
         linarith
@@ -979,12 +985,13 @@ theorem exercise_7C_13 (T : V →ₗ[𝕜] V) (hT : LinearMap.IsSymmetric T) (α
     linarith
 
 omit [FiniteDimensional 𝕜 V] in
+open scoped ComplexOrder in
 /-- 7C.14 If {lit}`T` is positive and {lit}`v₁, …, vₘ ∈ V`, then
 {lit}`∑ⱼ ∑ₖ ⟨T vₖ, vⱼ⟩ ≥ 0`. -/
 theorem exercise_7C_14 (T : V →ₗ[𝕜] V) (hT : T.IsPositive) {m : ℕ} (v : Fin m → V) :
-    0 ≤ RCLike.re (∑ j, ∑ k, ⟪v j, T (v k)⟫_𝕜) := by
+    0 ≤ ∑ j, ∑ k, ⟪v j, T (v k)⟫_𝕜 := by
   -- consider v = ∑ vi, then ⟪Tv, v⟫ ≥ 0 by positivity
-  have hpos := hT.2 (∑ i, v i)
+  have hpos := hT.inner_nonneg_left (∑ i, v i)
   -- but by linearity it expands to the double sum ⟪Tvₖ, vⱼ⟫
   have hexp : ⟪∑ i, v i, T (∑ i, v i)⟫_𝕜 = ∑ j, ∑ k, ⟪v j, T (v k)⟫_𝕜 := by
     rw [map_sum, sum_inner]
@@ -1055,9 +1062,8 @@ theorem exercise_7C_16 (T : V →ₗ[𝕜] V) (hT : T.IsPositive) :
   obtain ⟨n, e, μ, hTe⟩ := LADR.Section_7B.exists_orthonormalBasis_eigenvectors T hT.isSymmetric
   have hμ : ∀ i, 0 ≤ μ i := by
     intro i
-    have := (eigenvalue_nonneg hT (Module.End.hasEigenvalue_of_hasEigenvector
-      (LADR.Section_7B.hasEigenvector_of_orthonormalBasis e (hTe i)))).1
-    rwa [RCLike.ofReal_re] at this
+    exact RCLike.ofReal_nonneg.mp (eigenvalue_nonneg hT (Module.End.hasEigenvalue_of_hasEigenvector
+      (LADR.Section_7B.hasEigenvector_of_orthonormalBasis e (hTe i))))
   -- and sqrt T is just sqrt T is just matrix of sqrts of said diagonal. This is a direct
   -- consequence of 7.39 and uniqueness.
   set R := e.toBasis.constr 𝕜 (fun i => ((Real.sqrt (μ i) : ℝ) : 𝕜) • e i)
@@ -1125,9 +1131,8 @@ theorem exercise_7C_17 (T : V →ₗ[𝕜] V) (hT : T.IsPositive) :
   obtain ⟨n, e, μ, hTe⟩ := LADR.Section_7B.exists_orthonormalBasis_eigenvectors T hT.isSymmetric
   have hμ : ∀ i, 0 ≤ μ i := by
     intro i
-    have := (eigenvalue_nonneg hT (Module.End.hasEigenvalue_of_hasEigenvector
-      (LADR.Section_7B.hasEigenvector_of_orthonormalBasis e (hTe i)))).1
-    rwa [RCLike.ofReal_re] at this
+    exact RCLike.ofReal_nonneg.mp (eigenvalue_nonneg hT (Module.End.hasEigenvalue_of_hasEigenvector
+      (LADR.Section_7B.hasEigenvector_of_orthonormalBasis e (hTe i))))
   -- know that √T ei = √i ei, √ a polynomial p(z) that takes the finite set of λ i to √ λ i
   have hsqrte : ∀ i, sqrt T (e i) = ((Real.sqrt (μ i) : ℝ) : 𝕜) • e i := fun i =>
     sqrt_eigenvector (sqrt_isPositive hT) (hμ i) (by rw [sqrt_comp_sqrt hT, hTe])
@@ -1435,9 +1440,8 @@ theorem exercise_7C_22 (T : V →ₗ[𝕜] V) (hT : T.IsPositive) (u : V) (hu : 
   obtain ⟨n, e, μ, hTe⟩ := LADR.Section_7B.exists_orthonormalBasis_eigenvectors T hT.isSymmetric
   have hμ : ∀ i, 0 ≤ μ i := by
     intro i
-    have := (eigenvalue_nonneg hT (Module.End.hasEigenvalue_of_hasEigenvector
-      (LADR.Section_7B.hasEigenvector_of_orthonormalBasis e (hTe i)))).1
-    rwa [RCLike.ofReal_re] at this
+    exact RCLike.ofReal_nonneg.mp (eigenvalue_nonneg hT (Module.End.hasEigenvalue_of_hasEigenvector
+      (LADR.Section_7B.hasEigenvector_of_orthonormalBasis e (hTe i))))
   -- coordinates: ⟪eᵢ, T v⟫ = λᵢ ⟪eᵢ, v⟫
   have hc : ∀ v i, ⟪e i, T v⟫_𝕜 = (μ i : 𝕜) * ⟪e i, v⟫_𝕜 := fun v i => by
     rw [← hT.isSymmetric, hTe, inner_smul_left, RCLike.conj_ofReal]
