@@ -819,6 +819,7 @@ def IsRealInnerProduct {n : ℕ} (f : (Fin n → ℝ) → (Fin n → ℝ) → �
   (∀ v : Fin n → ℝ, 0 ≤ f v v) ∧
   (∀ v : Fin n → ℝ, f v v = 0 → v = 0)
 
+open scoped ComplexOrder in
 /-- The five axioms characterizing an inner product {lit}`f` on a {lit}`𝕜`-module
 {lit}`M`, in mathlib's convention (additivity and conjugate homogeneity in the
 first slot, conjugate symmetry, positivity, definiteness). Positivity
@@ -829,7 +830,7 @@ def IsInnerProductForm {𝕜 : Type*} [RCLike 𝕜] {M : Type*} [AddCommGroup M]
   (∀ u v w : M, f (u + v) w = f u w + f v w) ∧
   (∀ (r : 𝕜) (u v : M), f (r • u) v = conj r * f u v) ∧
   (∀ u v : M, f u v = conj (f v u)) ∧
-  (∀ v : M, RCLike.im (f v v) = 0 ∧ 0 ≤ RCLike.re (f v v)) ∧
+  (∀ v : M, 0 ≤ f v v) ∧
   (∀ v : M, f v v = 0 ↔ v = 0)
 
 /-- 6A.3 (a) The function {lit}`((x₁,x₂),(y₁,y₂)) ↦ |x₁y₁| + |x₂y₂|` is not an inner
@@ -1848,7 +1849,7 @@ theorem exercise_6A_28 {U : Type*} [NormedAddCommGroup U] [NormedSpace 𝕜 U]
     ring
   -- ⟨v, v⟩ is real, since by conj symmetry ⟨v, v⟩ = conj ⟨v, v⟩
   have hreal : ∀ v, RCLike.im (f v v) = 0 := fun v => RCLike.conj_eq_iff_im.mp (f_conj v v).symm
-  exact ⟨f, ⟨f_add, f_smul, f_conj, fun v => ⟨hreal v, hpos v⟩, hdef⟩, fun u => by
+  exact ⟨f, ⟨f_add, f_smul, f_conj, fun v => RCLike.nonneg_iff.mpr ⟨hpos v, hreal v⟩, hdef⟩, fun u => by
     rw [hnorm, Real.sqrt_sq (norm_nonneg u)]⟩
 
 /-- 6A.29 If {lit}`V₁, …, Vₘ` are inner product spaces, then
@@ -1878,9 +1879,10 @@ theorem exercise_6A_29 {m : ℕ} (E : Fin m → Type*)
     rw [map_sum]
     simp only [inner_conj_symm]
   · intro u
+    refine RCLike.nonneg_iff.mpr ?_
     rw [map_sum, map_sum]
-    exact ⟨Finset.sum_eq_zero fun i _ => inner_self_im (u i),
-      Finset.sum_nonneg fun i _ => inner_self_nonneg⟩
+    exact ⟨Finset.sum_nonneg fun i _ => inner_self_nonneg,
+      Finset.sum_eq_zero fun i _ => inner_self_im (u i)⟩
   · intro u
     constructor
     · intro (hu : ∑ i, ⟪u i, u i⟫_𝕜 = 0)
@@ -1991,7 +1993,7 @@ theorem exercise_6A_30a {V : Type*} [NormedAddCommGroup V] [InnerProductSpace �
   · obtain ⟨p1, p2⟩ := p
     dsimp only
     rw [hself]
-    refine ⟨Complex.ofReal_im (‖p1‖ ^ 2 + ‖p2‖ ^ 2), ?_⟩
+    refine RCLike.nonneg_iff.mpr ⟨?_, Complex.ofReal_im (‖p1‖ ^ 2 + ‖p2‖ ^ 2)⟩
     rw [RCLike.re_to_complex, Complex.ofReal_re]
     positivity
 
