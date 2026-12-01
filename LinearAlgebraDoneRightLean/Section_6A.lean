@@ -1276,7 +1276,9 @@ private theorem L2_6A_18 (f : ℝ → ℝ) (hf : Continuous f)
     exact integral_inv_sq_Ici
 
 /-- 6A.18 (a) For continuous {lit}`f : [1, ∞) → [0, ∞)`,
-{lit}`(∫₁^∞ f)² ≤ ∫₁^∞ x² f(x)² dx`. -/
+{lit}`(∫₁^∞ f)² ≤ ∫₁^∞ x² f(x)² dx`. When the right side is {lit}`∞` the inequality is
+trivial; since a Bochner integral of a non-integrable function is {lit}`0`, we assume
+the right side is finite ({lit}`hint`). -/
 theorem exercise_6A_18a (f : ℝ → ℝ) (hf : Continuous f) (_ : ∀ x, 0 ≤ f x)
     (hint : IntegrableOn (fun x => x ^ 2 * f x ^ 2) (Set.Ici (1:ℝ))) :
     (∫ x in Set.Ici (1:ℝ), f x) ^ 2 ≤ ∫ x in Set.Ici (1:ℝ), x ^ 2 * f x ^ 2 := by
