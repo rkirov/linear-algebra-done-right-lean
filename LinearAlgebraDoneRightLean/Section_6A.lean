@@ -772,7 +772,7 @@ theorem exercise_6A_2 (S : V →ₗ[𝕜] V) :
       (∀ (r : 𝕜) (u v : V), ⟪S (r • u), S v⟫_𝕜 = conj r * ⟪S u, S v⟫_𝕜) ∧
       (∀ u v : V, ⟪S u, S v⟫_𝕜 = conj ⟪S v, S u⟫_𝕜) ∧
       (∀ v : V, 0 ≤ ⟪S v, S v⟫_𝕜) ∧
-      (∀ v : V, ⟪S v, S v⟫_𝕜 = 0 → v = 0)) ↔ Function.Injective S := by
+      (∀ v : V, ⟪S v, S v⟫_𝕜 = 0 ↔ v = 0)) ↔ Function.Injective S := by
   sorry
 
 /-- The five axioms defining a real inner product on {lit}`Fin n → ℝ` (additivity
@@ -907,8 +907,11 @@ section
 open MeasureTheory
 
 /-- 6A.18 (a) For continuous {lit}`f : [1, ∞) → [0, ∞)`,
-{lit}`(∫₁^∞ f)² ≤ ∫₁^∞ x² f(x)² dx`. -/
-theorem exercise_6A_18a (f : ℝ → ℝ) (hf : Continuous f) (hf0 : ∀ x, 0 ≤ f x) :
+{lit}`(∫₁^∞ f)² ≤ ∫₁^∞ x² f(x)² dx`. When the right side is {lit}`∞` the inequality is
+trivial; since a Bochner integral of a non-integrable function is {lit}`0`, we assume
+the right side is finite ({lit}`hint`). -/
+theorem exercise_6A_18a (f : ℝ → ℝ) (hf : Continuous f) (hf0 : ∀ x, 0 ≤ f x)
+    (hint : IntegrableOn (fun x => x ^ 2 * f x ^ 2) (Set.Ici (1:ℝ))) :
     (∫ x in Set.Ici (1:ℝ), f x) ^ 2 ≤ ∫ x in Set.Ici (1:ℝ), x ^ 2 * f x ^ 2 := by
   sorry
 
