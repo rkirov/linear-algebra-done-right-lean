@@ -138,3 +138,26 @@ Derived from the review-pass commits: 0777fe5 (5D), cf54f39 (5E),
 - **Example:** `QR_factorization`, `cholesky_factorization`, 7D.20 and 9.66/9C.19
   restated on `A.col`; the ℓ² lift kept only where Hadamard's inequality measures
   `‖·‖`.
+
+## P11 — "Real and nonnegative" spelled out instead of `ComplexOrder`
+
+- **Symptom:** a statement over `𝕜` (or `ℂ`) encodes Axler's `c ≥ 0` / `c > 0`
+  for a scalar `c ∈ 𝔽` by hand: `0 ≤ RCLike.re c`, `0 ≤ RCLike.re c ∧ conj c = c`,
+  `0 < re c ∧ im c = 0`, `∃ r : ℝ, 0 ≤ r ∧ c = r`, or an ad-hoc predicate such as
+  `HasPosRealDiag`.
+- **Detect:** `rg -n "0 [<≤] RCLike\.re|RCLike\.im .* = 0|∃ \S+ : ℝ, 0 [<≤] \S+ ∧ .* = \(" LinearAlgebraDoneRightLean/Section_X.lean`,
+  and keep the hits that fall in statements, not proofs.
+- **Why:** the book's convention (for `c ∈ ℂ`, `c ≥ 0` means `c` is real and
+  nonnegative) is exactly mathlib's scoped order: under `open scoped ComplexOrder`,
+  `z ≤ w ↔ z.re ≤ w.re ∧ z.im = w.im`. The `re`-only form is *weaker* than the
+  book (it drops "real"); the conjunction forms are noise.
+- **Fix:** put `open scoped ComplexOrder in` before the declaration and state
+  `0 ≤ c` / `0 < c`. Proof bridges: `RCLike.nonneg_iff` / `RCLike.pos_iff`
+  (`↔ 0 ≤ re ∧ im = 0`), `RCLike.ofReal_nonneg` / `RCLike.ofReal_pos` for real
+  casts, `RCLike.conj_eq_iff_im` for realness, `LinearMap.isPositive_iff` /
+  `IsPositive.inner_nonneg_left` for `0 ≤ ⟪T v, v⟫`. Leave `∃ c : ℝ, 0 < c` alone
+  when `c` is a real constant in the book (a norm bound, an inner-product scale).
+- **Example:** 7C `eigenvalue_nonneg` (`0 ≤ re μ ∧ conj μ = μ` → `0 ≤ μ`), 7.38(b),
+  7C.5/7C.14, 7B `quadratic_pos`, 6A.1/6A.2, 8D.6, 9.59 `det_positive_nonneg`, 7.61/7.62;
+  the ad-hoc `HasPosRealDiag` (QR 7.58, Cholesky 7.63, matrix SVD 7.80) replaced by
+  `∀ i, 0 < R i i`.

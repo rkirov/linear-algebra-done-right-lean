@@ -753,12 +753,15 @@ theorem parallelogram {𝕜 : Type*} [RCLike 𝕜] {V : Type*} [NormedAddCommGro
 
 /-! # Exercises 6A -/
 
+open scoped ComplexOrder in
 /-- 6A.1 Prove or give a counterexample: if {lit}`v₁, …, vₘ ∈ V`, then
-{lit}`∑ⱼ ∑ₖ ⟨vⱼ, vₖ⟩ ≥ 0`. -/
+{lit}`∑ⱼ ∑ₖ ⟨vⱼ, vₖ⟩ ≥ 0`. As in the book, {lit}`≥ 0` on {lit}`𝕜` means "real and
+nonnegative" ({lit}`ComplexOrder`). -/
 def exercise_6A_1 {m : ℕ} (v : Fin m → V) :
-    Decidable (0 ≤ RCLike.re (∑ j, ∑ k, ⟪v j, v k⟫_𝕜)) := by
+    Decidable (0 ≤ ∑ j, ∑ k, ⟪v j, v k⟫_𝕜) := by
   sorry
 
+open scoped ComplexOrder in
 /-- 6A.2 For {lit}`S ∈ ℒ(V)`, the form {lit}`(u, v) ↦ ⟨Su, Sv⟩` is an inner
 product on {lit}`V` if and only if {lit}`S` is injective. Additivity and
 homogeneity in the first slot, conjugate symmetry, and positivity hold for every
@@ -768,7 +771,7 @@ theorem exercise_6A_2 (S : V →ₗ[𝕜] V) :
     ((∀ u v w : V, ⟪S (u + v), S w⟫_𝕜 = ⟪S u, S w⟫_𝕜 + ⟪S v, S w⟫_𝕜) ∧
       (∀ (r : 𝕜) (u v : V), ⟪S (r • u), S v⟫_𝕜 = conj r * ⟪S u, S v⟫_𝕜) ∧
       (∀ u v : V, ⟪S u, S v⟫_𝕜 = conj ⟪S v, S u⟫_𝕜) ∧
-      (∀ v : V, 0 ≤ RCLike.re ⟪S v, S v⟫_𝕜) ∧
+      (∀ v : V, 0 ≤ ⟪S v, S v⟫_𝕜) ∧
       (∀ v : V, ⟪S v, S v⟫_𝕜 = 0 → v = 0)) ↔ Function.Injective S := by
   sorry
 
@@ -782,6 +785,7 @@ def IsRealInnerProduct {n : ℕ} (f : (Fin n → ℝ) → (Fin n → ℝ) → �
   (∀ v : Fin n → ℝ, 0 ≤ f v v) ∧
   (∀ v : Fin n → ℝ, f v v = 0 → v = 0)
 
+open scoped ComplexOrder in
 /-- The five axioms characterizing an inner product {lit}`f` on a {lit}`𝕜`-module
 {lit}`M`, in mathlib's convention (additivity and conjugate homogeneity in the
 first slot, conjugate symmetry, positivity, definiteness). Positivity
@@ -792,7 +796,7 @@ def IsInnerProductForm {𝕜 : Type*} [RCLike 𝕜] {M : Type*} [AddCommGroup M]
   (∀ u v w : M, f (u + v) w = f u w + f v w) ∧
   (∀ (r : 𝕜) (u v : M), f (r • u) v = conj r * f u v) ∧
   (∀ u v : M, f u v = conj (f v u)) ∧
-  (∀ v : M, RCLike.im (f v v) = 0 ∧ 0 ≤ RCLike.re (f v v)) ∧
+  (∀ v : M, 0 ≤ f v v) ∧
   (∀ v : M, f v v = 0 ↔ v = 0)
 
 /-- 6A.3 (a) The function {lit}`((x₁,x₂),(y₁,y₂)) ↦ |x₁y₁| + |x₂y₂|` is not an inner

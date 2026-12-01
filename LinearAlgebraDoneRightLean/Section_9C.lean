@@ -313,13 +313,14 @@ theorem det_unitary_norm_eq_one {S : E →ₗ[𝕜] E} (h : S ∈ unitary (E →
   rw [norm_mul, RCLike.norm_conj, norm_one] at hnorm
   nlinarith [norm_nonneg (LinearMap.det S)]
 
+open scoped ComplexOrder in
 /-- 9.59 Every positive operator has nonnegative determinant. Following Axler:
 a positive {lit}`T` has a positive (hence self-adjoint) square root {lit}`R` with
 {lit}`R² = T` (7.39), so {lit}`det T = (det R)²`; and {lit}`det R` is real because
 {lit}`R` self-adjoint gives {lit}`conj(det R) = det(R*) = det R` (9.56(c)). Hence
 {lit}`det T` is the square of a real number, so it is a nonnegative real. -/
 theorem det_positive_nonneg {T : E →ₗ[𝕜] E} (hT : T.IsPositive) :
-    ∃ c : ℝ, 0 ≤ c ∧ LinearMap.det T = (c : 𝕜) := by
+    0 ≤ LinearMap.det T := by
   obtain ⟨R, hR, hRT⟩ := LADR.Section_7C.exists_positive_sqrt hT
   have hsym : LinearMap.adjoint R = R :=
     (LinearMap.isSymmetric_iff_isSelfAdjoint R).mp hR.1
@@ -327,12 +328,10 @@ theorem det_positive_nonneg {T : E →ₗ[𝕜] E} (hT : T.IsPositive) :
     rw [← det_adjoint_eq_conj, hsym]
   have hdreal : ((RCLike.re (LinearMap.det R) : ℝ) : 𝕜) = LinearMap.det R :=
     RCLike.conj_eq_iff_re.mp hreal
-  refine ⟨(RCLike.re (LinearMap.det R)) ^ 2, sq_nonneg _, ?_⟩
   have hTd : LinearMap.det T = LinearMap.det R * LinearMap.det R := by
     rw [← hRT, LinearMap.det_comp]
-  rw [hTd, ← hdreal]
-  push_cast
-  ring
+  rw [hTd, ← hdreal, ← RCLike.ofReal_mul, RCLike.ofReal_nonneg]
+  exact mul_self_nonneg _
 
 /-! 9.60 {lit}`|det T|` equals the product of the singular values of {lit}`T`,
 equivalently {lit}`√det(T*T)`.

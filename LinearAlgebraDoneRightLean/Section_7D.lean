@@ -24,6 +24,9 @@ public import CompanionHelper
 namespace LADR.Section_7D
 
 open scoped InnerProductSpace RealInnerProductSpace ComplexConjugate Matrix
+/- Axler's "positive" for a scalar in `𝔽` means a positive *real*; `ComplexOrder` makes
+`0 < c` say exactly that (`RCLike.pos_iff`). -/
+open scoped ComplexOrder
 open Module (finrank)
 open Module.End (HasEigenvalue HasEigenvector)
 
@@ -109,18 +112,8 @@ theorem adjoint_comp_self_of_isometry {S : V →ₗ[𝕜] W} (h : Isometry S) : 
   have h0 := (LADR.Section_7A.symmetric_inner_map_self_eq_zero hsym).mp hzero
   exact (sub_eq_zero.mp h0).symm
 
-omit [FiniteDimensional 𝕜 V] [FiniteDimensional 𝕜 W] in
-/-- (c) ⟹ (a): preserving inner products preserves {lit}`‖v‖² = ⟨v, v⟩`. -/
-theorem isometry_of_inner {S : V →ₗ[𝕜] W} (h : ∀ u v, ⟪S u, S v⟫_𝕜 = ⟪u, v⟫_𝕜) :
-    Isometry S := by
-  refine (isometry_iff_norm S).mpr fun v => ?_
-  have h2 : ‖S v‖ ^ 2 = ‖v‖ ^ 2 := by
-    have := h v v
-    rw [inner_self_eq_norm_sq_to_K, inner_self_eq_norm_sq_to_K] at this
-    exact_mod_cast this
-  exact (sq_eq_sq₀ (norm_nonneg _) (norm_nonneg _)).mp h2
-
-/-- (c) ⟺ (b): preserving inner products is equivalent to {lit}`S* S = I`. -/
+/-- (b) ⟹ (c), and its converse: preserving inner products is equivalent to
+{lit}`S* S = I`, since {lit}`⟨S u, S v⟩ = ⟨S* S u, v⟩`. -/
 theorem inner_iff_adjoint_comp (S : V →ₗ[𝕜] W) :
     (∀ u v, ⟪S u, S v⟫_𝕜 = ⟪u, v⟫_𝕜) ↔ S∗ ∘ₗ S = 1 := by
   constructor
@@ -132,33 +125,25 @@ theorem inner_iff_adjoint_comp (S : V →ₗ[𝕜] W) :
     rw [LinearMap.comp_apply, Module.End.one_apply] at hu
     rw [← LinearMap.adjoint_inner_left, hu]
 
-/-- (a) ⟺ (b). -/
-theorem isometry_iff_adjoint_comp (S : V →ₗ[𝕜] W) :
-    Isometry S ↔ S∗ ∘ₗ S = 1 :=
-  ⟨adjoint_comp_self_of_isometry, fun h => isometry_of_inner ((inner_iff_adjoint_comp S).mpr h)⟩
-
-/-- (a) ⟺ (c): an isometry is exactly an inner-product-preserving map. -/
-theorem isometry_iff_inner (S : V →ₗ[𝕜] W) :
-    Isometry S ↔ ∀ u v, ⟪S u, S v⟫_𝕜 = ⟪u, v⟫_𝕜 :=
-  (isometry_iff_adjoint_comp S).trans (inner_iff_adjoint_comp S).symm
-
-/-- (a) ⟺ (d): {lit}`S` is an isometry iff it carries some (hence any) orthonormal
-basis to an orthonormal list. Forward is (a) ⟹ (c) ⟹ (d); backward is 7.45. -/
-theorem isometry_iff_orthonormal_image {ι : Type*} [Fintype ι] [DecidableEq ι]
-    (b : OrthonormalBasis ι 𝕜 V) (S : V →ₗ[𝕜] W) :
-    Isometry S ↔ Orthonormal 𝕜 (fun i => S (b i)) := by
-  constructor
-  · intro h
-    rw [orthonormal_iff_ite]
-    intro i j
-    rw [(isometry_iff_inner S).mp h (b i) (b j)]
-    exact (orthonormal_iff_ite.mp b.orthonormal) i j
-  · exact isometry_of_orthonormal_image_isometry b S
+omit [FiniteDimensional 𝕜 V] [FiniteDimensional 𝕜 W] in
+/-- 7.50: with {lit}`A = ℳ(S, e, f)`, the Euclidean inner product of columns {lit}`k` and
+{lit}`r` of {lit}`A` is {lit}`⟨∑ⱼ Aⱼₖ fⱼ, ∑ⱼ Aⱼᵣ fⱼ⟩ = ⟨S eₖ, S eᵣ⟩`. -/
+theorem inner_cols_toMatrix {ι κ : Type*} [Fintype ι] [Fintype κ]
+    [DecidableEq ι] [DecidableEq κ]
+    (e : OrthonormalBasis ι 𝕜 V) (f : OrthonormalBasis κ 𝕜 W) (S : V →ₗ[𝕜] W) (k r : ι) :
+    ⟪(WithLp.toLp 2 ((LinearMap.toMatrix e.toBasis f.toBasis S).col k) : EuclideanSpace 𝕜 κ),
+      (WithLp.toLp 2 ((LinearMap.toMatrix e.toBasis f.toBasis S).col r) :
+        EuclideanSpace 𝕜 κ)⟫_𝕜 = ⟪S (e k), S (e r)⟫_𝕜 := by
+  -- the entries are `Aⱼₖ = ⟨fⱼ, S eₖ⟩`, and `⟨u, v⟩ = ∑ⱼ ⟨u, fⱼ⟩ ⟨fⱼ, v⟩` (6.30)
+  rw [LADR.Section_6B.inner_eq_sum_inner_mul_inner f (S (e k)) (S (e r)), PiLp.inner_apply]
+  refine Finset.sum_congr rfl fun j _ => ?_
+  simp only [Matrix.col_apply, LinearMap.toMatrix_apply, OrthonormalBasis.coe_toBasis_repr_apply,
+    OrthonormalBasis.coe_toBasis, OrthonormalBasis.repr_apply_apply, RCLike.inner_apply]
+  rw [inner_conj_symm, mul_comm]
 
 omit [FiniteDimensional 𝕜 V] [FiniteDimensional 𝕜 W] in
-/-- (d) ⟺ (e): column {lit}`j` of {lit}`ℳ(S, e, f)` is the coordinate vector
-{lit}`f.repr (S eⱼ)`, and {lit}`f.repr` is a linear isometry onto {lit}`𝔽ᵐ`, so the
-columns are orthonormal exactly when the {lit}`S eⱼ` are. -/
+/-- (d) ⟺ (e), by 7.50: the columns of {lit}`ℳ(S, e, f)` have the same inner products as
+the vectors {lit}`S e₁, …, S eₙ`. -/
 theorem orthonormal_image_iff_orthonormal_columns {ι κ : Type*} [Fintype ι] [Fintype κ]
     [DecidableEq ι] [DecidableEq κ]
     (e : OrthonormalBasis ι 𝕜 V) (f : OrthonormalBasis κ 𝕜 W) (S : V →ₗ[𝕜] W) :
@@ -166,17 +151,11 @@ theorem orthonormal_image_iff_orthonormal_columns {ι κ : Type*} [Fintype ι] [
       Orthonormal 𝕜 (fun j =>
         (WithLp.toLp 2 ((LinearMap.toMatrix e.toBasis f.toBasis S).col j) :
           EuclideanSpace 𝕜 κ)) := by
-  have hcol : (fun j =>
-      (WithLp.toLp 2 ((LinearMap.toMatrix e.toBasis f.toBasis S).col j) :
-        EuclideanSpace 𝕜 κ))
-      = f.repr ∘ fun j => S (e j) := by
-    funext j
-    ext i
-    simp [LinearMap.toMatrix_apply, OrthonormalBasis.coe_toBasis_repr_apply]
-  rw [hcol, ← LinearIsometryEquiv.coe_toLinearIsometry,
-    f.repr.toLinearIsometry.orthonormal_comp_iff]
+  simp only [orthonormal_iff_ite, inner_cols_toMatrix e f S]
 
-/-- 7.49 in full: all five conditions of the book, as one {name}`List.TFAE`. -/
+/-- 7.49 in full: all five conditions of the book, as one {name}`List.TFAE`, proved by
+Axler's cycle (a) ⟹ (b) ⟹ (c) ⟹ (d) ⟹ (e) ⟹ (a). -/
+@[avoiding LinearIsometry.orthonormal_comp_iff, LinearMap.norm_map_iff_inner_map_map]
 theorem tfae_isometry {ι κ : Type*} [Fintype ι] [Fintype κ] [DecidableEq ι] [DecidableEq κ]
     (e : OrthonormalBasis ι 𝕜 V) (f : OrthonormalBasis κ 𝕜 W) (S : V →ₗ[𝕜] W) :
     [Isometry S,
@@ -186,11 +165,39 @@ theorem tfae_isometry {ι κ : Type*} [Fintype ι] [Fintype κ] [DecidableEq ι]
       (Orthonormal 𝕜 fun j =>
         (WithLp.toLp 2 ((LinearMap.toMatrix e.toBasis f.toBasis S).col j) :
           EuclideanSpace 𝕜 κ))].TFAE := by
-  tfae_have 1 ↔ 2 := isometry_iff_adjoint_comp S
-  tfae_have 1 ↔ 3 := isometry_iff_inner S
-  tfae_have 1 ↔ 4 := isometry_iff_orthonormal_image e S
-  tfae_have 4 ↔ 5 := orthonormal_image_iff_orthonormal_columns e f S
+  -- (a) ⟹ (b): 7.16 applied to `I − S* S`
+  tfae_have 1 → 2 := adjoint_comp_self_of_isometry
+  -- (b) ⟹ (c): ⟨S u, S v⟩ = ⟨S* S u, v⟩ = ⟨u, v⟩
+  tfae_have 2 → 3 := (inner_iff_adjoint_comp S).mpr
+  -- (c) ⟹ (d): ⟨S eⱼ, S eₖ⟩ = ⟨eⱼ, eₖ⟩
+  tfae_have 3 → 4 := fun h => by
+    rw [orthonormal_iff_ite]
+    intro i j
+    rw [h]
+    exact orthonormal_iff_ite.mp e.orthonormal i j
+  -- (d) ⟹ (e): 7.50
+  tfae_have 4 → 5 := (orthonormal_image_iff_orthonormal_columns e f S).mp
+  -- (e) ⟹ (a): 7.50, then Example 7.45
+  tfae_have 5 → 1 := fun h =>
+    isometry_of_orthonormal_image_isometry e S ((orthonormal_image_iff_orthonormal_columns e f S).mpr h)
   tfae_finish
+
+/-- (a) ⟺ (b) of 7.49. -/
+theorem isometry_iff_adjoint_comp (S : V →ₗ[𝕜] W) :
+    Isometry S ↔ S∗ ∘ₗ S = 1 :=
+  (tfae_isometry (stdOrthonormalBasis 𝕜 V) (stdOrthonormalBasis 𝕜 W) S).out 1 2
+
+/-- (a) ⟺ (c) of 7.49: an isometry is exactly an inner-product-preserving map. -/
+theorem isometry_iff_inner (S : V →ₗ[𝕜] W) :
+    Isometry S ↔ ∀ u v, ⟪S u, S v⟫_𝕜 = ⟪u, v⟫_𝕜 :=
+  (tfae_isometry (stdOrthonormalBasis 𝕜 V) (stdOrthonormalBasis 𝕜 W) S).out 1 3
+
+/-- (a) ⟺ (d) of 7.49: {lit}`S` is an isometry iff it carries some (hence any)
+orthonormal basis to an orthonormal list. -/
+theorem isometry_iff_orthonormal_image {ι : Type*} [Fintype ι] [DecidableEq ι]
+    (b : OrthonormalBasis ι 𝕜 V) (S : V →ₗ[𝕜] W) :
+    Isometry S ↔ Orthonormal 𝕜 (fun i => S (b i)) :=
+  (tfae_isometry b (stdOrthonormalBasis 𝕜 W) S).out 1 4
 
 /-! # Unitary Operators -/
 
@@ -238,75 +245,52 @@ theorem mem_unitary_iff_bijective_isometry (S : V →ₗ[𝕜] V) :
     S ∈ unitary (V →ₗ[𝕜] V) ↔ Function.Bijective S ∧ Isometry S :=
   (mem_unitary_iff_isometry S).trans ⟨fun h => ⟨isometry_bijective h, h⟩, fun h => h.2⟩
 
-/-! 7.52 Example: rotation of {lit}`ℝ²`
+/-! Square matrices as operators on {lit}`𝔽ⁿ`
 
-The matrix {lit}`((cos θ, -sin θ), (sin θ, cos θ))` has orthonormal columns, so the
-associated operator on {lit}`ℝ²` is an isometry, hence unitary. We record this as
-membership of the rotation matrix in mathlib's {name}`Matrix.unitaryGroup`. -/
+Axler identifies an {lit}`n`-by-{lit}`n` matrix {lit}`Q` with the operator
+{lit}`v ↦ Q v` on {lit}`𝔽ⁿ` ({name}`Matrix.toEuclideanLin`), whose matrix in the standard
+basis is {lit}`Q`. These helpers make that identification; 7.52 below already uses it. -/
 
-noncomputable def rotationMatrix (θ : ℝ) : Matrix (Fin 2) (Fin 2) ℝ :=
-  !![Real.cos θ, -Real.sin θ; Real.sin θ, Real.cos θ]
+section MatrixOperator
 
-theorem rotationMatrix_mem_unitaryGroup (θ : ℝ) :
-    rotationMatrix θ ∈ Matrix.unitaryGroup (Fin 2) ℝ := by
-  -- check both `Qᴴ Q = I` and `Q Qᴴ = I` by direct computation
-  refine Unitary.mem_iff.mpr ⟨?_, ?_⟩ <;>
-  · ext i j
-    fin_cases i <;> fin_cases j <;>
-      simp [rotationMatrix, Matrix.mul_apply, Fin.sum_univ_two,
-        Matrix.star_eq_conjTranspose] <;>
-      ring_nf <;>
-      linarith [Real.sin_sq_add_cos_sq θ, Real.cos_sq_add_sin_sq θ]
+variable {n : Type*} [Fintype n] [DecidableEq n]
 
-/-! 7.53 Characterizations of unitary operators
+/-- {lit}`ℳ` of the operator {lit}`v ↦ Q v` in the standard basis of {lit}`𝔽ⁿ` is
+{lit}`Q` itself. -/
+theorem toMatrix_toEuclideanLin (Q : Matrix n n 𝕜) :
+    LinearMap.toMatrix (EuclideanSpace.basisFun n 𝕜).toBasis
+      (EuclideanSpace.basisFun n 𝕜).toBasis (Matrix.toEuclideanLin Q) = Q := by
+  rw [Matrix.toEuclideanLin_eq_toLin_orthonormal, LinearMap.toMatrix_toLin]
 
-For {lit}`S ∈ ℒ(V)` with orthonormal basis {lit}`e`, the following are equivalent:
-(a) {lit}`S` unitary; (b) {lit}`S* S = S S* = I`; (c) {lit}`S` invertible with
-{lit}`S⁻¹ = S*`; (d) {lit}`S e₁, …, S eₙ` is an orthonormal basis; (e) the rows of
-{lit}`ℳ(S, e)` are orthonormal; (f) {lit}`S*` is unitary.
+/-- {lit}`Q ∈ Matrix.unitaryGroup` as an equation pair. Definitional: membership in
+{name}`unitary` *is* the conjunction of the two equations ({name}`Unitary.mem_iff`), with
+{lit}`star Q = Q*` the conjugate transpose. -/
+theorem mem_unitaryGroup_iff_conjTranspose (Q : Matrix n n 𝕜) :
+    Q ∈ Matrix.unitaryGroup n 𝕜 ↔ Qᴴ * Q = 1 ∧ Q * Qᴴ = 1 := by
+  rw [← Matrix.star_eq_conjTranspose]
+  exact Unitary.mem_iff
 
-Conditions (a) and (b) are the same statement in mathlib: membership in
-{name}`unitary` *is* {lit}`S* S = S S* = I` ({lit}`mem_unitary_iff_adjoint`, above).
-We prove (a) ⟺ (d), (a) ⟺ (f), and (f) ⟺ (e), then collect all six into a single
-{lit}`TFAE` list. Statement (c) is the reading of (b) as "{lit}`S*` is the two-sided
-inverse", spelled with {name}`Ring.inverse` on the ring {lit}`ℒ(V)`. In (d) the
-orthonormal list {lit}`S e₁, …, S eₙ` is indexed by the basis index type, so being
-orthonormal already makes it a basis. For (e) we follow Axler: {lit}`S*` is unitary
-exactly when it is an isometry, i.e. (7.49) when the columns of {lit}`ℳ(S*, e)` are
-orthonormal; and {lit}`ℳ(S*, e) = ℳ(S, e)ᴴ` (7.9), whose columns are the complex
-conjugates of the rows of {lit}`ℳ(S, e)`. -/
+/-- A matrix is unitary iff the operator {lit}`v ↦ Q v` on {lit}`𝔽ⁿ` is: in the standard
+(orthonormal) basis that operator has matrix {lit}`Q` and its adjoint has matrix
+{lit}`Qᴴ` (7.9), so {lit}`S* S = S S* = I` reads {lit}`Qᴴ Q = Q Qᴴ = I`. -/
+theorem mem_unitaryGroup_iff_toEuclideanLin (Q : Matrix n n 𝕜) :
+    Q ∈ Matrix.unitaryGroup n 𝕜 ↔
+      Matrix.toEuclideanLin Q ∈ unitary (EuclideanSpace 𝕜 n →ₗ[𝕜] EuclideanSpace 𝕜 n) := by
+  set b := EuclideanSpace.basisFun n 𝕜
+  have hM : ∀ T U : EuclideanSpace 𝕜 n →ₗ[𝕜] EuclideanSpace 𝕜 n,
+      T ∘ₗ U = 1 ↔ LinearMap.toMatrix b.toBasis b.toBasis T *
+        LinearMap.toMatrix b.toBasis b.toBasis U = 1 := by
+    intro T U
+    rw [← LinearMap.toMatrix_comp, ← LinearMap.toMatrix_one b.toBasis]
+    exact (LinearMap.toMatrix b.toBasis b.toBasis).injective.eq_iff.symm
+  rw [mem_unitaryGroup_iff_conjTranspose, mem_unitary_iff_adjoint, hM, hM,
+    LADR.Section_7A.toMatrix_adjoint_eq_conjTranspose b b, toMatrix_toEuclideanLin]
 
-/-- (c): for a unitary operator, {lit}`S*` is a two-sided inverse of {lit}`S`. -/
-theorem mem_unitary_inverse {S : V →ₗ[𝕜] V} (h : S ∈ unitary (V →ₗ[𝕜] V)) :
-    S∗ ∘ₗ S = 1 ∧ S ∘ₗ S∗ = 1 :=
-  (mem_unitary_iff_adjoint S).mp h
-
-/-- (a) ⟺ (d). -/
-theorem mem_unitary_iff_orthonormal_image {ι : Type*} [Fintype ι] [DecidableEq ι]
-    (b : OrthonormalBasis ι 𝕜 V) (S : V →ₗ[𝕜] V) :
-    S ∈ unitary (V →ₗ[𝕜] V) ↔ Orthonormal 𝕜 (fun i => S (b i)) :=
-  (mem_unitary_iff_isometry S).trans (isometry_iff_orthonormal_image b S)
-
-/-- (a) ⟺ (f): {lit}`S` is unitary iff {lit}`S*` is unitary. This is
-{name}`Unitary.star_mem_iff` for the star ring {lit}`ℒ(V)`. -/
-theorem mem_unitary_adjoint_iff (S : V →ₗ[𝕜] V) :
-    S ∈ unitary (V →ₗ[𝕜] V) ↔ S∗ ∈ unitary (V →ₗ[𝕜] V) :=
-  Unitary.star_mem_iff.symm
-
-/-- (b) ⟺ (c): the two-sided-inverse reading of {lit}`S* S = S S* = I`. -/
-theorem adjoint_comp_iff_isUnit (S : V →ₗ[𝕜] V) :
-    (S∗ ∘ₗ S = 1 ∧ S ∘ₗ S∗ = 1) ↔
-      (IsUnit S ∧ Ring.inverse S = S∗) := by
-  constructor
-  · rintro ⟨h1, h2⟩
-    exact ⟨⟨⟨S, S∗, h2, h1⟩, rfl⟩,
-      Ring.inverse_unit ⟨S, S∗, h2, h1⟩⟩
-  · rintro ⟨hu, hinv⟩
-    exact ⟨by rw [← hinv]; exact Ring.inverse_mul_cancel S hu,
-      by rw [← hinv]; exact Ring.mul_inverse_cancel S hu⟩
+end MatrixOperator
 
 /-- A list of vectors in {lit}`𝔽ᵐ` given by the columns of {lit}`M` is orthonormal
-iff {lit}`Mᴴ M = I`. -/
+iff {lit}`Mᴴ M = I`: entry {lit}`(j, k)` of {lit}`Mᴴ M` is the inner product of columns
+{lit}`j` and {lit}`k`. -/
 theorem orthonormal_columns_iff {n m : Type*} [Fintype m] [DecidableEq n]
     (M : Matrix m n 𝕜) :
     Orthonormal 𝕜 (fun j => (WithLp.toLp 2 (M.col j) : EuclideanSpace 𝕜 m)) ↔
@@ -320,6 +304,85 @@ theorem orthonormal_columns_iff {n m : Type*} [Fintype m] [DecidableEq n]
   constructor
   · intro h; ext j k; rw [← hinner, h j k, Matrix.one_apply]
   · intro h j k; rw [hinner, h, Matrix.one_apply]
+
+/-! 7.52 Example: rotation of {lit}`ℝ²`
+
+The matrix {lit}`((cos θ, -sin θ), (sin θ, cos θ))` has orthonormal columns, so the
+associated operator on {lit}`ℝ²` is an isometry by 7.49 (e) ⟹ (a), hence unitary. We record
+this as membership of the rotation matrix in mathlib's {name}`Matrix.unitaryGroup`. -/
+
+noncomputable def rotationMatrix (θ : ℝ) : Matrix (Fin 2) (Fin 2) ℝ :=
+  !![Real.cos θ, -Real.sin θ; Real.sin θ, Real.cos θ]
+
+@[avoiding Matrix.mem_unitaryGroup_iff, Matrix.mem_unitaryGroup_iff']
+theorem rotationMatrix_mem_unitaryGroup (θ : ℝ) :
+    rotationMatrix θ ∈ Matrix.unitaryGroup (Fin 2) ℝ := by
+  set b := EuclideanSpace.basisFun (Fin 2) ℝ
+  rw [mem_unitaryGroup_iff_toEuclideanLin, mem_unitary_iff_isometry]
+  -- 7.49 (e) ⟹ (a) in the standard basis, whose matrix is the rotation matrix
+  refine ((tfae_isometry b b _).out 5 1).mp ?_
+  rw [toMatrix_toEuclideanLin, orthonormal_columns_iff]
+  -- the two columns are orthonormal
+  ext i j
+  fin_cases i <;> fin_cases j <;>
+    simp [rotationMatrix, Matrix.mul_apply, Fin.sum_univ_two] <;>
+    ring_nf <;>
+    linarith [Real.sin_sq_add_cos_sq θ, Real.cos_sq_add_sin_sq θ]
+
+/-! 7.53 Characterizations of unitary operators
+
+For {lit}`S ∈ ℒ(V)` with orthonormal basis {lit}`e`, the following are equivalent:
+(a) {lit}`S` unitary; (b) {lit}`S* S = S S* = I`; (c) {lit}`S` invertible with
+{lit}`S⁻¹ = S*`; (d) {lit}`S e₁, …, S eₙ` is an orthonormal basis; (e) the rows of
+{lit}`ℳ(S, e)` are orthonormal; (f) {lit}`S*` is unitary.
+
+Conditions (a) and (b) are the same statement in mathlib: membership in
+{name}`unitary` *is* {lit}`S* S = S S* = I` ({lit}`mem_unitary_iff_adjoint`, above).
+Axler's (a) ⟹ (b) argument ({lit}`S* S = I` by 7.49, then multiply by {lit}`S⁻¹`) is the
+proof of {lit}`mem_unitary_iff_isometry`. Statement (c) is the reading of (b) as
+"{lit}`S*` is the two-sided inverse", spelled with {name}`Ring.inverse` on the ring
+{lit}`ℒ(V)`. In (d) the orthonormal list {lit}`S e₁, …, S eₙ` is indexed by the basis index
+type, so being orthonormal already makes it a basis. The TFAE below is Axler's cycle
+(a) ⟹ (b) ⟹ (c) ⟹ (d) ⟹ (e) ⟹ (f) ⟹ (a), each step through 7.49; for (e) the rows of
+{lit}`ℳ(S, e)` are the complex conjugates of the columns of {lit}`ℳ(S*, e) = ℳ(S, e)ᴴ` (7.9),
+and (f) ⟹ (a) applies (a) ⟹ (f) to {lit}`S*`. -/
+
+/-- (c): for a unitary operator, {lit}`S*` is a two-sided inverse of {lit}`S`. -/
+theorem mem_unitary_inverse {S : V →ₗ[𝕜] V} (h : S ∈ unitary (V →ₗ[𝕜] V)) :
+    S∗ ∘ₗ S = 1 ∧ S ∘ₗ S∗ = 1 :=
+  (mem_unitary_iff_adjoint S).mp h
+
+/-- (a) ⟺ (d). -/
+theorem mem_unitary_iff_orthonormal_image {ι : Type*} [Fintype ι] [DecidableEq ι]
+    (b : OrthonormalBasis ι 𝕜 V) (S : V →ₗ[𝕜] V) :
+    S ∈ unitary (V →ₗ[𝕜] V) ↔ Orthonormal 𝕜 (fun i => S (b i)) :=
+  (mem_unitary_iff_isometry S).trans (isometry_iff_orthonormal_image b S)
+
+/-- (a) ⟹ (f), along Axler's chain: a unitary {lit}`S` has {lit}`(S*)* S* = S S* = I`,
+so {lit}`S*` is an isometry by 7.49 (b) ⟹ (a), hence unitary. -/
+theorem adjoint_mem_unitary {S : V →ₗ[𝕜] V} (h : S ∈ unitary (V →ₗ[𝕜] V)) :
+    S∗ ∈ unitary (V →ₗ[𝕜] V) := by
+  rw [mem_unitary_iff_isometry, isometry_iff_adjoint_comp, LinearMap.adjoint_adjoint]
+  exact ((mem_unitary_iff_adjoint S).mp h).2
+
+/-- (a) ⟺ (f): {lit}`S` is unitary iff {lit}`S*` is unitary. Backward is Axler's
+"apply (a) ⟹ (f) to {lit}`S*`", using {lit}`(S*)* = S`. -/
+@[avoiding Unitary.star_mem_iff, Unitary.star_mem]
+theorem mem_unitary_adjoint_iff (S : V →ₗ[𝕜] V) :
+    S ∈ unitary (V →ₗ[𝕜] V) ↔ S∗ ∈ unitary (V →ₗ[𝕜] V) :=
+  ⟨adjoint_mem_unitary, fun h => by simpa only [LinearMap.adjoint_adjoint] using adjoint_mem_unitary h⟩
+
+/-- (b) ⟺ (c): the two-sided-inverse reading of {lit}`S* S = S S* = I`. -/
+theorem adjoint_comp_iff_isUnit (S : V →ₗ[𝕜] V) :
+    (S∗ ∘ₗ S = 1 ∧ S ∘ₗ S∗ = 1) ↔
+      (IsUnit S ∧ Ring.inverse S = S∗) := by
+  constructor
+  · rintro ⟨h1, h2⟩
+    exact ⟨⟨⟨S, S∗, h2, h1⟩, rfl⟩,
+      Ring.inverse_unit ⟨S, S∗, h2, h1⟩⟩
+  · rintro ⟨hu, hinv⟩
+    exact ⟨by rw [← hinv]; exact Ring.inverse_mul_cancel S hu,
+      by rw [← hinv]; exact Ring.mul_inverse_cancel S hu⟩
 
 /-- Dually, the rows of {lit}`M` are orthonormal iff {lit}`M Mᴴ = I`. -/
 theorem orthonormal_rows_iff {n m : Type*} [Fintype n] [DecidableEq m]
@@ -339,8 +402,23 @@ theorem orthonormal_rows_iff {n m : Type*} [Fintype n] [DecidableEq m]
     rw [hinner, h, Matrix.one_apply]
     exact if_congr eq_comm rfl rfl
 
-/-- 7.53 in full: all six conditions of the book, as one {name}`List.TFAE`. -/
-@[avoiding Matrix.mem_unitaryGroup_iff, Matrix.mem_unitaryGroup_iff']
+/-- The rows of {lit}`ℳ(S, e)` are the complex conjugates of the columns of
+{lit}`ℳ(S*, e) = ℳ(S, e)ᴴ` (7.9), so one list is orthonormal iff the other is. -/
+theorem orthonormal_rows_iff_orthonormal_columns_adjoint {ι : Type*} [Fintype ι]
+    [DecidableEq ι] (e : OrthonormalBasis ι 𝕜 V) (S : V →ₗ[𝕜] V) :
+    (Orthonormal 𝕜 fun i =>
+        (WithLp.toLp 2 ((LinearMap.toMatrix e.toBasis e.toBasis S).row i) :
+          EuclideanSpace 𝕜 ι)) ↔
+      (Orthonormal 𝕜 fun j =>
+        (WithLp.toLp 2 ((LinearMap.toMatrix e.toBasis e.toBasis S∗).col j) :
+          EuclideanSpace 𝕜 ι)) := by
+  rw [orthonormal_columns_iff, orthonormal_rows_iff,
+    LADR.Section_7A.toMatrix_adjoint_eq_conjTranspose e e, Matrix.conjTranspose_conjTranspose]
+
+/-- 7.53 in full: all six conditions of the book, as one {name}`List.TFAE`, proved by
+Axler's cycle (a) ⟹ (b) ⟹ (c) ⟹ (d) ⟹ (e) ⟹ (f) ⟹ (a). -/
+@[avoiding Matrix.mem_unitaryGroup_iff, Matrix.mem_unitaryGroup_iff', Unitary.star_mem_iff,
+  Unitary.star_mem]
 theorem tfae_mem_unitary {ι : Type*} [Fintype ι] [DecidableEq ι]
     (e : OrthonormalBasis ι 𝕜 V) (S : V →ₗ[𝕜] V) :
     [S ∈ unitary (V →ₗ[𝕜] V),
@@ -351,17 +429,31 @@ theorem tfae_mem_unitary {ι : Type*} [Fintype ι] [DecidableEq ι]
         (WithLp.toLp 2 ((LinearMap.toMatrix e.toBasis e.toBasis S).row i) :
           EuclideanSpace 𝕜 ι)),
       S∗ ∈ unitary (V →ₗ[𝕜] V)].TFAE := by
-  tfae_have 1 ↔ 2 := mem_unitary_iff_adjoint S
-  tfae_have 2 ↔ 3 := adjoint_comp_iff_isUnit S
-  tfae_have 1 ↔ 4 := mem_unitary_iff_orthonormal_image e S
-  tfae_have 1 ↔ 6 := mem_unitary_adjoint_iff S
-  -- (f) ⟺ (e): S* is unitary iff it is an isometry iff the columns of ℳ(S*) are
-  -- orthonormal (7.49); ℳ(S*) = ℳ(S)ᴴ (7.9), whose columns are the conjugated rows of ℳ(S).
-  tfae_have 6 ↔ 5 := by
-    rw [mem_unitary_iff_isometry, isometry_iff_orthonormal_image e,
-      orthonormal_image_iff_orthonormal_columns e e, orthonormal_columns_iff,
-      orthonormal_rows_iff, LADR.Section_7A.toMatrix_adjoint_eq_conjTranspose e e,
-      Matrix.conjTranspose_conjTranspose]
+  -- (a) ⟹ (b): `S* S = I` by 7.49, then multiply by `S⁻¹` (`mem_unitary_iff_isometry`)
+  tfae_have 1 → 2 := (mem_unitary_iff_adjoint S).mp
+  -- (b) ⟹ (c): the definitions of invertible and inverse
+  tfae_have 2 → 3 := (adjoint_comp_iff_isUnit S).mp
+  -- (c) ⟹ (d): `S* S = S⁻¹ S = I`, so `S e₁, …, S eₙ` is orthonormal by 7.49 (b) ⟹ (d)
+  tfae_have 3 → 4 := fun ⟨hu, hinv⟩ =>
+    ((tfae_isometry e e S).out 2 4).mp (by rw [← hinv]; exact Ring.inverse_mul_cancel S hu)
+  -- (d) ⟹ (e): `S` is unitary by 7.49 (d) ⟹ (a), so `(S*)* S* = S S* = I` by (a) ⟹ (b);
+  -- thus `S*` is an isometry (7.49 (b) ⟹ (a)) and the columns of `ℳ(S*)` are orthonormal
+  -- (7.49 (a) ⟹ (e)); these are the conjugates of the rows of `ℳ(S)`.
+  tfae_have 4 → 5 := fun h => by
+    have hS : S ∈ unitary (V →ₗ[𝕜] V) :=
+      (mem_unitary_iff_isometry S).mpr (((tfae_isometry e e S).out 4 1).mp h)
+    have hS' : Isometry S∗ := by
+      rw [isometry_iff_adjoint_comp, LinearMap.adjoint_adjoint]
+      exact ((mem_unitary_iff_adjoint S).mp hS).2
+    exact (orthonormal_rows_iff_orthonormal_columns_adjoint e S).mpr
+      (((tfae_isometry e e S∗).out 1 5).mp hS')
+  -- (e) ⟹ (f): the columns of `ℳ(S*)` are orthonormal, so `S*` is an isometry by
+  -- 7.49 (e) ⟹ (a)
+  tfae_have 5 → 6 := fun h => (mem_unitary_iff_isometry S∗).mpr
+    (((tfae_isometry e e S∗).out 5 1).mp
+      ((orthonormal_rows_iff_orthonormal_columns_adjoint e S).mp h))
+  -- (f) ⟹ (a): apply (a) ⟹ (f) to `S*`
+  tfae_have 6 → 1 := (mem_unitary_adjoint_iff S).mpr
   tfae_finish
 
 /-! 7.54 Eigenvalues of unitary operators have absolute value 1.
@@ -405,11 +497,13 @@ theorem unitary_iff_orthonormal_eigenbasis
       (LADR.Section_7A.normal_iff_comp S).mpr (by rw [h1, h2])
     obtain ⟨n, e, he⟩ := LADR.Section_7B.complex_spectral S hnorm
     refine ⟨n, e, fun i => ⟨⟪e i, S (e i)⟫_ℂ, he i, ?_⟩⟩
-    have hnormeq : ‖S (e i)‖ = ‖e i‖ :=
-      isometry_norm_map ((mem_unitary_iff_isometry S).mp hS) (e i)
-    rw [he i, norm_smul, e.orthonormal.1 i, mul_one] at hnormeq
-    exact hnormeq
-  · rintro ⟨n, e, he⟩
+    -- every eigenvalue of `S` has absolute value 1 (7.54)
+    refine unitary_eigenvalue_abs_one ((mem_unitary_iff_isometry S).mp hS)
+      (Module.End.hasEigenvalue_of_hasEigenvector (x := e i) ?_)
+    exact Module.End.hasEigenvector_iff.mpr ⟨Module.End.mem_eigenspace_iff.mpr (he i),
+      e.orthonormal.ne_zero i⟩
+  · -- `S e₁, …, S eₙ` is orthonormal, so `S` is unitary by 7.53 (d) ⟹ (a)
+    rintro ⟨n, e, he⟩
     have horth : Orthonormal ℂ (fun i => S (e i)) := by
       rw [orthonormal_iff_ite]
       intro i j
@@ -424,8 +518,7 @@ theorem unitary_iff_orthonormal_eigenbasis
         obtain ⟨μj, hj, hnj⟩ := he j
         rw [hi, hj, inner_smul_left, inner_smul_right, (orthonormal_iff_ite.mp e.orthonormal) i j]
         simp only [ite_eq_right hNe, mul_zero]
-    exact (mem_unitary_iff_isometry S).mpr
-      (isometry_of_orthonormal_image_isometry e S horth)
+    exact ((tfae_mem_unitary e S).out 4 1).mp horth
 
 /-! # QR Factorization -/
 
@@ -440,13 +533,6 @@ section Matrices
 
 variable {n : Type*} [Fintype n] [DecidableEq n]
 
-/-- {lit}`ℳ` of the operator {lit}`v ↦ Q v` in the standard basis of {lit}`𝔽ⁿ` is
-{lit}`Q` itself. -/
-theorem toMatrix_toEuclideanLin (Q : Matrix n n 𝕜) :
-    LinearMap.toMatrix (EuclideanSpace.basisFun n 𝕜).toBasis
-      (EuclideanSpace.basisFun n 𝕜).toBasis (Matrix.toEuclideanLin Q) = Q := by
-  rw [Matrix.toEuclideanLin_eq_toLin_orthonormal, LinearMap.toMatrix_toLin]
-
 /-! 7.57 Characterizations of unitary matrices
 
 For a square matrix {lit}`Q`: (a) the columns of {lit}`Q` are orthonormal, i.e.
@@ -459,30 +545,6 @@ read in the standard basis of {lit}`𝔽ⁿ`, where the operator {lit}`v ↦ Q v
 ({name}`Matrix.toEuclideanLin`) has matrix {lit}`Q`: (c) ⟺ (a) is 7.49 (a) ⟺ (e);
 (c) ⟺ (d) is "isometry = unitary" on {lit}`𝔽ⁿ` (7.51) together with 7.9; and
 (d) ⟺ (b) is 7.53 (a) ⟺ (e). -/
-
-/-- (d) as an equation pair. Definitional: membership in {name}`unitary` *is* the
-conjunction of the two equations ({name}`Unitary.mem_iff`), with
-{lit}`star Q = Q*` the conjugate transpose. Also the form used by the QR proofs below. -/
-theorem mem_unitaryGroup_iff_conjTranspose (Q : Matrix n n 𝕜) :
-    Q ∈ Matrix.unitaryGroup n 𝕜 ↔ Qᴴ * Q = 1 ∧ Q * Qᴴ = 1 := by
-  rw [← Matrix.star_eq_conjTranspose]
-  exact Unitary.mem_iff
-
-/-- A matrix is unitary iff the operator {lit}`v ↦ Q v` on {lit}`𝔽ⁿ` is: in the standard
-(orthonormal) basis that operator has matrix {lit}`Q` and its adjoint has matrix
-{lit}`Qᴴ` (7.9), so {lit}`S* S = S S* = I` reads {lit}`Qᴴ Q = Q Qᴴ = I`. -/
-theorem mem_unitaryGroup_iff_toEuclideanLin (Q : Matrix n n 𝕜) :
-    Q ∈ Matrix.unitaryGroup n 𝕜 ↔
-      Matrix.toEuclideanLin Q ∈ unitary (EuclideanSpace 𝕜 n →ₗ[𝕜] EuclideanSpace 𝕜 n) := by
-  set b := EuclideanSpace.basisFun n 𝕜
-  have hM : ∀ T U : EuclideanSpace 𝕜 n →ₗ[𝕜] EuclideanSpace 𝕜 n,
-      T ∘ₗ U = 1 ↔ LinearMap.toMatrix b.toBasis b.toBasis T *
-        LinearMap.toMatrix b.toBasis b.toBasis U = 1 := by
-    intro T U
-    rw [← LinearMap.toMatrix_comp, ← LinearMap.toMatrix_one b.toBasis]
-    exact (LinearMap.toMatrix b.toBasis b.toBasis).injective.eq_iff.symm
-  rw [mem_unitaryGroup_iff_conjTranspose, mem_unitary_iff_adjoint, hM, hM,
-    LADR.Section_7A.toMatrix_adjoint_eq_conjTranspose b b, toMatrix_toEuclideanLin]
 
 /-- 7.57, following the book: apply 7.49 and 7.53 to the operator {lit}`v ↦ Q v`,
 whose matrix in the standard basis is {lit}`Q`. -/
@@ -509,19 +571,6 @@ theorem tfae_mem_unitaryGroup (Q : Matrix n n 𝕜) :
     exact h
   tfae_finish
 
-/-- {lit}`R` has only positive numbers on its diagonal, in the sense Axler uses for
-{lit}`𝐅 = ℂ` as well: each {lit}`R i i` is a *positive real*. This is the normalization
-that makes the {lit}`QR` (7.58) and Cholesky (7.63) factorizations unique. Equivalently
-{lit}`0 < R i i` for the {lit}`ComplexOrder` order on {lit}`𝕜` ({name}`RCLike.pos_iff`). -/
-def HasPosRealDiag {m : Type*} (R : Matrix m m 𝕜) : Prop :=
-  ∀ i, 0 < RCLike.re (R i i) ∧ RCLike.im (R i i) = 0
-
-open scoped ComplexOrder in
-/-- {name}`HasPosRealDiag` is diagonal positivity for the {lit}`ComplexOrder` order. -/
-theorem hasPosRealDiag_iff {m : Type*} (R : Matrix m m 𝕜) :
-    HasPosRealDiag R ↔ ∀ i, 0 < R i i :=
-  forall_congr' fun _ => RCLike.pos_iff.symm
-
 /-! 7.58 QR factorization
 
 If {lit}`A` is a square matrix with linearly independent columns, then
@@ -532,216 +581,18 @@ of {lit}`A`: with {lit}`e` the resulting orthonormal basis (packaged as mathlib'
 columns {lit}`eⱼ` and {lit}`Rⱼₖ = ⟨vₖ, eⱼ⟩`. Then {lit}`A = QR` (orthonormal
 expansion of each column, 6.30(a)), {lit}`Q` is unitary (its columns are orthonormal),
 {lit}`R` is upper triangular because {lit}`span(v₁, …, vₖ) = span(e₁, …, eₖ)` (7.59) is
-orthogonal to {lit}`eⱼ` for {lit}`j > k`, and the diagonal
-{lit}`Rₖₖ = ‖gramSchmidt vₖ‖ > 0` is a positive real.
+orthogonal to {lit}`eⱼ` for {lit}`j > k`, and the diagonal {lit}`Rₖₖ = ⟨vₖ, eₖ⟩` is a
+positive real (Exercise 6B.9).
 *Uniqueness* ({lit}`QR_unique` below) is Axler's argument: in any QR factorization the
 columns of the unitary factor satisfy the conditions of Exercise 6B.10, so they are the
 Gram–Schmidt list. -/
 
-/-- The diagonal Gram–Schmidt coefficient: {lit}`⟨ê i, f i⟩ = ‖gramSchmidt f i‖`,
-a positive real. This is the entry that becomes the (positive) diagonal of {lit}`R`
-in the QR factorization. -/
-theorem gramSchmidtNormed_inner_self {E : Type*} [NormedAddCommGroup E]
-    [InnerProductSpace 𝕜 E] {ι : Type*} [LinearOrder ι] [LocallyFiniteOrderBot ι]
-    [WellFoundedLT ι] {f : ι → E} (hf : LinearIndependent 𝕜 f) (i : ι) :
-    inner 𝕜 (InnerProductSpace.gramSchmidtNormed 𝕜 f i) (f i) =
-      ((‖InnerProductSpace.gramSchmidt 𝕜 f i‖ : ℝ) : 𝕜) := by
-  have hne : InnerProductSpace.gramSchmidt 𝕜 f i ≠ 0 :=
-    InnerProductSpace.gramSchmidt_ne_zero i hf
-  rw [InnerProductSpace.gramSchmidt_def' 𝕜 f i, inner_add_right, inner_sum]
-  have hzero : ∀ j ∈ Finset.Iio i, inner 𝕜 (InnerProductSpace.gramSchmidtNormed 𝕜 f i)
-      ((𝕜 ∙ InnerProductSpace.gramSchmidt 𝕜 f j).starProjection (f i)) = 0 := by
-    intro j hj
-    have hji : j ≠ i := ne_of_lt (Finset.mem_Iio.mp hj)
-    obtain ⟨a, ha⟩ := Submodule.mem_span_singleton.mp
-      ((𝕜 ∙ InnerProductSpace.gramSchmidt 𝕜 f j).starProjection_apply_mem (f i))
-    rw [← ha, inner_smul_right, InnerProductSpace.gramSchmidtNormed, inner_smul_left,
-      InnerProductSpace.gramSchmidt_orthogonal 𝕜 f (Ne.symm hji)]
-    simp
-  rw [Finset.sum_eq_zero hzero, add_zero, InnerProductSpace.gramSchmidtNormed,
-    inner_smul_left, inner_self_eq_norm_sq_to_K, map_inv₀, RCLike.conj_ofReal]
-  have hn : (‖InnerProductSpace.gramSchmidt 𝕜 f i‖ : 𝕜) ≠ 0 := by
-    rw [Ne, RCLike.ofReal_eq_zero]; exact norm_ne_zero_iff.mpr hne
-  field_simp
-
-/-- 7.58 QR factorization (existence). A square matrix with linearly independent
-columns factors as {lit}`A = QR` with {lit}`Q` unitary, {lit}`R` upper triangular,
-and the diagonal of {lit}`R` a positive real. -/
-@[avoiding InnerProductSpace.gramSchmidtOrthonormalBasis_inv_triangular,
-  Matrix.mem_unitaryGroup_iff']
-theorem QR_factorization {N : ℕ} (A : Matrix (Fin N) (Fin N) 𝕜)
+/-- The columns of {lit}`A`, as vectors of {lit}`𝔽ⁿ` with the Euclidean inner product. -/
+theorem linearIndependent_toLp_col {N : ℕ} {A : Matrix (Fin N) (Fin N) 𝕜}
     (hA : LinearIndependent 𝕜 A.col) :
-    ∃ Q R : Matrix (Fin N) (Fin N) 𝕜, Q ∈ Matrix.unitaryGroup (Fin N) 𝕜 ∧
-      R.BlockTriangular id ∧ HasPosRealDiag R ∧ A = Q * R := by
-  classical
-  -- Gram–Schmidt needs the columns as vectors of the inner product space
-  -- `EuclideanSpace`; linear independence transfers along `WithLp.linearEquiv`.
-  set f : Fin N → EuclideanSpace 𝕜 (Fin N) := fun i => WithLp.toLp 2 (A.col i) with hfdef
-  have hf : LinearIndependent 𝕜 f :=
-    hA.map' (WithLp.linearEquiv 2 𝕜 (Fin N → 𝕜)).symm.toLinearMap
-      (LinearMap.ker_eq_bot.mpr (WithLp.linearEquiv 2 𝕜 (Fin N → 𝕜)).symm.injective)
-  have h : Module.finrank 𝕜 (EuclideanSpace 𝕜 (Fin N)) = Fintype.card (Fin N) := by
-    simp [finrank_euclideanSpace]
-  set e := InnerProductSpace.gramSchmidtOrthonormalBasis h f with he
-  -- since the columns are independent, `e` is exactly the Gram–Schmidt list (6.32)
-  have hei : ∀ l, e l = InnerProductSpace.gramSchmidtNormed 𝕜 f l := fun l =>
-    InnerProductSpace.gramSchmidtOrthonormalBasis_apply h (by
-      have hlen := InnerProductSpace.gramSchmidtNormed_unit_length l hf
-      intro hz; rw [hz, norm_zero] at hlen; norm_num at hlen)
-  refine ⟨Matrix.of fun k j => e j k, Matrix.of fun j i => inner 𝕜 (e j) (f i),
-    ?_, ?_, ?_, ?_⟩
-  · -- `Q` has orthonormal columns `e₁, …, eₙ`, so it is unitary (7.57)
-    refine ((tfae_mem_unitaryGroup _).out 1 4).mp ?_
-    have hcol : (fun j => (WithLp.toLp 2 ((Matrix.of fun k j => e j k).col j) :
-        EuclideanSpace 𝕜 (Fin N))) = ⇑e := by
-      funext j; ext k; simp
-    rw [hcol]; exact e.orthonormal
-  · -- 7.59: `vⱼ ∈ span(e₁, …, eⱼ)`, and `eᵢ` is orthogonal to that span when `j < i`
-    intro i j hji
-    simp only [Matrix.of_apply]
-    have hmem : f j ∈ Submodule.span 𝕜 (InnerProductSpace.gramSchmidtNormed 𝕜 f '' Set.Iic j) := by
-      rw [LADR.Section_6B.span_gramSchmidtNormed_initial]
-      exact Submodule.subset_span ⟨j, Set.mem_Iic.mpr le_rfl, rfl⟩
-    have hle : Submodule.span 𝕜 (InnerProductSpace.gramSchmidtNormed 𝕜 f '' Set.Iic j) ≤
-        (𝕜 ∙ e i)ᗮ := by
-      rw [Submodule.span_le]
-      rintro _ ⟨l, hl, rfl⟩
-      rw [SetLike.mem_coe, Submodule.mem_orthogonal_singleton_iff_inner_left, ← hei l]
-      exact e.orthonormal.2 (ne_of_lt (lt_of_le_of_lt (Set.mem_Iic.mp hl) hji))
-    exact (Submodule.mem_orthogonal_singleton_iff_inner_right).mp (hle hmem)
-  · intro i
-    simp only [Matrix.of_apply, hei i, gramSchmidtNormed_inner_self hf i]
-    have hpos : 0 < ‖InnerProductSpace.gramSchmidt 𝕜 f i‖ :=
-      norm_pos_iff.mpr (InnerProductSpace.gramSchmidt_ne_zero i hf)
-    exact ⟨by rw [RCLike.ofReal_re]; exact hpos, by rw [RCLike.ofReal_im]⟩
-  · ext k i
-    simp only [Matrix.mul_apply, Matrix.of_apply]
-    have hsum := e.sum_repr (f i)
-    have hL := congrArg (WithLp.linearEquiv 2 𝕜 (Fin N → 𝕜)) hsum
-    rw [map_sum] at hL
-    simp only [map_smul, OrthonormalBasis.repr_apply_apply] at hL
-    have hLk := congrFun hL k
-    simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul] at hLk
-    have hfik : (WithLp.linearEquiv 2 𝕜 (Fin N → 𝕜)) (f i) k = A k i := rfl
-    rw [hfik] at hLk
-    rw [← hLk]
-    exact Finset.sum_congr rfl fun x _ => mul_comm _ _
-
-omit [FiniteDimensional 𝕜 V] in
-/-- The inductive step of Exercise 6B.10 (below): if {lit}`e` has the same initial spans
-as {lit}`v`, and
-{lit}`eₖ` and {lit}`fₖ` are both orthogonal to {lit}`e₁, …, eₖ₋₁`, then {lit}`eₖ` is a multiple
-of {lit}`fₖ`. Write {lit}`W = span(e₁, …, eₖ₋₁)`, {lit}`vₖ = fₖ + w` and {lit}`eₖ = a vₖ + u` with
-{lit}`u, w ∈ W`: then {lit}`eₖ - a fₖ = a w + u` is in {lit}`W` and also orthogonal to {lit}`W`. -/
-theorem gramSchmidt_unique_step {m : ℕ} (v e : Fin m → V)
-    (hspan : ∀ k, Submodule.span 𝕜 (e '' {i | i ≤ k}) = Submodule.span 𝕜 (v '' {i | i ≤ k}))
-    (k : Fin m)
-    (hfe : ∀ i, i < k → ⟪e i, InnerProductSpace.gramSchmidt 𝕜 v k⟫_𝕜 = 0)
-    (hee : ∀ i, i < k → ⟪e i, e k⟫_𝕜 = 0) :
-    ∃ a : 𝕜, e k = a • InnerProductSpace.gramSchmidt 𝕜 v k := by
-  set f := InnerProductSpace.gramSchmidt 𝕜 v k with hf
-  set W := Submodule.span 𝕜 (e '' Set.Iio k) with hW
-  -- anything orthogonal to `e₁, …, eₖ₋₁` is orthogonal to their span `W`
-  have hperp : ∀ y, (∀ i, i < k → ⟪e i, y⟫_𝕜 = 0) → ∀ x ∈ W, ⟪x, y⟫_𝕜 = 0 := by
-    intro y hy x hx
-    induction hx using Submodule.span_induction with
-    | mem x hx => obtain ⟨i, hi, rfl⟩ := hx; exact hy i hi
-    | zero => simp
-    | add _ _ _ _ h₁ h₂ => rw [inner_add_left, h₁, h₂, add_zero]
-    | smul c _ _ h => rw [inner_smul_left, h, mul_zero]
-  have hfW : ∀ x ∈ W, ⟪x, f⟫_𝕜 = 0 := hperp f hfe
-  have heW : ∀ x ∈ W, ⟪x, e k⟫_𝕜 = 0 := hperp (e k) hee
-  have hsub : ∀ i, i < k → Submodule.span 𝕜 (v '' {j | j ≤ i}) ≤ W := fun i hi => by
-    rw [← hspan i]
-    exact Submodule.span_mono (Set.image_mono fun j hj => lt_of_le_of_lt hj hi)
-  -- `vₖ = fₖ + w` with `w ∈ W`
-  obtain ⟨w, hwW, hvf⟩ : ∃ w ∈ W, v k = f + w := by
-    refine ⟨_, Submodule.sum_mem _ fun j hj => ?_, InnerProductSpace.gramSchmidt_def' 𝕜 v k⟩
-    rw [Submodule.starProjection_singleton]
-    exact Submodule.smul_mem _ _
-      (hsub j (Finset.mem_Iio.mp hj) (LADR.Section_6B.gramSchmidt_mem_span_of_le v le_rfl))
-  -- `eₖ = a vₖ + u` with `u ∈ W`
-  have hek : e k ∈ Submodule.span 𝕜 (insert (v k) (v '' Set.Iio k)) := by
-    have h : e k ∈ Submodule.span 𝕜 (v '' {i | i ≤ k}) :=
-      hspan k ▸ Submodule.subset_span ⟨k, le_refl k, rfl⟩
-    rwa [← Set.image_insert_eq, Set.Iio_insert]
-  obtain ⟨a, u, hu, hau⟩ := Submodule.mem_span_insert.mp hek
-  have huW : u ∈ W := by
-    refine Submodule.span_le.mpr ?_ hu
-    rintro _ ⟨i, hi, rfl⟩
-    exact hsub i hi (Submodule.subset_span ⟨i, le_refl i, rfl⟩)
-  -- the part of `eₖ - a fₖ` in `W` is also orthogonal to `W`, so `eₖ = a fₖ`
-  have hr : a • w + u = 0 := by
-    have hrW : a • w + u ∈ W := add_mem (Submodule.smul_mem _ _ hwW) huW
-    have hrr : e k - a • f = a • w + u := by rw [hau, hvf, smul_add]; abel
-    rw [← inner_self_eq_zero (𝕜 := 𝕜)]
-    nth_rw 2 [← hrr]
-    rw [inner_sub_right, inner_smul_right, heW _ hrW, hfW _ hrW, mul_zero, sub_zero]
-  exact ⟨a, by rw [hau, hvf, smul_add, add_assoc, hr, add_zero]⟩
-
-omit [FiniteDimensional 𝕜 V] in
-open scoped ComplexOrder in
-/-- Exercise 6B.10: the orthonormal list produced by Gram–Schmidt (6.32) is the *unique*
-orthonormal list {lit}`e₁, …, eₘ` with {lit}`⟨vₖ, eₖ⟩ > 0` and
-{lit}`span(v₁, …, vₖ) = span(e₁, …, eₖ)` for each {lit}`k`. Axler's proof of uniqueness in
-7.58 cites this exercise, so we prove it here in the main text. -/
-theorem eq_gramSchmidtNormed_of_span {m : ℕ} (v : Fin m → V) (hv : LinearIndependent 𝕜 v)
-    (e : Fin m → V) (he : Orthonormal 𝕜 e)
-    (hpos : ∀ k, 0 < ⟪e k, v k⟫_𝕜)
-    (hspan : ∀ k, Submodule.span 𝕜 (e '' {i | i ≤ k}) =
-      Submodule.span 𝕜 (v '' {i | i ≤ k})) :
-    e = InnerProductSpace.gramSchmidtNormed 𝕜 v := by
-  -- we will proceed by induction
-  -- assume ei = gram-schmidt for all i < k
-  -- enough to show that there is a unique choice for ek under the conditions
-  -- 1. ek is in span(v₁, …, vₖ) = span(e₁, …, eₖ₋₁, vk)
-  -- 2. ek is orthogonal to e₁, …, eₖ₋₁
-  -- 3. ⟨vk, ek⟩ > 0
-  -- 4. ‖ek‖ = 1
-  -- let W = span(e₁, …, eₖ₋₁); by 2, ek ⟂ W, and by induction (ei = fi/‖fi‖) also fk ⟂ W
-  -- the Gram-Schmidt recursion gives vk = fk + w with w ∈ W
-  -- by 1, ek = a vk + u with u ∈ W, so ek - a fk = a w + u
-  -- this is in W and also orthogonal to W, so it is 0, i.e. ek = a fk
-  -- vk = fk + w and fk ⟂ w give ⟨vk, fk⟩ = ‖fk‖², and fk ≠ 0 by linear independence of vi
-  -- by 3, 0 < ⟨vk, ek⟩ = ā ‖fk‖², so a is Real and positive, which fixes the phase of a
-  -- by 4, 1 = ‖ek‖ = a ‖fk‖, so a = 1/‖fk‖
-  funext k
-  induction k using WellFoundedLT.induction with | ind k ih
-  set f := InnerProductSpace.gramSchmidt 𝕜 v k with hf
-  have hf0 : f ≠ 0 := LADR.Section_6B.gramSchmidt_ne_zero_of_linearIndependent hv k
-  obtain ⟨a, hea⟩ : ∃ a : 𝕜, e k = a • f := gramSchmidt_unique_step v e hspan k
-    (fun i hi => by
-      rw [ih i hi, InnerProductSpace.gramSchmidtNormed, inner_smul_left,
-        LADR.Section_6B.gramSchmidt_orthogonal_of_lt v hi, mul_zero])
-    (fun i hi => he.2 hi.ne)
-  -- `⟨vₖ, fₖ⟩ = ‖fₖ‖²`, so positivity of `⟨vₖ, eₖ⟩` says `a` is a positive real `t`
-  have hfv : ⟪f, v k⟫_𝕜 = ((‖f‖ ^ 2 : ℝ) : 𝕜) := by
-    rw [InnerProductSpace.gramSchmidt_def' 𝕜 v k, ← hf, inner_add_right, inner_sum,
-      Finset.sum_eq_zero, add_zero, inner_self_eq_norm_sq_to_K]
-    · push_cast; rfl
-    · intro j hj
-      rw [Submodule.starProjection_singleton, inner_smul_right,
-        inner_eq_zero_symm.mp (LADR.Section_6B.gramSchmidt_orthogonal_of_lt v (Finset.mem_Iio.mp hj)), mul_zero]
-  have hnf : 0 < ‖f‖ := norm_pos_iff.mpr hf0
-  have hp := hpos k
-  rw [hea, inner_smul_left, hfv] at hp
-  obtain ⟨x, hx, hxa⟩ := RCLike.pos_iff_exists_ofReal.mp hp
-  have hta : a = ((x / ‖f‖ ^ 2 : ℝ) : 𝕜) := by
-    have hc : conj a =((x / ‖f‖ ^ 2 : ℝ) : 𝕜) := by
-      have hne : ((‖f‖ ^ 2 : ℝ) : 𝕜) ≠ 0 := RCLike.ofReal_ne_zero.mpr (by positivity)
-      rw [RCLike.ofReal_div, hxa, mul_div_cancel_right₀ _ hne]
-    rw [← RCLike.conj_conj a, hc, RCLike.conj_ofReal]
-  set t := x / ‖f‖ ^ 2 with ht
-  have htpos : 0 < t := by positivity
-  -- `‖eₖ‖ = 1` gives `t = 1/‖fₖ‖`
-  have hnorm : t * ‖f‖ = 1 := by
-    have h1 := he.1 k
-    rw [hea, norm_smul, hta, RCLike.norm_ofReal, abs_of_pos htpos] at h1
-    exact h1
-  have htf : t = ‖f‖⁻¹ := eq_inv_of_mul_eq_one_left hnorm
-  rw [hea, hta, htf, InnerProductSpace.gramSchmidtNormed, RCLike.ofReal_inv]
-
-
+    LinearIndependent 𝕜 fun i => (WithLp.toLp 2 (A.col i) : EuclideanSpace 𝕜 (Fin N)) :=
+  hA.map' (WithLp.linearEquiv 2 𝕜 (Fin N → 𝕜)).symm.toLinearMap
+    (LinearMap.ker_eq_bot.mpr (WithLp.linearEquiv 2 𝕜 (Fin N → 𝕜)).symm.injective)
 
 /-- Column {lit}`k` of {lit}`QR` is the linear combination of the columns of {lit}`Q` with
 coefficients from column {lit}`k` of {lit}`R` (3.51(a)). -/
@@ -751,12 +602,60 @@ theorem col_mul_eq_sum {N : ℕ} (Q R : Matrix (Fin N) (Fin N) 𝕜) (k : Fin N)
   ext i
   simp [Matrix.mul_apply, mul_comm]
 
+/-- 7.58 QR factorization (existence). A square matrix with linearly independent
+columns factors as {lit}`A = QR` with {lit}`Q` unitary, {lit}`R` upper triangular,
+and the diagonal of {lit}`R` a positive real. -/
+@[avoiding InnerProductSpace.gramSchmidtOrthonormalBasis_inv_triangular,
+  Matrix.mem_unitaryGroup_iff']
+theorem QR_factorization {N : ℕ} (A : Matrix (Fin N) (Fin N) 𝕜)
+    (hA : LinearIndependent 𝕜 A.col) :
+    ∃ Q R : Matrix (Fin N) (Fin N) 𝕜, Q ∈ Matrix.unitaryGroup (Fin N) 𝕜 ∧
+      R.BlockTriangular id ∧ (∀ i, 0 < R i i) ∧ A = Q * R := by
+  classical
+  -- the columns `v₁, …, vₙ` of `A`, as vectors of `𝔽ⁿ`
+  set v : Fin N → EuclideanSpace 𝕜 (Fin N) := fun k => WithLp.toLp 2 (A.col k)
+  have hv : LinearIndependent 𝕜 v := linearIndependent_toLp_col hA
+  -- Gram–Schmidt (6.32) turns them into an orthonormal basis `e₁, …, eₙ` of `𝔽ⁿ`
+  have h : finrank 𝕜 (EuclideanSpace 𝕜 (Fin N)) = Fintype.card (Fin N) := by simp
+  set e := InnerProductSpace.gramSchmidtOrthonormalBasis h v
+  have hei : ∀ l, e l = InnerProductSpace.gramSchmidtNormed 𝕜 v l := fun l =>
+    InnerProductSpace.gramSchmidtOrthonormalBasis_apply h
+      ((LADR.Section_6B.gram_schmidt_orthonormal hv).ne_zero l)
+  -- `Q` has columns `e₁, …, eₙ`, and `Rⱼₖ = ⟨vₖ, eⱼ⟩`
+  set Q : Matrix (Fin N) (Fin N) 𝕜 := Matrix.of fun i j => e j i
+  set R : Matrix (Fin N) (Fin N) 𝕜 := Matrix.of fun j k => ⟪e j, v k⟫_𝕜
+  have hQ : ∀ j, (WithLp.toLp 2 (Q.col j) : EuclideanSpace 𝕜 (Fin N)) = e j := fun j => by
+    ext i; simp [Q]
+  refine ⟨Q, R, ?_, ?_, ?_, ?_⟩
+  · -- `Q` is unitary: its columns are orthonormal (7.57)
+    exact ((tfae_mem_unitaryGroup Q).out 1 4).mp (by simpa only [hQ] using e.orthonormal)
+  · -- `R` is upper triangular: for `j > k`, `eⱼ` is orthogonal to
+    -- `span(e₁, …, eₖ) = span(v₁, …, vₖ)` (7.59), which contains `vₖ`
+    intro j k hkj
+    have hmem : v k ∈ Submodule.span 𝕜 (e '' Set.Iic k) := by
+      rw [show ⇑e = _ from funext hei, LADR.Section_6B.span_gramSchmidtNormed_initial]
+      exact Submodule.subset_span ⟨k, Set.mem_Iic.mpr le_rfl, rfl⟩
+    refine (Submodule.mem_orthogonal_singleton_iff_inner_right).mp
+      ((Submodule.span_le.mpr ?_) hmem)
+    rintro _ ⟨l, hl, rfl⟩
+    exact Submodule.mem_orthogonal_singleton_iff_inner_left.mpr
+      (e.orthonormal.2 (lt_of_le_of_lt (Set.mem_Iic.mp hl) hkj).ne)
+  · -- the diagonal `⟨vₖ, eₖ⟩` is positive (Exercise 6B.9)
+    exact fun k => by
+      simpa only [R, Matrix.of_apply, hei k] using LADR.Section_6B.exercise_6B_9 v hv k
+  · -- column `k` of `QR` is `⟨vₖ, e₁⟩e₁ + ⋯ + ⟨vₖ, eₙ⟩eₙ` (3.51(a)), which is `vₖ` (6.30(a))
+    have hcol : ∀ k, v k = WithLp.toLp 2 ((Q * R).col k) := fun k => by
+      simp only [col_mul_eq_sum, hQ]
+      exact LADR.Section_6B.orthonormalBasis_repr e (v k)
+    ext i k
+    exact congrArg (fun x : EuclideanSpace 𝕜 (Fin N) => x i) (hcol k)
+
 /-- If {lit}`R` is upper triangular with nonzero diagonal, the columns {lit}`q₁, …, qₙ` of
 {lit}`Q` and the columns {lit}`v₁, …, vₙ` of {lit}`QR` have the same initial spans:
 {lit}`vₖ = R₁ₖq₁ + ⋯ + Rₖₖqₖ`, and conversely {lit}`qₖ` is recovered from {lit}`vₖ` and
 {lit}`q₁, …, qₖ₋₁` because {lit}`Rₖₖ ≠ 0`. -/
 theorem span_cols_eq_of_upperTriangular {N : ℕ} (Q R : Matrix (Fin N) (Fin N) 𝕜)
-    (hRt : R.BlockTriangular id) (hRd : HasPosRealDiag R) (k : Fin N) :
+    (hRt : R.BlockTriangular id) (hRd : ∀ i, 0 < R i i) (k : Fin N) :
     Submodule.span 𝕜 ((fun j => (WithLp.toLp 2 (Q.col j) : EuclideanSpace 𝕜 (Fin N))) ''
         {i | i ≤ k}) =
       Submodule.span 𝕜 ((fun j => (WithLp.toLp 2 ((Q * R).col j) : EuclideanSpace 𝕜 (Fin N))) ''
@@ -771,7 +670,7 @@ theorem span_cols_eq_of_upperTriangular {N : ℕ} (Q R : Matrix (Fin N) (Fin N) 
     refine (Finset.sum_subset (Finset.subset_univ _) fun j _ hj => ?_).symm
     rw [Finset.mem_Iic, not_le] at hj
     rw [hRt hj, zero_smul]
-  have hRne : ∀ i, R i i ≠ 0 := fun i h => by have := (hRd i).1; rw [h] at this; simp at this
+  have hRne : ∀ i, R i i ≠ 0 := fun i => (hRd i).ne'
   apply le_antisymm
   · -- qₖ = (R k k)⁻¹ (fₖ − ∑_{j<k} R j k qⱼ), by strong induction
     have hmem : ∀ k, q k ∈ Submodule.span 𝕜 (f '' {i | i ≤ k}) := by
@@ -794,15 +693,6 @@ theorem span_cols_eq_of_upperTriangular {N : ℕ} (Q R : Matrix (Fin N) (Fin N) 
     rw [SetLike.mem_coe, hfi]
     exact Submodule.sum_mem _ fun j hj => Submodule.smul_mem _ _
       (Submodule.subset_span ⟨j, le_trans (Finset.mem_Iic.mp hj) hi, rfl⟩)
-
-
-/-- The columns of {lit}`A`, as vectors of {lit}`𝔽ⁿ` with the Euclidean inner product. -/
-theorem linearIndependent_toLp_col {N : ℕ} {A : Matrix (Fin N) (Fin N) 𝕜}
-    (hA : LinearIndependent 𝕜 A.col) :
-    LinearIndependent 𝕜 fun i => (WithLp.toLp 2 (A.col i) : EuclideanSpace 𝕜 (Fin N)) :=
-  hA.map' (WithLp.linearEquiv 2 𝕜 (Fin N → 𝕜)).symm.toLinearMap
-    (LinearMap.ker_eq_bot.mpr (WithLp.linearEquiv 2 𝕜 (Fin N → 𝕜)).symm.injective)
-
 /-- The key step of Axler's uniqueness proof in 7.58: in any QR factorization of {lit}`A`,
 the columns {lit}`q₁, …, qₙ` of {lit}`Q` satisfy {lit}`span(v₁, …, vₖ) = span(q₁, …, qₖ)`
 and {lit}`⟨vₖ, qₖ⟩ = Rₖₖ > 0`, so by Exercise 6B.10 they are the Gram–Schmidt list of the
@@ -810,7 +700,7 @@ columns {lit}`v₁, …, vₙ` of {lit}`A`. -/
 theorem cols_eq_gramSchmidtNormed {N : ℕ} (A Q R : Matrix (Fin N) (Fin N) 𝕜)
     (hA : LinearIndependent 𝕜 A.col)
     (hQ : Q ∈ Matrix.unitaryGroup (Fin N) 𝕜) (hRt : R.BlockTriangular id)
-    (hRd : HasPosRealDiag R) (hAQR : A = Q * R) :
+    (hRd : ∀ i, 0 < R i i) (hAQR : A = Q * R) :
     (fun j => (WithLp.toLp 2 (Q.col j) : EuclideanSpace 𝕜 (Fin N))) =
       InnerProductSpace.gramSchmidtNormed 𝕜
         (fun j => (WithLp.toLp 2 (A.col j) : EuclideanSpace 𝕜 (Fin N))) := by
@@ -818,14 +708,11 @@ theorem cols_eq_gramSchmidtNormed {N : ℕ} (A Q R : Matrix (Fin N) (Fin N) 𝕜
   subst hAQR
   have horth : Orthonormal 𝕜 fun j => (WithLp.toLp 2 (Q.col j) : EuclideanSpace 𝕜 (Fin N)) :=
     ((tfae_mem_unitaryGroup Q).out 4 1).mp hQ
-  refine eq_gramSchmidtNormed_of_span _ hf _ horth (fun k => ?_)
+  refine LADR.Section_6B.exercise_6B_10 _ hf _ horth (fun k => ?_)
     (span_cols_eq_of_upperTriangular Q R hRt hRd)
-  -- ⟨qₖ, vₖ⟩ = Rₖₖ > 0, since vₖ = ∑ⱼ Rⱼₖ qⱼ
-  rw [col_mul_eq_sum, inner_sum, Finset.sum_eq_single k
-    (fun j _ hjk => by rw [inner_smul_right, horth.2 (Ne.symm hjk), mul_zero])
-    (fun h => absurd (Finset.mem_univ k) h), inner_smul_right,
-    orthonormal_iff_ite.mp horth k k, ite_eq_left rfl, mul_one]
-  exact (hasPosRealDiag_iff R).mp hRd k
+  -- ⟨vₖ, qₖ⟩ = Rₖₖ > 0, since vₖ = ∑ⱼ Rⱼₖ qⱼ
+  rw [col_mul_eq_sum, horth.inner_right_fintype]
+  exact hRd k
 
 /-- 7.58 QR factorization (uniqueness). Following Axler: the columns of both unitary
 factors are the Gram–Schmidt list of the columns of {lit}`A`
@@ -835,9 +722,9 @@ factors are the Gram–Schmidt list of the columns of {lit}`A`
 theorem QR_unique {N : ℕ} (A Q₁ R₁ Q₂ R₂ : Matrix (Fin N) (Fin N) 𝕜)
     (hA : LinearIndependent 𝕜 A.col)
     (hQ₁ : Q₁ ∈ Matrix.unitaryGroup (Fin N) 𝕜) (hR₁t : R₁.BlockTriangular id)
-    (hR₁d : HasPosRealDiag R₁) (hA₁ : A = Q₁ * R₁)
+    (hR₁d : ∀ i, 0 < R₁ i i) (hA₁ : A = Q₁ * R₁)
     (hQ₂ : Q₂ ∈ Matrix.unitaryGroup (Fin N) 𝕜) (hR₂t : R₂.BlockTriangular id)
-    (hR₂d : HasPosRealDiag R₂) (hA₂ : A = Q₂ * R₂) :
+    (hR₂d : ∀ i, 0 < R₂ i i) (hA₂ : A = Q₂ * R₂) :
     Q₁ = Q₂ ∧ R₁ = R₂ := by
   have h := (cols_eq_gramSchmidtNormed A Q₁ R₁ hA hQ₁ hR₁t hR₁d hA₁).trans
     (cols_eq_gramSchmidtNormed A Q₂ R₂ hA hQ₂ hR₂t hR₂d hA₂).symm
@@ -859,7 +746,7 @@ theorem QR_factorization_existsUnique {N : ℕ} (A : Matrix (Fin N) (Fin N) 𝕜
     (hA : LinearIndependent 𝕜 A.col) :
     ∃! QR : Matrix (Fin N) (Fin N) 𝕜 × Matrix (Fin N) (Fin N) 𝕜,
       QR.1 ∈ Matrix.unitaryGroup (Fin N) 𝕜 ∧
-        QR.2.BlockTriangular id ∧ HasPosRealDiag QR.2 ∧ A = QR.1 * QR.2 := by
+        QR.2.BlockTriangular id ∧ (∀ i, 0 < QR.2 i i) ∧ A = QR.1 * QR.2 := by
   obtain ⟨Q, R, hQ, hRt, hRd, hAQR⟩ := QR_factorization A hA
   refine ⟨(Q, R), ⟨hQ, hRt, hRd, hAQR⟩, ?_⟩
   rintro ⟨Q', R'⟩ ⟨hQ', hR't, hR'd, hAQR'⟩
@@ -898,7 +785,7 @@ noncomputable def R_7_60 : Matrix (Fin 3) (Fin 3) ℝ :=
 {lit}`QR_unique` it is the only one. -/
 theorem QR_7_60 :
     Q_7_60 ∈ Matrix.unitaryGroup (Fin 3) ℝ ∧
-      R_7_60.BlockTriangular id ∧ HasPosRealDiag R_7_60 ∧
+      R_7_60.BlockTriangular id ∧ (∀ i, 0 < R_7_60 i i) ∧
       A_7_60 = Q_7_60 * R_7_60 := by
   have hs : (0 : ℝ) < Real.sqrt 10 := Real.sqrt_pos.mpr (by norm_num)
   have hs2 : Real.sqrt 10 * Real.sqrt 10 = 10 := Real.mul_self_sqrt (by norm_num)
@@ -915,7 +802,7 @@ theorem QR_7_60 :
         | exact absurd h (by decide)
         | simp [R_7_60]
   · intro i
-    refine ⟨?_, ?_⟩ <;> fin_cases i <;> simp [R_7_60]
+    fin_cases i <;> simp [R_7_60, hs]
   · ext i j
     fin_cases i <;> fin_cases j <;>
       simp [A_7_60, Q_7_60, R_7_60, Matrix.mul_apply, Fin.sum_univ_three] <;>
@@ -937,27 +824,23 @@ positive. Conversely, {lit}`⟨T v, v⟩ > 0` for {lit}`v ≠ 0` makes {lit}`T` 
 forces {lit}`T v ≠ 0`, so {lit}`T` is injective. -/
 
 theorem positive_invertible_iff {T : V →ₗ[𝕜] V} (hT : T.IsSymmetric) :
-    (T.IsPositive ∧ Function.Injective T) ↔ ∀ v : V, v ≠ 0 → 0 < RCLike.re ⟪T v, v⟫_𝕜 := by
-  -- ⟨T v, v⟩ is real because T is self-adjoint
-  have hreal : ∀ v, ((RCLike.re ⟪T v, v⟫_𝕜 : ℝ) : 𝕜) = ⟪T v, v⟫_𝕜 := fun v =>
-    RCLike.conj_eq_iff_re.mp (by rw [inner_conj_symm, hT])
+    (T.IsPositive ∧ Function.Injective T) ↔ ∀ v : V, v ≠ 0 → 0 < ⟪T v, v⟫_𝕜 := by
   constructor
   · rintro ⟨hpos, hinj⟩ v hv
     have hTv : T v ≠ 0 := fun h => hv (hinj (h.trans (map_zero T).symm))
-    have hne : RCLike.re ⟪T v, v⟫_𝕜 ≠ 0 := fun h => hTv
-      (LADR.Section_7C.apply_eq_zero_of_isPositive_of_inner_eq_zero hpos
-        (by rw [← hreal, h, RCLike.ofReal_zero]))
-    exact lt_of_le_of_ne (hpos.2 v) (Ne.symm hne)
+    have hne : ⟪T v, v⟫_𝕜 ≠ 0 := fun h => hTv
+      (LADR.Section_7C.apply_eq_zero_of_isPositive_of_inner_eq_zero hpos h)
+    exact lt_of_le_of_ne (hpos.inner_nonneg_left v) (Ne.symm hne)
   · intro h
     refine ⟨⟨hT, fun v => ?_⟩, ?_⟩
     · rcases eq_or_ne v 0 with rfl | hv
       · simp
-      · exact (h v hv).le
+      · exact (RCLike.pos_iff.mp (h v hv)).1.le
     · rw [← LinearMap.ker_eq_bot, LinearMap.ker_eq_bot']
       intro v hv
       by_contra hv0
       have := h v hv0
-      rw [hv, inner_zero_left, map_zero] at this
+      rw [hv, inner_zero_left] at this
       exact lt_irrefl 0 this
 
 /-! 7.62 Definition: positive definite matrix
@@ -973,12 +856,11 @@ with the Euclidean dot product ({name}`Matrix.posDef_iff_dotProduct_mulVec`) and
 {lit}`xᴴ B x = ⟨x, B x⟩` are complex conjugates of each other, so they are positive
 together. -/
 
-open scoped ComplexOrder in
 /-- Definition 7.62 in operator language: {lit}`B` is positive definite iff the operator
 {lit}`x ↦ B x` on {lit}`𝔽ⁿ` is self-adjoint with {lit}`⟨B x, x⟩ > 0` for {lit}`x ≠ 0`. -/
 theorem posDef_iff_toEuclideanLin {N : ℕ} (B : Matrix (Fin N) (Fin N) 𝕜) :
     B.PosDef ↔ B.toEuclideanLin.IsSymmetric ∧
-      ∀ x : EuclideanSpace 𝕜 (Fin N), x ≠ 0 → 0 < RCLike.re ⟪B.toEuclideanLin x, x⟫_𝕜 := by
+      ∀ x : EuclideanSpace 𝕜 (Fin N), x ≠ 0 → 0 < ⟪B.toEuclideanLin x, x⟫_𝕜 := by
   rw [Matrix.posDef_iff_dotProduct_mulVec, ← Matrix.isSymmetric_toEuclideanLin_iff]
   refine and_congr_right fun hsym => ?_
   -- ⟨B x, x⟩ = ⟨x, B x⟩ = xᴴ B x, and it is real
@@ -988,25 +870,18 @@ theorem posDef_iff_toEuclideanLin {N : ℕ} (B : Matrix (Fin N) (Fin N) 𝕜) :
     rw [← LADR.Section_7C.conj_dotProduct, hsym]
     simp [PiLp.inner_apply, RCLike.inner_apply, dotProduct, Matrix.toLpLin_apply]
     exact Finset.sum_congr rfl fun _ _ => mul_comm _ _
-  have him : ∀ x : EuclideanSpace 𝕜 (Fin N), RCLike.im ⟪B.toEuclideanLin x, x⟫_𝕜 = 0 := by
-    intro x
-    have hreal : ((RCLike.re ⟪B.toEuclideanLin x, x⟫_𝕜 : ℝ) : 𝕜) = ⟪B.toEuclideanLin x, x⟫_𝕜 :=
-      RCLike.conj_eq_iff_re.mp (by rw [inner_conj_symm, hsym])
-    rw [← hreal, RCLike.ofReal_im]
   constructor
   · intro h x hx
     have := h (x := WithLp.ofLp x) (fun h0 => hx (by simpa using congrArg (WithLp.toLp 2) h0))
     rw [LADR.Section_7C.conj_dotProduct] at this
     rw [hq]
-    exact (RCLike.pos_iff.mp this).1
+    exact this
   · intro h x hx
     have h1 := h (WithLp.toLp 2 x) (fun h0 => hx (by simpa using congrArg WithLp.ofLp h0))
-    have h2 := him (WithLp.toLp 2 x)
-    rw [hq, WithLp.ofLp_toLp] at h1 h2
+    rw [hq, WithLp.ofLp_toLp] at h1
     rw [LADR.Section_7C.conj_dotProduct]
-    exact RCLike.pos_iff.mpr ⟨h1, h2⟩
+    exact h1
 
-open scoped ComplexOrder in
 /-- A positive definite matrix is invertible: by 7.61 the operator {lit}`x ↦ B x` is
 injective. -/
 theorem PosDef.mulVec_injective {N : ℕ} {B : Matrix (Fin N) (Fin N) 𝕜} (hB : B.PosDef) :
@@ -1017,7 +892,6 @@ theorem PosDef.mulVec_injective {N : ℕ} {B : Matrix (Fin N) (Fin N) 𝕜} (hB 
   have := @h (WithLp.toLp 2 x) (WithLp.toLp 2 y) (by simp [Matrix.toLpLin_apply, hxy])
   simpa using congrArg WithLp.ofLp this
 
-open scoped ComplexOrder in
 /-- 7.63 Cholesky factorization (existence). Every positive definite matrix {lit}`B`
 factors as {lit}`B = Rᴴ * R` with {lit}`R` upper triangular and positive real diagonal.
 Following Axler: {lit}`B` is a positive invertible operator (7.61), so its positive square
@@ -1027,7 +901,7 @@ root supplies an invertible {lit}`A` with {lit}`Aᴴ * A = B` (7.38); a QR facto
 theorem cholesky_factorization {N : ℕ} (B : Matrix (Fin N) (Fin N) 𝕜)
     (hB : B.PosDef) :
     ∃ R : Matrix (Fin N) (Fin N) 𝕜, R.BlockTriangular id ∧
-      HasPosRealDiag R ∧ B = Rᴴ * R := by
+      (∀ i, 0 < R i i) ∧ B = Rᴴ * R := by
   classical
   -- `toEuclideanLin` turns matrix product into composition of operators.
   have hmul : ∀ M P : Matrix (Fin N) (Fin N) 𝕜,
@@ -1082,7 +956,6 @@ theorem cholesky_factorization {N : ℕ} (B : Matrix (Fin N) (Fin N) 𝕜)
   rw [← hAA, hAQR, Matrix.conjTranspose_mul, Matrix.mul_assoc, ← Matrix.mul_assoc Qᴴ Q R,
     hQuni, Matrix.one_mul]
 
-open scoped ComplexOrder in
 /-- 7.63 Cholesky factorization (uniqueness). Following Axler: if {lit}`B = Aᴴ A` with
 {lit}`A` invertible (here {lit}`A = R₁`) and {lit}`B = Sᴴ S` with {lit}`S = R₂` upper
 triangular with positive diagonal, then {lit}`S` is invertible because {lit}`B` is
@@ -1092,9 +965,9 @@ triangular with positive diagonal, then {lit}`S` is invertible because {lit}`B` 
 @[avoiding Matrix.blockTriangular_inv_of_blockTriangular, Matrix.det_of_isUpperTriangular]
 theorem cholesky_unique {N : ℕ} (B R₁ R₂ : Matrix (Fin N) (Fin N) 𝕜) (hB : B.PosDef)
     (hR₁t : R₁.BlockTriangular id)
-    (hR₁d : HasPosRealDiag R₁) (hB₁ : B = R₁ᴴ * R₁)
+    (hR₁d : ∀ i, 0 < R₁ i i) (hB₁ : B = R₁ᴴ * R₁)
     (hR₂t : R₂.BlockTriangular id)
-    (hR₂d : HasPosRealDiag R₂) (hB₂ : B = R₂ᴴ * R₂) :
+    (hR₂d : ∀ i, 0 < R₂ i i) (hB₂ : B = R₂ᴴ * R₂) :
     R₁ = R₂ := by
   -- `B` is invertible (7.61), hence so is any `R` with `B = Rᴴ R` (Exercise 3D.11)
   have hRinj : ∀ R : Matrix (Fin N) (Fin N) 𝕜, B = Rᴴ * R → Function.Injective R.mulVec :=
@@ -1120,7 +993,6 @@ theorem cholesky_unique {N : ℕ} (B R₁ R₂ : Matrix (Fin N) (Fin N) 𝕜) (h
   exact (QR_unique R₁ 1 R₁ U R₂ hR₁ind (one_mem _) hR₁t hR₁d (Matrix.one_mul R₁).symm
     hU hR₂t hR₂d hUR.symm).2
 
-open scoped ComplexOrder in
 /-- 7.63 Cholesky factorization, existence and uniqueness in one statement: a positive
 definite {lit}`B` has a *unique* upper-triangular {lit}`R` with positive real diagonal and
 {lit}`B = Rᴴ R`. This is {name}`cholesky_factorization` and {name}`cholesky_unique`
@@ -1128,7 +1000,7 @@ packaged as an {lit}`∃!`, the analogue of {name}`QR_factorization_existsUnique
 theorem cholesky_factorization_existsUnique {N : ℕ} (B : Matrix (Fin N) (Fin N) 𝕜)
     (hB : B.PosDef) :
     ∃! R : Matrix (Fin N) (Fin N) 𝕜,
-      R.BlockTriangular id ∧ HasPosRealDiag R ∧ B = Rᴴ * R := by
+      R.BlockTriangular id ∧ (∀ i, 0 < R i i) ∧ B = Rᴴ * R := by
   obtain ⟨R, hRt, hRd, hBR⟩ := cholesky_factorization B hB
   refine ⟨R, ⟨hRt, hRd, hBR⟩, ?_⟩
   rintro R' ⟨hR't, hR'd, hBR'⟩
@@ -1398,7 +1270,7 @@ theorem exercise_7D_20 {N : ℕ} (A : Matrix (Fin N) (Fin N) 𝕜)
     (hA : LinearIndependent 𝕜 A.col) :
     ∃! RQ : Matrix (Fin N) (Fin N) 𝕜 × Matrix (Fin N) (Fin N) 𝕜,
       RQ.1.BlockTriangular OrderDual.toDual ∧
-        HasPosRealDiag RQ.1 ∧
+        (∀ i, 0 < RQ.1 i i) ∧
         RQ.2 ∈ Matrix.unitaryGroup (Fin N) 𝕜 ∧ A = RQ.1 * RQ.2 := by
   sorry
 

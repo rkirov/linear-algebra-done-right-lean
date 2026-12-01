@@ -198,12 +198,13 @@ theorem exercise_8D_5 {𝕜 E : Type*} [RCLike 𝕜] [NormedAddCommGroup E]
     (h : LinearMap.trace 𝕜 E T = 0) : T = 0 := by
   sorry
 
+open scoped ComplexOrder in
 /-- 8D.6 For orthogonal projections {lit}`P, Q`, {lit}`tr(PQ) ≥ 0`. -/
 theorem exercise_8D_6 {𝕜 E : Type*} [RCLike 𝕜] [NormedAddCommGroup E]
     [InnerProductSpace 𝕜 E] [FiniteDimensional 𝕜 E] (P Q : E →ₗ[𝕜] E)
     (hP : LinearMap.adjoint P = P ∧ P ∘ₗ P = P)
     (hQ : LinearMap.adjoint Q = Q ∧ Q ∘ₗ Q = Q) :
-    0 ≤ RCLike.re (LinearMap.trace 𝕜 E (P ∘ₗ Q)) := by
+    0 ≤ LinearMap.trace 𝕜 E (P ∘ₗ Q) := by
   sorry
 
 /-- 8D.7 For the given {lit}`3×3` matrix on {lit}`ℂ³` with eigenvalues {lit}`−48`

@@ -33,9 +33,12 @@ An operator {lit}`T ∈ ℒ(V)` is *positive* if it is self-adjoint and
 (over a complex space the self-adjointness is automatic — 7.14). -/
 
 omit [FiniteDimensional 𝕜 V] in
+open scoped ComplexOrder in
+/-- 7.34, with {lit}`⟨Tv, v⟩ ≥ 0` read as in the book: {lit}`⟨Tv, v⟩` is a nonnegative
+real number ({lit}`ComplexOrder`). -/
 theorem isPositive_iff_symmetric_nonneg (T : V →ₗ[𝕜] V) :
-    T.IsPositive ↔ LinearMap.IsSymmetric T ∧ ∀ v, 0 ≤ RCLike.re ⟪T v, v⟫_𝕜 :=
-  ⟨fun h => ⟨h.1, h.2⟩, fun h => ⟨h.1, h.2⟩⟩
+    T.IsPositive ↔ LinearMap.IsSymmetric T ∧ ∀ v, 0 ≤ ⟪T v, v⟫_𝕜 :=
+  T.isPositive_iff
 
 /-! 7.35 Example: positive operators. Axler gives three illustrations of
 Definition 7.34: (a) the operator on {lit}`𝐅²` with matrix {lit}`!![2,-1;-1,1]`;
@@ -101,7 +104,7 @@ theorem quadratic_isPositive (T : V →ₗ[𝕜] V) (hT : LinearMap.IsSymmetric 
   · intro v
     rcases eq_or_ne v 0 with rfl | hv
     · simp
-    · exact (Section_7B.quadratic_pos T hT b c hbc v hv).le
+    · exact (RCLike.pos_iff.mp (Section_7B.quadratic_pos T hT b c hbc v hv)).1.le
 
 /-! 7.36 Definition: square root
 
@@ -196,12 +199,13 @@ theorem adjoint_comp_self_isPositive {U : Type*} [NormedAddCommGroup U] [InnerPr
     simp
 
 omit [FiniteDimensional 𝕜 V] in
+open scoped ComplexOrder in
 /-- (a) ⟹ (b): every eigenvalue of a positive operator is a nonnegative real. -/
 @[avoiding LinearMap.IsSymmetric.conj_eigenvalue_eq_self]
 theorem eigenvalue_nonneg {T : V →ₗ[𝕜] V} (hT : T.IsPositive) {μ : 𝕜}
-    (hμ : HasEigenvalue T μ) : 0 ≤ RCLike.re μ ∧ conj μ = μ := by
+    (hμ : HasEigenvalue T μ) : 0 ≤ μ := by
   have hreal := LADR.Section_7A.eigenvalue_real T hT.isSymmetric hμ
-  refine ⟨?_, hreal⟩
+  refine RCLike.nonneg_iff.mpr ⟨?_, RCLike.conj_eq_iff_im.mp hreal⟩
   obtain ⟨v, hTv, hv⟩ := hμ.exists_hasEigenvector
   have hmem : T v = μ • v := Module.End.mem_eigenspace_iff.mp hTv
   have hpos : 0 ≤ RCLike.re ⟪T v, v⟫_𝕜 := hT.2 v
@@ -217,16 +221,16 @@ nonnegative eigenvalues" into a diagonal matrix with nonnegative diagonal: the m
 with respect to an orthonormal basis of eigenvectors is diagonal, with the eigenvalues
 on the diagonal. -/
 
+open scoped ComplexOrder in
 /-- (b) ⟹ (c). -/
 @[avoiding LinearMap.IsSymmetric.eigenvectorBasis]
 theorem hasNonnegDiagonalMatrix_of_eigenvalue_nonneg {T : V →ₗ[𝕜] V}
-    (hs : T.IsSymmetric) (hev : ∀ μ : 𝕜, HasEigenvalue T μ → 0 ≤ RCLike.re μ) :
+    (hs : T.IsSymmetric) (hev : ∀ μ : 𝕜, HasEigenvalue T μ → 0 ≤ μ) :
     HasNonnegDiagonalMatrix T := by
   obtain ⟨n, e, μ, he⟩ := LADR.Section_7B.exists_orthonormalBasis_eigenvectors T hs
   refine ⟨n, e, μ, fun i => ?_, toMatrixOrthonormal_eq_diagonal e he⟩
-  have := hev _ (Module.End.hasEigenvalue_of_hasEigenvector
-    (LADR.Section_7B.hasEigenvector_of_orthonormalBasis e (he i)))
-  rwa [RCLike.ofReal_re] at this
+  exact RCLike.ofReal_nonneg.mp (hev _ (Module.End.hasEigenvalue_of_hasEigenvector
+    (LADR.Section_7B.hasEigenvector_of_orthonormalBasis e (he i))))
 
 /-! 7.38 (c) ⟹ (d) An operator that is diagonal with nonnegative diagonal
 {lit}`λ₁, …, λₙ` in some orthonormal basis has a positive square root: the
@@ -295,19 +299,20 @@ theorem adjoint_comp_self_eq_of_isSymmetric_isSquareRoot {T R : V →ₗ[𝕜] V
   rw [hadj]
   exact hRT
 
+open scoped ComplexOrder in
 /-- 7.38 Characterizations of positive operators: for {lit}`T ∈ ℒ(V)` the six
 conditions (a)–(f) are equivalent, proved as the cycle
 (a) ⟹ (b) ⟹ (c) ⟹ (d) ⟹ (e) ⟹ (f) ⟹ (a). -/
 theorem tfae_isPositive (T : V →ₗ[𝕜] V) :
     [T.IsPositive,
-      T.IsSymmetric ∧ ∀ μ : 𝕜, HasEigenvalue T μ → 0 ≤ RCLike.re μ ∧ conj μ = μ,
+      T.IsSymmetric ∧ ∀ μ : 𝕜, HasEigenvalue T μ → 0 ≤ μ,
       HasNonnegDiagonalMatrix T,
       ∃ R : V →ₗ[𝕜] V, R.IsPositive ∧ IsSquareRoot R T,
       ∃ R : V →ₗ[𝕜] V, R.IsSymmetric ∧ IsSquareRoot R T,
       ∃ R : V →ₗ[𝕜] V, R∗ ∘ₗ R = T].TFAE := by
   tfae_have 1 → 2 := fun hT => ⟨hT.isSymmetric, fun _ hμ => eigenvalue_nonneg hT hμ⟩
   tfae_have 2 → 3 := fun h =>
-    hasNonnegDiagonalMatrix_of_eigenvalue_nonneg h.1 fun μ hμ => (h.2 μ hμ).1
+    hasNonnegDiagonalMatrix_of_eigenvalue_nonneg h.1 h.2
   tfae_have 3 → 4 := exists_positive_sqrt_of_hasNonnegDiagonalMatrix
   tfae_have 4 → 5 := fun ⟨R, hR, hRT⟩ => ⟨R, hR.isSymmetric, hRT⟩
   tfae_have 5 → 6 := fun ⟨R, hR, hRT⟩ =>
@@ -338,8 +343,7 @@ theorem sqrt_eigenvector {S : V →ₗ[𝕜] V} (hS : S.IsPositive) {w : V} {c :
     intro i
     have hev : HasEigenvalue S ((σ i : ℝ) : 𝕜) := Module.End.hasEigenvalue_of_hasEigenvector
       (LADR.Section_7B.hasEigenvector_of_orthonormalBasis e (hSe i))
-    have := (eigenvalue_nonneg hS hev).1
-    rwa [RCLike.ofReal_re] at this
+    exact RCLike.ofReal_nonneg.mp (eigenvalue_nonneg hS hev)
   apply e.repr.injective
   ext i
   rw [OrthonormalBasis.repr_apply_apply, OrthonormalBasis.repr_apply_apply]
@@ -384,8 +388,7 @@ theorem positive_sqrt_unique {T R S : V →ₗ[𝕜] V} (hR : R.IsPositive) (hRT
     intro i
     have hev : HasEigenvalue T ((μ i : ℝ) : 𝕜) := Module.End.hasEigenvalue_of_hasEigenvector
       (LADR.Section_7B.hasEigenvector_of_orthonormalBasis b (hTb i))
-    have := (eigenvalue_nonneg hTpos hev).1
-    rwa [RCLike.ofReal_re] at this
+    exact RCLike.ofReal_nonneg.mp (eigenvalue_nonneg hTpos hev)
   apply b.toBasis.ext
   intro i
   simp only [OrthonormalBasis.coe_toBasis]
@@ -592,11 +595,12 @@ theorem exercise_7C_4 {n : ℕ} (hn : 1 < n) :
       (∀ i j, 0 < A i j) ∧ A.IsHermitian ∧ ¬ A.PosSemidef := by
   sorry
 
+open scoped ComplexOrder in
 /-- 7C.5 A self-adjoint {lit}`T` is positive iff for every orthonormal basis, all
 diagonal entries of its matrix {lit}`ℳ(T, (e₁, …, eₙ))` are nonnegative. -/
 theorem exercise_7C_5 (T : V →ₗ[𝕜] V) (hT : LinearMap.IsSymmetric T) :
     T.IsPositive ↔ ∀ (n : ℕ) (e : OrthonormalBasis (Fin n) 𝕜 V) (i : Fin n),
-      0 ≤ RCLike.re (LinearMap.toMatrixOrthonormal e T i i) := by
+      0 ≤ LinearMap.toMatrixOrthonormal e T i i := by
   sorry
 
 /-- 7C.6 The sum of two positive operators is positive. -/
@@ -650,10 +654,11 @@ theorem exercise_7C_13 (T : V →ₗ[𝕜] V) (hT : LinearMap.IsSymmetric T) (α
         ∀ μ : 𝕜, HasEigenvalue T μ → RCLike.re μ ≤ α) := by
   sorry
 
+open scoped ComplexOrder in
 /-- 7C.14 If {lit}`T` is positive and {lit}`v₁, …, vₘ ∈ V`, then
 {lit}`∑ⱼ ∑ₖ ⟨T vₖ, vⱼ⟩ ≥ 0`. -/
 theorem exercise_7C_14 (T : V →ₗ[𝕜] V) (hT : T.IsPositive) {m : ℕ} (v : Fin m → V) :
-    0 ≤ RCLike.re (∑ j, ∑ k, ⟪v j, T (v k)⟫_𝕜) := by
+    0 ≤ ∑ j, ∑ k, ⟪v j, T (v k)⟫_𝕜 := by
   sorry
 
 /-- 7C.15 For self-adjoint {lit}`T` there exist positive {lit}`A, B` with
