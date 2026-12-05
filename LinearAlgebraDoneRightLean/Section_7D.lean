@@ -1010,7 +1010,7 @@ theorem cholesky_factorization_existsUnique {N : ℕ} (B : Matrix (Fin N) (Fin N
 
 /-- 7D.1 Suppose {lit}`dim V ≥ 2`. Then {lit}`S` is an isometry iff it maps every
 orthonormal list of length two to an orthonormal list. -/
-theorem exercise_7D_1 (S : V →ₗ[𝕜] W) :
+theorem exercise_7D_1 (hV : 2 ≤ finrank 𝕜 V) (S : V →ₗ[𝕜] W) :
     Isometry S ↔ ∀ e : Fin 2 → V, Orthonormal 𝕜 e → Orthonormal 𝕜 (fun i => S (e i)) := by
   sorry
 
@@ -1052,7 +1052,7 @@ theorem exercise_7D_4 {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ 
 some {lit}`U` and {lit}`S = −1` on {lit}`U⟂`. -/
 theorem exercise_7D_5 (S : V →ₗ[𝕜] V) :
     [LinearMap.IsSymmetric S ∧ S ∈ unitary (V →ₗ[𝕜] V),
-      ∃ P : V →ₗ[𝕜] V, P∗ = P ∧ P ∘ₗ P = P ∧ S = 2 • P - 1,
+      ∃ U : Submodule 𝕜 V, S = 2 • (U.starProjection : V →ₗ[𝕜] V) - 1,
       ∃ U : Submodule 𝕜 V, (∀ u ∈ U, S u = u) ∧ ∀ w ∈ Uᗮ, S w = -w].TFAE := by
   sorry
 
@@ -1101,12 +1101,14 @@ theorem exercise_7D_7 :
         exercise_7D_7_T₁ = S∗ ∘ₗ exercise_7D_7_T₂ ∘ₗ S := by
   sorry
 
+universe u in
 /-- 7D.8 *Prove or counterexample.* If {lit}`S ∈ ℒ(V)` and there is an orthonormal
 basis {lit}`e₁, …, eₙ` of {lit}`V` with {lit}`‖S eₖ‖ = 1` for each {lit}`eₖ`, is
 {lit}`S` unitary? The space is quantified inside the proposition, since a
-counterexample is allowed to choose it. -/
-def exercise_7D_8 :
-    Decidable (∀ (E : Type) [NormedAddCommGroup E] [InnerProductSpace 𝕜 E]
+counterexample is allowed to choose it; it shares the universe of {lit}`𝕜` so that a
+counterexample in {lit}`𝔽²` can instantiate it. -/
+def exercise_7D_8 {𝕜 : Type u} [RCLike 𝕜] :
+    Decidable (∀ (E : Type u) [NormedAddCommGroup E] [InnerProductSpace 𝕜 E]
       [FiniteDimensional 𝕜 E] (S : E →ₗ[𝕜] E) (n : ℕ) (e : OrthonormalBasis (Fin n) 𝕜 E),
       (∀ k, ‖S (e k)‖ = 1) → S ∈ unitary (E →ₗ[𝕜] E)) := by
   -- first line should be `apply isTrue` or `apply isFalse`
@@ -1134,11 +1136,12 @@ theorem exercise_7D_11 (S : V →ₗ[𝕜] V) :
     S ∈ unitary (V →ₗ[𝕜] V) ↔ (S '' {v | ‖v‖ ≤ 1}) = {v | ‖v‖ ≤ 1} := by
   sorry
 
+universe u in
 /-- 7D.12 *Prove or counterexample.* If {lit}`S ∈ ℒ(V)` is invertible and
-{lit}`‖S⁻¹ v‖ = ‖S v‖` for every {lit}`v`, is {lit}`S` unitary? As in 7D.8 the space
-is quantified inside the proposition, since a counterexample may choose it. -/
-def exercise_7D_12 :
-    Decidable (∀ (E : Type) [NormedAddCommGroup E] [InnerProductSpace 𝕜 E]
+{lit}`‖S⁻¹ v‖ = ‖S v‖` for every {lit}`v`, is {lit}`S` unitary? The space shares the
+universe of {lit}`𝕜` so that a counterexample in {lit}`𝔽²` can instantiate it. -/
+def exercise_7D_12 {𝕜 : Type u} [RCLike 𝕜] :
+    Decidable (∀ (E : Type u) [NormedAddCommGroup E] [InnerProductSpace 𝕜 E]
       [FiniteDimensional 𝕜 E] (S : E ≃ₗ[𝕜] E), (∀ v, ‖S.symm v‖ = ‖S v‖) →
       (S : E →ₗ[𝕜] E) ∈ unitary (E →ₗ[𝕜] E)) := by
   -- first line should be `apply isTrue` or `apply isFalse`
@@ -1158,14 +1161,14 @@ theorem exercise_7D_13 {n : Type*} [Fintype n] [DecidableEq n] (Q : Matrix n n �
 /-- 7D.14 For a unit vector {lit}`v` and {lit}`b ∈ 𝔽` (with {lit}`dim V ≥ 2`), there
 is a unitary {lit}`S` with {lit}`⟨Sv, v⟩ = b` iff {lit}`|b| ≤ 1`. -/
 theorem exercise_7D_14 (h : 2 ≤ finrank 𝕜 V) (v : V) (hv : ‖v‖ = 1) (b : 𝕜) :
-    (∃ S : V →ₗ[𝕜] V, S ∈ unitary (V →ₗ[𝕜] V) ∧ ⟪S v, v⟫_𝕜 = b) ↔ ‖b‖ ≤ 1 := by
+    (∃ S : V →ₗ[𝕜] V, S ∈ unitary (V →ₗ[𝕜] V) ∧ ⟪v, S v⟫_𝕜 = b) ↔ ‖b‖ ≤ 1 := by
   sorry
 
-/-- 7D.15 For unitary {lit}`T` with {lit}`T − I` invertible (inverse {lit}`Tinv`):
+/-- 7D.15 For unitary {lit}`T` with {lit}`T − I` invertible (inverse {lit}`TminusIinv`):
 (a) {lit}`(T + I)(T − I)⁻¹` is skew. -/
-theorem exercise_7D_15a (T : V →ₗ[𝕜] V) (hT : T ∈ unitary (V →ₗ[𝕜] V)) (Tinv : V →ₗ[𝕜] V)
-    (hi1 : Tinv ∘ₗ (T - 1) = 1) (hi2 : (T - 1) ∘ₗ Tinv = 1) :
-    ((T + 1) ∘ₗ Tinv)∗ = -((T + 1) ∘ₗ Tinv) := by
+theorem exercise_7D_15a (T : V →ₗ[𝕜] V) (hT : T ∈ unitary (V →ₗ[𝕜] V)) (TminusIinv : V →ₗ[𝕜] V)
+    (hi1 : TminusIinv ∘ₗ (T - 1) = 1) (hi2 : (T - 1) ∘ₗ TminusIinv = 1) :
+    ((T + 1) ∘ₗ TminusIinv)∗ = -((T + 1) ∘ₗ TminusIinv) := by
   sorry
 
 /-- 7D.15 (b) Over {lit}`ℂ`, {lit}`i(T + I)(T − I)⁻¹` is self-adjoint. -/
@@ -1175,32 +1178,21 @@ theorem exercise_7D_15b {E : Type*} [NormedAddCommGroup E] [InnerProductSpace �
     LinearMap.IsSymmetric (Complex.I • ((T + 1) ∘ₗ Tinv)) := by
   sorry
 
-/-- 7D.16 (first step) Over {lit}`ℂ`, for self-adjoint {lit}`T` the operator
-{lit}`T − iI` is invertible. Axler does not state this as a hypothesis — unlike 7D.15,
-where {lit}`T − I` invertible is a genuine restriction on the unitary {lit}`T` (take
-{lit}`T = I`) — because here it is a consequence: {lit}`i` is not an eigenvalue of a
-self-adjoint operator, since every eigenvalue is real
-({name}`LADR.Section_7A.eigenvalue_real`), and injective is invertible in finite
-dimensions. Alternatively {lit}`(T + iI)(T − iI) = T² + I` is invertible by 7.26
-({name}`LADR.Section_7B.quadratic_isInvertible` with {lit}`b = 0`, {lit}`c = 1`), so both
-factors are. Prove this before 7D.16, which presupposes it by writing
-{lit}`(T − iI)⁻¹`. -/
+/-- 7D.16 (first step) Over {lit}`ℂ`, we need to show that for self-adjoint {lit}`T`
+  the operator {lit}`T − iI` is invertible. -/
 theorem exercise_7D_16_isUnit {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ E]
     [FiniteDimensional ℂ E] (T : E →ₗ[ℂ] E) (hT : LinearMap.IsSymmetric T) :
     IsUnit (T - Complex.I • (1 : E →ₗ[ℂ] E)) := by
   sorry
 
 /-- 7D.16 Over {lit}`ℂ`, for self-adjoint {lit}`T`, {lit}`(T + iI)(T − iI)⁻¹` is
-unitary and {lit}`1` is not an eigenvalue of it. The inverse is spelled with
-{name}`Ring.inverse` on the ring {lit}`ℒ(E)` (composition as multiplication), so the
-statement assumes no inverse of its own: it exists by
-{name}`exercise_7D_16_isUnit`. -/
+unitary and {lit}`1` is not an eigenvalue of it. The inverse {lit}`(T − iI)⁻¹` is the
+one provided by {name}`exercise_7D_16_isUnit`, in the ring {lit}`ℒ(E)` (composition as
+multiplication). -/
 theorem exercise_7D_16 {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ E]
     [FiniteDimensional ℂ E] (T : E →ₗ[ℂ] E) (hT : LinearMap.IsSymmetric T) :
-    (T + Complex.I • 1) * Ring.inverse (T - Complex.I • (1 : E →ₗ[ℂ] E)) ∈
-        unitary (E →ₗ[ℂ] E) ∧
-      ¬ HasEigenvalue ((T + Complex.I • 1) *
-        Ring.inverse (T - Complex.I • (1 : E →ₗ[ℂ] E))) 1 := by
+    let S := (T + Complex.I • 1) * ↑(exercise_7D_16_isUnit T hT).unit⁻¹
+    S ∈ unitary (E →ₗ[ℂ] E) ∧ ¬ HasEigenvalue S 1 := by
   sorry
 
 /-! 7D.17 asks to explain why the characterizations of unitary matrices in 7.57 hold. It is
@@ -1237,13 +1229,15 @@ theorem exercise_7D_19a {n : ℕ} (hn : 0 < n)
 /-- 7D.19 (b) {lit}`ℱ⁻¹(z₀, …, z_{n−1}) = ℱ(zₙ, z_{n−1}, …, z₁)` where {lit}`zₙ = z₀`.
 The reversal is {lit}`j ↦ z (-j)` in {lit}`Fin n` arithmetic
 ({name}`Fin.instInvolutiveNeg`), which is {lit}`z 0 = zₙ` at {lit}`j = 0` and
-{lit}`z (n − j)` otherwise — exactly Axler's list. The inverse exists by (a) and is
-spelled with {name}`Ring.inverse` on the ring {lit}`ℒ(ℂⁿ)`, so the statement needs no
-inverse hypothesis of its own. -/
+{lit}`z (n − j)` otherwise — exactly Axler's list. The inverse {lit}`ℱ⁻¹` is the one
+provided by (a), {name}`exercise_7D_19a`: a unitary operator is invertible, in the ring
+{lit}`ℒ(ℂⁿ)` (composition as multiplication). -/
 theorem exercise_7D_19b {n : ℕ} (hn : 0 < n)
     (F : EuclideanSpace ℂ (Fin n) →ₗ[ℂ] EuclideanSpace ℂ (Fin n)) (hF : IsDFT F)
     (z : EuclideanSpace ℂ (Fin n)) :
-    Ring.inverse F z = F (WithLp.toLp 2 fun j => z (-j)) := by
+    let Finv : EuclideanSpace ℂ (Fin n) →ₗ[ℂ] EuclideanSpace ℂ (Fin n) :=
+      ↑(Unitary.isUnit_coe (U := ⟨F, exercise_7D_19a hn F hF⟩)).unit⁻¹
+    Finv z = F (WithLp.toLp 2 fun j => z (-j)) := by
   sorry
 
 /-- 7D.19 (c) {lit}`ℱ⁴ = I`. -/
@@ -1254,22 +1248,11 @@ theorem exercise_7D_19c {n : ℕ} (hn : 0 < n)
 
 /-- 7D.20 A square matrix with linearly independent columns has unique matrices
 {lit}`R` lower triangular with only positive numbers on its diagonal and {lit}`Q`
-unitary with {lit}`A = RQ` (the {lit}`RQ` variant of 7.58).
-
-*Why {lit}`BlockTriangular OrderDual.toDual` is "lower triangular".* Everywhere else in
-this file triangularity is {lit}`BlockTriangular id`; this is the one place the index map
-is not {lit}`id`. Unfolding {name}`Matrix.BlockTriangular`, {lit}`M.BlockTriangular b`
-means {lit}`∀ i j, b j < b i → M i j = 0`. Taking {lit}`b = id` gives
-{lit}`j < i → M i j = 0`: the entries strictly *below* the diagonal vanish, i.e. upper
-triangular. Taking {lit}`b = OrderDual.toDual` reverses the order —
-{lit}`toDual j < toDual i ↔ i < j` ({name}`OrderDual.toDual_lt_toDual`) — so the condition
-becomes {lit}`i < j → M i j = 0`: the entries strictly *above* the diagonal vanish, i.e.
-lower triangular. This is the same spelling mathlib uses in
-{name}`Matrix.det_of_lowerTriangular`. -/
+unitary with {lit}`A = RQ` (the {lit}`RQ` variant of 7.58). -/
 theorem exercise_7D_20 {N : ℕ} (A : Matrix (Fin N) (Fin N) 𝕜)
     (hA : LinearIndependent 𝕜 A.col) :
     ∃! RQ : Matrix (Fin N) (Fin N) 𝕜 × Matrix (Fin N) (Fin N) 𝕜,
-      RQ.1.BlockTriangular OrderDual.toDual ∧
+      RQ.1.IsLowerTriangular ∧
         (∀ i, 0 < RQ.1 i i) ∧
         RQ.2 ∈ Matrix.unitaryGroup (Fin N) 𝕜 ∧ A = RQ.1 * RQ.2 := by
   sorry
