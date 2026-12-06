@@ -762,6 +762,47 @@ theorem surjective_iff_card_pos_singularValues (T : V →ₗ[𝕜] W) :
   · intro h; rw [h]; exact finrank_top 𝕜 W
   · intro h; exact Submodule.eq_top_of_finrank_eq h
 
+/-- The positive singular values come first: {lit}`sᵢ ≠ 0 ⟺ i < dim range T` (0-indexed),
+since the list is decreasing with {lit}`dim range T` positive entries (7.68(b)). -/
+theorem singularValues_ne_zero_iff (T : V →ₗ[𝕜] W) (i : Fin (finrank 𝕜 V)) :
+    singularValues T i ≠ 0 ↔ (i : ℕ) < finrank 𝕜 (LinearMap.range T) := by
+  classical
+  have hcard : (Finset.univ.filter fun j => singularValues T j ≠ 0).card
+      = finrank 𝕜 (LinearMap.range T) := by
+    rw [← card_pos_singularValues_eq_finrank_range, Fintype.card_subtype]
+  have hanti := singularValues_antitone T
+  constructor
+  · intro hi
+    have hsub : Finset.Iic i ⊆ Finset.univ.filter fun j => singularValues T j ≠ 0 := by
+      intro j hj
+      rw [Finset.mem_Iic] at hj
+      simp only [Finset.mem_filter, Finset.mem_univ, true_and]
+      exact (lt_of_lt_of_le (lt_of_le_of_ne (singularValues_nonneg T i) (Ne.symm hi))
+        (hanti hj)).ne'
+    have := Finset.card_le_card hsub
+    rw [Fin.card_Iic, hcard] at this
+    omega
+  · intro hi h0
+    have hsub : (Finset.univ.filter fun j => singularValues T j ≠ 0) ⊆ Finset.Iio i := by
+      intro j hj
+      simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hj
+      rw [Finset.mem_Iio]
+      by_contra hij
+      exact hj (le_antisymm ((hanti (not_lt.mp hij)).trans h0.le) (singularValues_nonneg T j))
+    have := Finset.card_le_card hsub
+    rw [Fin.card_Iio, hcard] at this
+    omega
+
+/-- Axler's list {lit}`s₁, …, sₘ` of positive singular values, 0-indexed: {lit}`Fin m` with
+{lit}`m = dim range T`, sitting as the first {lit}`m` indices. -/
+noncomputable def svdIndexEquiv (T : V →ₗ[𝕜] W) :
+    Fin (finrank 𝕜 (LinearMap.range T)) ≃ {i : Fin (finrank 𝕜 V) // singularValues T i ≠ 0} where
+  toFun k := ⟨Fin.castLE (LinearMap.finrank_range_le T) k,
+    (singularValues_ne_zero_iff T _).mpr k.2⟩
+  invFun i := ⟨i.1, (singularValues_ne_zero_iff T i.1).mp i.2⟩
+  left_inv _ := rfl
+  right_inv _ := rfl
+
 /-! 7.69 Isometries characterized by having all singular values equal 1
 
 {lit}`S ∈ ℒ(V, W)` is an isometry {lit}`⟺` all singular values of {lit}`S` equal
@@ -807,7 +848,7 @@ theorem svdBasis_image_eq (T : V →ₗ[𝕜] W) (i : Fin (finrank 𝕜 V)) :
   · rw [ite_eq_right h, smul_smul,
       mul_inv_cancel₀ (by exact_mod_cast h : (singularValues T i : 𝕜) ≠ 0), one_smul]
 
-/-- Axler's index list {lit}`1, …, m`: the indices {lit}`k` with {lit}`sₖ > 0`. -/
+/-- The indices {lit}`k` with {lit}`sₖ ≠ 0` (in order, {name}`svdIndexEquiv`). -/
 abbrev svdIndex (T : V →ₗ[𝕜] W) := {i : Fin (finrank 𝕜 V) // singularValues T i ≠ 0}
 
 /-- 7.73 The vectors {lit}`fₖ = svdImage T k` with {lit}`sₖ ≠ 0` form an
@@ -857,9 +898,20 @@ theorem IsSVD.apply_left {ι : Type*} [Fintype ι] {T : V →ₗ[𝕜] W} {s : �
       (fun hj => absurd (Finset.mem_univ j) hj),
     orthonormal_iff_ite.mp h.orthonormal_left j j, ite_eq_left rfl, one_smul]
 
-/-- 7.70 for the constructed lists: {lit}`eₖ = svdBasis T k` and {lit}`fₖ = svdImage T k`
-over the positive singular values form a singular value decomposition. -/
-theorem isSVD_svd (T : V →ₗ[𝕜] W) :
+omit [FiniteDimensional 𝕜 V] [FiniteDimensional 𝕜 W] in
+/-- Reindexing a singular value decomposition. -/
+theorem IsSVD.reindex {ι ι' : Type*} [Fintype ι] [Fintype ι'] {T : V →ₗ[𝕜] W} {s : ι → ℝ}
+    {e : ι → V} {f : ι → W} (h : IsSVD T s e f) (σ : ι' ≃ ι) :
+    IsSVD T (s ∘ σ) (e ∘ σ) (f ∘ σ) where
+  pos k := h.pos (σ k)
+  orthonormal_left := h.orthonormal_left.comp σ σ.injective
+  orthonormal_right := h.orthonormal_right.comp σ σ.injective
+  apply_eq v := by
+    rw [h.apply_eq v]
+    exact (σ.sum_comp (fun k => (s k : 𝕜) • ⟪e k, v⟫_𝕜 • f k)).symm
+
+/-- The constructed lists over the indices with {lit}`sₖ ≠ 0` form an SVD. -/
+theorem isSVD_svdIndex (T : V →ₗ[𝕜] W) :
     IsSVD T (fun i : svdIndex T => singularValues T i) (fun i => svdBasis T i)
       (fun i => svdImage T i) where
   pos i := lt_of_le_of_ne (singularValues_nonneg T i) (Ne.symm i.2)
@@ -873,13 +925,23 @@ theorem isSVD_svd (T : V →ₗ[𝕜] W) :
       fun i _ h0 hi => h0 ?_).symm
     rw [hi, RCLike.ofReal_zero, zero_smul]
 
+/-- 7.70 for the constructed lists: with {lit}`m = dim range T`, the first {lit}`m` singular
+values with {lit}`eₖ = svdBasis T k` and {lit}`fₖ = svdImage T k` form an SVD. -/
+theorem isSVD_svd (T : V →ₗ[𝕜] W) :
+    IsSVD T (fun k : Fin (finrank 𝕜 (LinearMap.range T)) =>
+        singularValues T (Fin.castLE (LinearMap.finrank_range_le T) k))
+      (fun k => svdBasis T (Fin.castLE (LinearMap.finrank_range_le T) k))
+      (fun k => svdImage T (Fin.castLE (LinearMap.finrank_range_le T) k)) :=
+  (isSVD_svdIndex T).reindex (svdIndexEquiv T)
+
 /-- 7.70 Singular value decomposition: if the positive singular values of {lit}`T` are
-{lit}`s₁, …, sₘ`, there are orthonormal lists {lit}`e₁, …, eₘ` in {lit}`V` and
-{lit}`f₁, …, fₘ` in {lit}`W` with {lit}`T v = s₁⟨v, e₁⟩f₁ + ⋯ + sₘ⟨v, eₘ⟩fₘ` (7.71).
-The lists constructed in the proof are {name}`isSVD_svd`. -/
+{lit}`s₁, …, sₘ` (so {lit}`m = dim range T`, 7.68(b)), there are orthonormal lists
+{lit}`e₁, …, eₘ` in {lit}`V` and {lit}`f₁, …, fₘ` in {lit}`W` with
+{lit}`T v = s₁⟨v, e₁⟩f₁ + ⋯ + sₘ⟨v, eₘ⟩fₘ` (7.71). The lists constructed in the proof are
+{name}`isSVD_svd`. -/
 theorem singularValueDecomposition (T : V →ₗ[𝕜] W) :
-    ∃ (e : svdIndex T → V) (f : svdIndex T → W),
-      IsSVD T (fun i : svdIndex T => singularValues T i) e f :=
+    ∃ (e : Fin (finrank 𝕜 (LinearMap.range T)) → V) (f : Fin (finrank 𝕜 (LinearMap.range T)) → W),
+      IsSVD T (fun k => singularValues T (Fin.castLE (LinearMap.finrank_range_le T) k)) e f :=
   ⟨_, _, isSVD_svd T⟩
 
 /-! # Diagonal Matrices and the Adjoint -/
@@ -982,12 +1044,18 @@ theorem IsSVD.pinv_apply {ι : Type*} [Fintype ι] {T : V →ₗ[𝕜] W} {s : �
 
 /-- 7.77 for the singular value decomposition constructed in 7.70. -/
 theorem adjoint_svd_apply (T : V →ₗ[𝕜] W) (w : W) :
-    T∗ w = ∑ i : svdIndex T, (singularValues T i : 𝕜) • ⟪svdImage T i, w⟫_𝕜 • svdBasis T i :=
+    T∗ w = ∑ k : Fin (finrank 𝕜 (LinearMap.range T)),
+      (singularValues T (Fin.castLE (LinearMap.finrank_range_le T) k) : 𝕜) •
+        ⟪svdImage T (Fin.castLE (LinearMap.finrank_range_le T) k), w⟫_𝕜 •
+          svdBasis T (Fin.castLE (LinearMap.finrank_range_le T) k) :=
   (isSVD_svd T).adjoint_apply w
 
 /-- 7.78 for the singular value decomposition constructed in 7.70. -/
 theorem pinv_svd_apply (T : V →ₗ[𝕜] W) (w : W) :
-    T† w = ∑ i : svdIndex T, (singularValues T i : 𝕜)⁻¹ • ⟪svdImage T i, w⟫_𝕜 • svdBasis T i :=
+    T† w = ∑ k : Fin (finrank 𝕜 (LinearMap.range T)),
+      (singularValues T (Fin.castLE (LinearMap.finrank_range_le T) k) : 𝕜)⁻¹ •
+        ⟪svdImage T (Fin.castLE (LinearMap.finrank_range_le T) k), w⟫_𝕜 •
+          svdBasis T (Fin.castLE (LinearMap.finrank_range_le T) k) :=
   (isSVD_svd T).pinv_apply w
 
 
@@ -1146,12 +1214,9 @@ theorem matrix_svd_ACC {p n : ℕ} (A : Matrix (Fin p) (Fin n) 𝕜) :
     congr 1
 
 open scoped ComplexOrder in
-/-- 7.80 Matrix version of the SVD: a {lit}`p`-by-{lit}`n` matrix {lit}`A` of rank
-{lit}`m` is {lit}`B D Cᴴ` with {lit}`B` ({lit}`p`-by-{lit}`m`) and {lit}`C` ({lit}`n`-by-{lit}`m`)
-having orthonormal columns and {lit}`D` ({lit}`m`-by-{lit}`m`) diagonal with positive
-entries. The middle index is {name}`posSingularIdx` {lit}`A`, of cardinality
-{lit}`A.rank`; Axler's {lit}`m ≥ 1` is unnecessary. -/
-theorem matrix_svd {p n : ℕ} (A : Matrix (Fin p) (Fin n) 𝕜) :
+/-- 7.80 over the index set {name}`posSingularIdx` {lit}`A`; {lit}`matrix_svd` reindexes
+it by {lit}`Fin A.rank`. -/
+theorem matrix_svd_posSingularIdx {p n : ℕ} (A : Matrix (Fin p) (Fin n) 𝕜) :
     ∃ (B : Matrix (Fin p) (posSingularIdx A) 𝕜) (C : Matrix (Fin n) (posSingularIdx A) 𝕜)
       (D : Matrix (posSingularIdx A) (posSingularIdx A) 𝕜),
       Orthonormal 𝕜 (fun i => (WithLp.toLp 2 (B.col i) : EuclideanSpace 𝕜 (Fin p))) ∧
@@ -1185,6 +1250,25 @@ theorem matrix_svd {p n : ℕ} (A : Matrix (Fin p) (Fin n) 𝕜) :
     have h := matrix_svd_ACC A
     rw [matrix_svd_AC A] at h
     exact h.symm
+
+open scoped ComplexOrder in
+/-- 7.80 Matrix version of the SVD: a {lit}`p`-by-{lit}`n` matrix {lit}`A` of rank
+{lit}`m` is {lit}`B D Cᴴ` with {lit}`B` ({lit}`p`-by-{lit}`m`) and {lit}`C` ({lit}`n`-by-{lit}`m`)
+having orthonormal columns and {lit}`D` ({lit}`m`-by-{lit}`m`) diagonal with positive
+entries. Axler's {lit}`m ≥ 1` is unnecessary. -/
+theorem matrix_svd {p n : ℕ} (A : Matrix (Fin p) (Fin n) 𝕜) :
+    ∃ (B : Matrix (Fin p) (Fin A.rank) 𝕜) (C : Matrix (Fin n) (Fin A.rank) 𝕜)
+      (D : Matrix (Fin A.rank) (Fin A.rank) 𝕜),
+      Orthonormal 𝕜 (fun i => (WithLp.toLp 2 (B.col i) : EuclideanSpace 𝕜 (Fin p))) ∧
+        Orthonormal 𝕜 (fun i => (WithLp.toLp 2 (C.col i) : EuclideanSpace 𝕜 (Fin n))) ∧
+        D.IsDiag ∧ (∀ i, 0 < D i i) ∧ A = B * D * Cᴴ := by
+  obtain ⟨B, C, D, hB, hC, hD, hpos, hA⟩ := matrix_svd_posSingularIdx A
+  let σ : Fin A.rank ≃ posSingularIdx A :=
+    (Fintype.equivFinOfCardEq (rank_eq_card_posSingularIdx A).symm).symm
+  refine ⟨B.submatrix id σ, C.submatrix id σ, D.submatrix σ σ, hB.comp σ σ.injective,
+    hC.comp σ σ.injective, hD.submatrix σ.injective, fun i => hpos (σ i), ?_⟩
+  rw [Matrix.conjTranspose_submatrix, Matrix.submatrix_mul_equiv,
+    Matrix.submatrix_mul_equiv, Matrix.submatrix_id_id, ← hA]
 
 /-! # Exercises 7E -/
 
