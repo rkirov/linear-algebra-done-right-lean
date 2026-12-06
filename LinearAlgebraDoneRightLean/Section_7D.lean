@@ -824,7 +824,8 @@ positive. Conversely, {lit}`⟨T v, v⟩ > 0` for {lit}`v ≠ 0` makes {lit}`T` 
 forces {lit}`T v ≠ 0`, so {lit}`T` is injective. -/
 
 theorem positive_invertible_iff {T : V →ₗ[𝕜] V} (hT : T.IsSymmetric) :
-    (T.IsPositive ∧ Function.Injective T) ↔ ∀ v : V, v ≠ 0 → 0 < ⟪T v, v⟫_𝕜 := by
+    (T.IsPositive ∧ Function.Injective T) ↔ ∀ v : V, v ≠ 0 → 0 < ⟪v, T v⟫_𝕜 := by
+  simp_rw [← hT _ _]
   constructor
   · rintro ⟨hpos, hinj⟩ v hv
     have hTv : T v ≠ 0 := fun h => hv (hinj (h.trans (map_zero T).symm))
@@ -852,23 +853,21 @@ This is mathlib's {name}`Matrix.PosDef`: {lit}`B.IsHermitian` (i.e. {lit}`Bᴴ =
 together with {lit}`0 < xᴴ B x` for {lit}`x ≠ 0`, where the quadratic form is written
 with the Euclidean dot product ({name}`Matrix.posDef_iff_dotProduct_mulVec`) and
 {lit}`0 < ·` is the {lit}`ComplexOrder` order on {lit}`𝕜`, i.e. "positive real"
-({name}`RCLike.pos_iff`). Axler's {lit}`⟨B x, x⟩` and mathlib's
-{lit}`xᴴ B x = ⟨x, B x⟩` are complex conjugates of each other, so they are positive
-together. -/
+({name}`RCLike.pos_iff`). Axler's {lit}`⟨B x, x⟩` is {lit}`xᴴ B x`, which is mathlib's
+{lit}`⟪x, B x⟫` (slot convention). -/
 
 /-- Definition 7.62 in operator language: {lit}`B` is positive definite iff the operator
 {lit}`x ↦ B x` on {lit}`𝔽ⁿ` is self-adjoint with {lit}`⟨B x, x⟩ > 0` for {lit}`x ≠ 0`. -/
 theorem posDef_iff_toEuclideanLin {N : ℕ} (B : Matrix (Fin N) (Fin N) 𝕜) :
     B.PosDef ↔ B.toEuclideanLin.IsSymmetric ∧
-      ∀ x : EuclideanSpace 𝕜 (Fin N), x ≠ 0 → 0 < ⟪B.toEuclideanLin x, x⟫_𝕜 := by
+      ∀ x : EuclideanSpace 𝕜 (Fin N), x ≠ 0 → 0 < ⟪x, B.toEuclideanLin x⟫_𝕜 := by
   rw [Matrix.posDef_iff_dotProduct_mulVec, ← Matrix.isSymmetric_toEuclideanLin_iff]
-  refine and_congr_right fun hsym => ?_
-  -- ⟨B x, x⟩ = ⟨x, B x⟩ = xᴴ B x, and it is real
+  refine and_congr_right fun _ => ?_
+  -- ⟪x, B x⟫ = xᴴ B x
   have hq : ∀ x : EuclideanSpace 𝕜 (Fin N),
-      ⟪B.toEuclideanLin x, x⟫_𝕜 = ∑ i, conj (WithLp.ofLp x i) * (B *ᵥ WithLp.ofLp x) i := by
+      ⟪x, B.toEuclideanLin x⟫_𝕜 = ∑ i, conj (WithLp.ofLp x i) * (B *ᵥ WithLp.ofLp x) i := by
     intro x
-    rw [← LADR.Section_7C.conj_dotProduct, hsym]
-    simp [PiLp.inner_apply, RCLike.inner_apply, dotProduct, Matrix.toLpLin_apply]
+    simp [PiLp.inner_apply, RCLike.inner_apply, Matrix.toLpLin_apply]
     exact Finset.sum_congr rfl fun _ _ => mul_comm _ _
   constructor
   · intro h x hx
