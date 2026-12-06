@@ -898,7 +898,7 @@ noncomputable def exercise_7A_11_S_adj :
     map_smul' a v := by ext i; fin_cases i <;> simp }
 
 /-- 7A.11 For {lit}`S(w, z) = (−z, w)` on {lit}`𝔽²`: (a) find {lit}`S*`;
-(b) {lit}`S` is normal but not self-adjoint. -/
+(b) {lit}`S` is normal but not self-adjoint. Part (c) is {lit}`exercise_7A_11c` below. -/
 theorem exercise_7A_11 :
     (exercise_7A_11_S (𝕜 := 𝕜))∗ = exercise_7A_11_S_adj ∧
       IsStarNormal (exercise_7A_11_S (𝕜 := 𝕜)) ∧
@@ -919,6 +919,36 @@ theorem exercise_7A_11 :
     intro h
     have := congrArg (· 0) (LinearMap.congr_fun h !₂[1, 1])
     norm_num [exercise_7A_11_S, exercise_7A_11_S_adj] at this
+
+/-- The answer to 7A.11(c): the square roots of {lit}`−1` in {lit}`𝔽` (none if
+{lit}`𝔽 = ℝ`, {lit}`±i` if {lit}`𝔽 = ℂ`). -/
+def exercise_7A_11c_sol : Set 𝕜 := {μ | μ ^ 2 = -1}
+
+/-- 7A.11(c) The eigenvalues of {lit}`S`. -/
+theorem exercise_7A_11c (μ : 𝕜) :
+    Module.End.HasEigenvalue (exercise_7A_11_S (𝕜 := 𝕜)) μ ↔ μ ∈ exercise_7A_11c_sol := by
+  -- S(w, z) = μ(w, z) means -z = μw and w = μz, so -z = μ²z, and z = 0 would force w = 0;
+  -- conversely S(μ, 1) = (-1, μ) = μ(μ, 1) when μ² = -1
+  constructor
+  · intro h
+    obtain ⟨v, hv⟩ := h.exists_hasEigenvector
+    have h0 := congrArg (· 0) hv.apply_eq_smul
+    have h1 := congrArg (· 1) hv.apply_eq_smul
+    simp [exercise_7A_11_S] at h0 h1
+    have hv1 : v 1 ≠ 0 := by
+      intro hz
+      apply hv.2
+      ext i; fin_cases i <;> simp [hz, h1]
+    show μ ^ 2 = -1
+    apply mul_right_cancel₀ hv1
+    linear_combination -h0 - μ * h1
+  · intro h
+    have h' : μ ^ 2 = -1 := h
+    refine Module.End.hasEigenvalue_of_hasEigenvector (x := !₂[μ, 1]) ⟨?_, ?_⟩
+    · rw [Module.End.mem_eigenspace_iff]
+      ext i; fin_cases i <;> simp [exercise_7A_11_S, ← sq, h']
+    · intro h0
+      simpa using congrArg (· 1) h0
 
 /-- 7A.12 {lit}`T` is normal iff {lit}`T = A + B` for commuting {lit}`A, B` with
 {lit}`A` self-adjoint and {lit}`B` skew ({lit}`B* = −B`). -/
