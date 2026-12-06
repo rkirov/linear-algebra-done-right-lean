@@ -1035,15 +1035,11 @@ theorem exercise_7F_21 (hV : 1 < finrank 𝕜 V) (hW : 1 < finrank 𝕜 W) :
       ∀ T : V →ₗ[𝕜] W, opNorm T = Real.sqrt (RCLike.re (core.inner T T)) := by
   sorry
 
-/-- 7F.22 (Courant–Fischer min-max) With {lit}`s₁ ≥ ⋯ ≥ sₙ` the singular values
-of {lit}`T` in decreasing order and {lit}`1 ≤ k ≤ n`,
-{lit}`min{‖T|U‖ : dim U = k} = s_{n−k+1}`. The decreasing order is
-{name}`svSortPerm`, under which Axler's {lit}`s_{n−k+1}` (1-indexed) is the
-{lit}`0`-indexed entry {lit}`n − k`. Stated for an operator on {lit}`V`, since
-that is where this file's sorted singular values are defined. -/
-theorem exercise_7F_22 (T : V →ₗ[𝕜] V) {k : ℕ} (hk1 : 1 ≤ k) (hkn : k ≤ finrank 𝕜 V) :
+/-- 7F.22 With {lit}`s₁ ≥ ⋯ ≥ sₙ` the singular values of {lit}`T` and {lit}`1 ≤ k ≤ n`,
+{lit}`min{‖T|U‖ : dim U = k} = s_{n−k+1}` (0-indexed: entry {lit}`n − k`). -/
+theorem exercise_7F_22 (T : V →ₗ[𝕜] W) {k : ℕ} (hk1 : 1 ≤ k) (hkn : k ≤ finrank 𝕜 V) :
     IsLeast {r : ℝ | ∃ U : Submodule 𝕜 V, finrank 𝕜 U = k ∧ opNorm (T ∘ₗ U.subtype) = r}
-      (LADR.Section_7E.singularValues T (svSortPerm T ⟨finrank 𝕜 V - k, by omega⟩)) := by
+      (singularValues T ⟨finrank 𝕜 V - k, by omega⟩) := by
   sorry
 
 /-- 7F.23 Every {lit}`T ∈ ℒ(V, W)` is uniformly continuous. -/
@@ -1121,17 +1117,15 @@ theorem exercise_7F_31 {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ
         (∀ i, ∃ ν : ℂ, sqrt (T∗ ∘ₗ T) (b i) = ν • b i) := by
   sorry
 
-/-- 7F.32 For {lit}`T ≠ 0` with positive singular values {lit}`s₁, …, sₘ`, there
-is an orthonormal basis {lit}`e₁, …, eₘ` of {lit}`(null T)⟂` for which
-{lit}`T(E(e₁/s₁, …, eₘ/sₘ))` is the ball of radius {lit}`1` in {lit}`range T`.
-The positive singular values are listed with multiplicity by the equivalence
-{lit}`σ`, and {lit}`E(e₁/s₁, …)` is {name}`ellipsoid` with axis lengths
-{lit}`1/sⱼ`. -/
-theorem exercise_7F_32 (T : V →ₗ[𝕜] W) (hT : T ≠ 0) {m : ℕ}
-    (σ : Fin m ≃ {i : Fin (finrank 𝕜 V) // LADR.Section_7E.singularValues T i ≠ 0}) :
-    ∃ e : Fin m → ((LinearMap.ker T)ᗮ : Submodule 𝕜 V), Orthonormal 𝕜 e ∧
-      (T ∘ₗ (LinearMap.ker T)ᗮ.subtype) ''
-          ellipsoid (𝕜 := 𝕜) e (fun j => 1 / LADR.Section_7E.singularValues T (σ j)) =
+/-- 7F.32 For {lit}`T ≠ 0` with positive singular values {lit}`s₁, …, sₘ`
+({lit}`m = dim range T`), there is an orthonormal basis {lit}`e₁, …, eₘ` of {lit}`(null T)⟂`
+(orthonormal, and {lit}`m = dim (null T)⟂`) for which {lit}`T(E(e₁/s₁, …, eₘ/sₘ))` is the
+unit ball of {lit}`range T`. -/
+theorem exercise_7F_32 (T : V →ₗ[𝕜] W) (hT : T ≠ 0) :
+    ∃ e : Fin (finrank 𝕜 (LinearMap.range T)) → ((LinearMap.ker T)ᗮ : Submodule 𝕜 V),
+      Orthonormal 𝕜 e ∧
+      (T ∘ₗ (LinearMap.ker T)ᗮ.subtype) '' ellipsoid (𝕜 := 𝕜) e
+          (fun k => 1 / singularValues T (Fin.castLE (LinearMap.finrank_range_le T) k)) =
         {w : W | w ∈ LinearMap.range T ∧ ‖w‖ < 1} := by
   sorry
 
