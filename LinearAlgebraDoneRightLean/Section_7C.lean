@@ -334,7 +334,7 @@ Key step: a positive square root {lit}`S` of {lit}`T` sends each
 {lit}`S`-eigenvalue {lit}`σ` to satisfy {lit}`σ² = c`. -/
 
 @[avoiding LinearMap.IsSymmetric.eigenvectorBasis]
-theorem sqrt_eigenvector {S : V →ₗ[𝕜] V} (hS : S.IsPositive) {w : V} {c : ℝ} (_hc : 0 ≤ c)
+theorem sqrt_eigenvector {S : V →ₗ[𝕜] V} (hS : S.IsPositive) {w : V} {c : ℝ}
     (hw : (S ∘ₗ S) w = (c : 𝕜) • w) : S w = (Real.sqrt c : 𝕜) • w := by
   set hSs := hS.isSymmetric
   -- the spectral theorem: an orthonormal basis of eigenvectors of S
@@ -394,7 +394,7 @@ theorem positive_sqrt_unique {T R S : V →ₗ[𝕜] V} (hR : R.IsPositive) (hRT
   simp only [OrthonormalBasis.coe_toBasis]
   have hwR : (R ∘ₗ R) (b i) = ((μ i : ℝ) : 𝕜) • b i := by rw [hRT]; exact hTb i
   have hwS : (S ∘ₗ S) (b i) = ((μ i : ℝ) : 𝕜) • b i := by rw [hST]; exact hTb i
-  rw [sqrt_eigenvector hR (hμnn i) hwR, sqrt_eigenvector hS (hμnn i) hwS]
+  rw [sqrt_eigenvector hR hwR, sqrt_eigenvector hS hwS]
 
 open Classical in
 /-- 7.40 Notation {lit}`√T`: for a positive operator {lit}`T`, the unique positive square
@@ -571,28 +571,30 @@ theorem conj_dotProduct {ι : Type*} [Fintype ι] (x v : ι → 𝕜) :
     star x ⬝ᵥ v = ∑ i, conj (x i) * v i := by
   simp [dotProduct, RCLike.star_def]
 
-open scoped ComplexOrder in
-/-- 7C.2 The tridiagonal operator on {lit}`𝔽⁴` with matrix
+open scoped Matrix ComplexOrder in
+/-- 7C.2 The operator on {lit}`𝔽⁴` with matrix
 {lit}`[[2,−1,0,0],[−1,2,−1,0],[0,−1,2,−1],[0,0,−1,2]]` is an invertible positive
-operator (its matrix is positive definite). -/
+operator. -/
 theorem exercise_7C_2 :
-    (Matrix.of ![![2, -1, 0, 0], ![-1, 2, -1, 0], ![0, -1, 2, -1], ![0, 0, -1, 2]] :
-      Matrix (Fin 4) (Fin 4) 𝕜).PosDef := by
+    (Matrix.toEuclideanLin (Matrix.of ![![2, -1, 0, 0], ![-1, 2, -1, 0], ![0, -1, 2, -1], ![0, 0, -1, 2]] :
+      Matrix (Fin 4) (Fin 4) 𝕜)).IsPositive ∧
+      Function.Bijective (Matrix.toEuclideanLin (Matrix.of ![![2, -1, 0, 0], ![-1, 2, -1, 0], ![0, -1, 2, -1], ![0, 0, -1, 2]] :
+      Matrix (Fin 4) (Fin 4) 𝕜)) := by
   sorry
 
-open scoped ComplexOrder in
+open scoped Matrix ComplexOrder in
 /-- 7C.3 The operator on {lit}`𝔽ⁿ` whose matrix is all {lit}`1`s is a positive
-operator (its matrix is positive semidefinite). -/
+operator. -/
 theorem exercise_7C_3 {n : ℕ} :
-    (Matrix.of (fun _ _ => 1) : Matrix (Fin n) (Fin n) 𝕜).PosSemidef := by
+    (Matrix.toEuclideanLin (Matrix.of (fun _ _ => 1) : Matrix (Fin n) (Fin n) 𝕜)).IsPositive := by
   sorry
 
-open scoped ComplexOrder in
-/-- 7C.4 For {lit}`n > 1` there is an {lit}`n×n` Hermitian matrix with all entries
-positive whose operator is not positive. -/
+open scoped Matrix ComplexOrder in
+/-- 7C.4 For {lit}`n > 1` there is an {lit}`n×n` matrix {lit}`A = A*` with all entries
+positive whose operator on {lit}`𝔽ⁿ` is not positive. -/
 theorem exercise_7C_4 {n : ℕ} (hn : 1 < n) :
     ∃ A : Matrix (Fin n) (Fin n) 𝕜,
-      (∀ i j, 0 < A i j) ∧ A.IsHermitian ∧ ¬ A.PosSemidef := by
+      (∀ i j, 0 < A i j) ∧ Aᴴ = A ∧ ¬ (Matrix.toEuclideanLin A).IsPositive := by
   sorry
 
 open scoped ComplexOrder in
@@ -608,6 +610,8 @@ theorem exercise_7C_6 (S T : V →ₗ[𝕜] V) (hS : S.IsPositive) (hT : T.IsPos
     (S + T).IsPositive := by
   sorry
 
+open scoped ComplexOrder in
+open scoped ComplexOrder in
 /-- 7C.7 If {lit}`S` is an invertible positive operator and {lit}`T` is positive,
 then {lit}`S + T` is invertible. -/
 theorem exercise_7C_7 (S T : V →ₗ[𝕜] V) (hS : S.IsPositive) (hSinv : Function.Bijective S)
@@ -644,6 +648,7 @@ theorem exercise_7C_12 (T : V →ₗ[𝕜] V) (hT : T.IsPositive) (k : ℕ) :
     (T ^ k).IsPositive := by
   sorry
 
+open scoped ComplexOrder in
 /-- 7C.13 For self-adjoint {lit}`T` and {lit}`α ∈ ℝ`: (a) {lit}`T − αI` is positive
 iff {lit}`α` is ≤ every eigenvalue; (b) {lit}`αI − T` is positive iff {lit}`α` is
 ≥ every eigenvalue. -/
@@ -684,7 +689,7 @@ theorem exercise_7C_17 (T : V →ₗ[𝕜] V) (hT : T.IsPositive) :
 /-- 7C.18 For positive {lit}`S, T`, the product {lit}`ST` is positive iff
 {lit}`S` and {lit}`T` commute. -/
 theorem exercise_7C_18 (S T : V →ₗ[𝕜] V) (hS : S.IsPositive) (hT : T.IsPositive) :
-    (S ∘ₗ T).IsPositive ↔ S ∘ₗ T = T ∘ₗ S := by
+    (S ∘ₗ T).IsPositive ↔ Commute S T := by
   sorry
 
 /-- 7C.19 The identity operator on {lit}`𝔽²` has infinitely many self-adjoint
@@ -711,19 +716,20 @@ theorem exercise_7C_21 {n : ℕ} (_hn : 0 < n) (T : V →ₗ[𝕜] V)
     T.IsPositive ∧ Function.Bijective T := by
   sorry
 
+open scoped ComplexOrder in
 /-- 7C.22 If {lit}`T` is positive, {lit}`‖u‖ = 1`, and {lit}`u` maximizes
 {lit}`‖Tv‖` over unit vectors, then {lit}`u` is an eigenvector for the largest
 eigenvalue. -/
 theorem exercise_7C_22 (T : V →ₗ[𝕜] V) (hT : T.IsPositive) (u : V) (hu : ‖u‖ = 1)
     (hmax : ∀ v, ‖v‖ = 1 → ‖T v‖ ≤ ‖T u‖) :
-    ∃ μ : 𝕜, T u = μ • u ∧
-      ∀ ν : 𝕜, HasEigenvalue T ν → RCLike.re ν ≤ RCLike.re μ := by
+    ∃ μ : 𝕜, Module.End.HasEigenvector T μ u ∧ ∀ ν : 𝕜, HasEigenvalue T ν → ν ≤ μ := by
   sorry
 
 /-- 7C.23 (a) {lit}`⟨u, v⟩_T = ⟨T u, v⟩` is an inner product iff {lit}`T` is an
-invertible positive operator. -/
+invertible positive operator. (Axler's {lit}`⟨T u, v⟩` is mathlib's {lit}`⟪v, T u⟫`, so
+the form is {lit}`core.inner u v = ⟪u, T v⟫`.) -/
 theorem exercise_7C_23a (T : V →ₗ[𝕜] V) :
-    (∃ core : InnerProductSpace.Core 𝕜 V, ∀ u v : V, core.inner u v = ⟪T u, v⟫_𝕜) ↔
+    (∃ core : InnerProductSpace.Core 𝕜 V, ∀ u v : V, core.inner u v = ⟪u, T v⟫_𝕜) ↔
       (T.IsPositive ∧ Function.Bijective T) := by
   sorry
 
@@ -731,7 +737,7 @@ theorem exercise_7C_23a (T : V →ₗ[𝕜] V) :
 {lit}`⟨u, v⟩_T = ⟨T u, v⟩` for some positive invertible {lit}`T`. -/
 theorem exercise_7C_23b (core : InnerProductSpace.Core 𝕜 V) :
     ∃ T : V →ₗ[𝕜] V, T.IsPositive ∧ Function.Bijective T ∧
-      ∀ u v : V, core.inner u v = ⟪T u, v⟫_𝕜 := by
+      ∀ u v : V, core.inner u v = ⟪u, T v⟫_𝕜 := by
   sorry
 
 /-- 7C.24 For positive {lit}`S, T`, {lit}`null(S + T) = null S ∩ null T`. -/
