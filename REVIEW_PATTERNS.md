@@ -161,3 +161,39 @@ Derived from the review-pass commits: 0777fe5 (5D), cf54f39 (5E),
   7C.5/7C.14, 7B `quadratic_pos`, 6A.1/6A.2, 8D.6, 9.59 `det_positive_nonneg`, 7.61/7.62;
   the ad-hoc `HasPosRealDiag` (QR 7.58, Cholesky 7.63, matrix SVD 7.80) replaced by
   `∀ i, 0 < R i i`.
+
+## P12 — "As in X" result stated only for the construction, not the hypothesis
+
+- **Symptom:** Axler writes "suppose `Tv = s₁⟨v,e₁⟩f₁ + ⋯` is a singular value
+  decomposition" (any SVD), but Lean states the result only for the chosen witness
+  (`svdBasis`/`svdImage`); or the existence theorem's output has a different shape
+  from what later results take as input, so neither feeds the other.
+- **Detect:** a recurring hypothesis bundle written out by hand in several statements
+  (P7), and existence theorems whose witnesses are re-used by name downstream.
+- **Fix:** bundle the hypothesis as a `structure … : Prop` (`IsSVD T s e f`), state the
+  existence theorem as `∃ …, IsSVD …` with a named instance (`isSVD_svd`), state the
+  consumers on the hypothesis (`IsSVD.adjoint_apply`), and keep the construction as a
+  one-line corollary. When a proof only uses a consequence (`T eₖ = sₖ fₖ`), take that.
+- **Example:** 7.70/7.75/7.79/7E.8 on `IsSVD`; 7.107 `image_box` for any `e`, `f`.
+
+## P13 — Degenerate cases make the statement false, or the conclusion vacuous
+
+- **Symptom:** a statement that is false when `V = 0` or an index type is empty
+  (`IsGreatest` of an empty set, "S is unitary" from empty orthonormal lists), or an
+  existential conclusion whose witnesses are unconstrained (`∃ h t, T '' E = ellipsoid h t`
+  says nothing like "is an ellipsoid"). Set comparisons that drop multiplicity belong here too.
+- **Detect:** for each statement, plug in `V = 0` / `n = 0`; for each `∃` conclusion,
+  check that the book's side conditions (orthonormal basis, positive numbers) are stated.
+- **Fix:** add `[Nontrivial V]` or tie lists to `OrthonormalBasis (Fin (finrank 𝕜 V))`;
+  name the property (`IsEllipsoid`) and conclude it; compare sorted lists or multisets.
+- **Example:** 7F.2, 7F.27, 7F.29b, 7.99/7.101.
+
+## P14 — Docstrings that argue instead of state
+
+- **Symptom:** a docstring of many lines defending why the statement is phrased as it is
+  ("Two things about the phrasing…", "the set reading would be false…"), repeated across
+  sibling exercises.
+- **Detect:** doc blocks of 10+ lines; phrases like "legitimate because", "which is how".
+- **Fix:** one or two lines with the book's claim, plus at most one sentence on a
+  departure from the book. Reasoning goes in the commit message or here.
+- **Example:** 7E docstrings trimmed alongside the `IsSVD` change.
