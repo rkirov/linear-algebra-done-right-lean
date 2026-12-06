@@ -93,19 +93,12 @@ theorem finrank_range_adjComp_self (T : V →ₗ[𝕜] W) :
 
 /-! 7.65 Definition: singular values
 
-The *singular values* of {lit}`T ∈ ℒ(V, W)` are the nonnegative square roots of
-the eigenvalues of the positive operator {lit}`T* T` (positive by 7.64(a) /
-{lit}`adjComp_self_isPositive`), each repeated according to
-the dimension of the corresponding eigenspace.
-
-We index the singular values by an orthonormal eigenbasis {lit}`e` of {lit}`T* T`
-supplied by the spectral theorem (7.29/7.31, in the form
-{name}`LADR.Section_7B.exists_orthonormalBasis_eigenvectors_antitone`), with the
-eigenvalues listed in decreasing order: {lit}`singularValues T : Fin (finrank 𝕜 V) → ℝ`
-with {lit}`singularValues T i = √(λᵢ)` where {lit}`λᵢ` is the eigenvalue of {lit}`T* T`
-on {lit}`eᵢ`. This captures the multiset of singular values *with multiplicity* (one
-value per basis vector), and Axler's decreasing order since {lit}`√` is monotone
-({lit}`singularValues_antitone` below). -/
+The *singular values* of {lit}`T ∈ ℒ(V, W)` are the nonnegative square roots of the
+eigenvalues of {lit}`T* T`, listed in decreasing order with multiplicity.
+{lit}`singularValues T : Fin (dim V) → ℝ` reads them off a decreasingly sorted orthonormal
+eigenbasis {lit}`svdBasis T` of {lit}`T* T` (spectral theorem,
+{name}`LADR.Section_7B.exists_orthonormalBasis_eigenvectors_antitone`); the list does not
+depend on that choice ({lit}`eigenvalues_multiset_eq_of_orthonormalBases`). -/
 
 /-- The spectral theorem for {lit}`T* T`, sorted: the data from which 7.65 reads off the
 singular values. -/
@@ -769,6 +762,47 @@ theorem surjective_iff_card_pos_singularValues (T : V →ₗ[𝕜] W) :
   · intro h; rw [h]; exact finrank_top 𝕜 W
   · intro h; exact Submodule.eq_top_of_finrank_eq h
 
+/-- The positive singular values come first: {lit}`sᵢ ≠ 0 ⟺ i < dim range T` (0-indexed),
+since the list is decreasing with {lit}`dim range T` positive entries (7.68(b)). -/
+theorem singularValues_ne_zero_iff (T : V →ₗ[𝕜] W) (i : Fin (finrank 𝕜 V)) :
+    singularValues T i ≠ 0 ↔ (i : ℕ) < finrank 𝕜 (LinearMap.range T) := by
+  classical
+  have hcard : (Finset.univ.filter fun j => singularValues T j ≠ 0).card
+      = finrank 𝕜 (LinearMap.range T) := by
+    rw [← card_pos_singularValues_eq_finrank_range, Fintype.card_subtype]
+  have hanti := singularValues_antitone T
+  constructor
+  · intro hi
+    have hsub : Finset.Iic i ⊆ Finset.univ.filter fun j => singularValues T j ≠ 0 := by
+      intro j hj
+      rw [Finset.mem_Iic] at hj
+      simp only [Finset.mem_filter, Finset.mem_univ, true_and]
+      exact (lt_of_lt_of_le (lt_of_le_of_ne (singularValues_nonneg T i) (Ne.symm hi))
+        (hanti hj)).ne'
+    have := Finset.card_le_card hsub
+    rw [Fin.card_Iic, hcard] at this
+    omega
+  · intro hi h0
+    have hsub : (Finset.univ.filter fun j => singularValues T j ≠ 0) ⊆ Finset.Iio i := by
+      intro j hj
+      simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hj
+      rw [Finset.mem_Iio]
+      by_contra hij
+      exact hj (le_antisymm ((hanti (not_lt.mp hij)).trans h0.le) (singularValues_nonneg T j))
+    have := Finset.card_le_card hsub
+    rw [Fin.card_Iio, hcard] at this
+    omega
+
+/-- Axler's list {lit}`s₁, …, sₘ` of positive singular values, 0-indexed: {lit}`Fin m` with
+{lit}`m = dim range T`, sitting as the first {lit}`m` indices. -/
+noncomputable def svdIndexEquiv (T : V →ₗ[𝕜] W) :
+    Fin (finrank 𝕜 (LinearMap.range T)) ≃ {i : Fin (finrank 𝕜 V) // singularValues T i ≠ 0} where
+  toFun k := ⟨Fin.castLE (LinearMap.finrank_range_le T) k,
+    (singularValues_ne_zero_iff T _).mpr k.2⟩
+  invFun i := ⟨i.1, (singularValues_ne_zero_iff T i.1).mp i.2⟩
+  left_inv _ := rfl
+  right_inv _ := rfl
+
 /-! 7.69 Isometries characterized by having all singular values equal 1
 
 {lit}`S ∈ ℒ(V, W)` is an isometry {lit}`⟺` all singular values of {lit}`S` equal
@@ -814,37 +848,28 @@ theorem svdBasis_image_eq (T : V →ₗ[𝕜] W) (i : Fin (finrank 𝕜 V)) :
   · rw [ite_eq_right h, smul_smul,
       mul_inv_cancel₀ (by exact_mod_cast h : (singularValues T i : 𝕜) ≠ 0), one_smul]
 
+/-- The indices {lit}`k` with {lit}`sₖ ≠ 0` (in order, {name}`svdIndexEquiv`). -/
+abbrev svdIndex (T : V →ₗ[𝕜] W) := {i : Fin (finrank 𝕜 V) // singularValues T i ≠ 0}
+
 /-- 7.73 The vectors {lit}`fₖ = svdImage T k` with {lit}`sₖ ≠ 0` form an
 orthonormal list in {lit}`W`. -/
 theorem svdImage_orthonormal (T : V →ₗ[𝕜] W) :
-    Orthonormal 𝕜 (fun i : {i : Fin (finrank 𝕜 V) // singularValues T i ≠ 0} =>
-      svdImage T i.1) := by
+    Orthonormal 𝕜 (fun i : svdIndex T => svdImage T i.1) := by
   rw [orthonormal_iff_ite]
   rintro ⟨i, hi⟩ ⟨j, hj⟩
   simp only [svdImage, ite_eq_right hi, ite_eq_right hj]
   rw [inner_smul_left, inner_smul_right, inner_image_svdBasis, map_inv₀, RCLike.conj_ofReal]
   rcases eq_or_ne i j with h | h
   · subst h
-    rw [ite_eq_left rfl, ite_eq_left (by rfl : (⟨i, hi⟩ : {i // singularValues T i ≠ 0}) = ⟨i, hj⟩),
+    rw [ite_eq_left rfl, ite_eq_left (by rfl : (⟨i, hi⟩ : svdIndex T) = ⟨i, hj⟩),
       RCLike.ofReal_pow]
     have hne : (singularValues T i : 𝕜) ≠ 0 := by exact_mod_cast hi
     field_simp
   · rw [ite_eq_right h, ite_eq_right (fun hh => h (Subtype.ext_iff.mp hh)), mul_zero, mul_zero]
 
-/-! 7.70 Singular value decomposition
-
-Suppose {lit}`T ∈ ℒ(V, W)`. Then there exist an orthonormal basis
-{lit}`e₁, …, eₙ` of {lit}`V` (with {lit}`n = dim V`) and vectors
-{lit}`f₁, …, fₙ` in {lit}`W`, orthonormal on the indices with {lit}`sₖ ≠ 0`, such
-that {lit}`T eₖ = sₖ fₖ` and
-{lit}`T v = s₁ ⟨v, e₁⟩ f₁ + ⋯ + sₙ ⟨v, eₙ⟩ fₙ` for every {lit}`v ∈ V` (7.71).
-
-Recall (slot convention, see Chapter 6 notes) that Axler's {lit}`⟨v, eₖ⟩` is
-mathlib's {lit}`⟪eₖ, v⟫`. The terms with {lit}`sₖ = 0` contribute {lit}`0`, so
-this full-basis form is equivalent to Axler's list form over the positive singular
-values. -/
-
-/-- 7.71 The singular value decomposition formula. -/
+/-- 7.71 The singular value decomposition formula, summed over the whole basis
+{lit}`svdBasis T` (the terms with {lit}`sₖ = 0` vanish). Axler's {lit}`⟨v, eₖ⟩` is
+mathlib's {lit}`⟪eₖ, v⟫`. -/
 theorem svd_apply (T : V →ₗ[𝕜] W) (v : V) :
     T v = ∑ i, (singularValues T i : 𝕜) • ⟪svdBasis T i, v⟫_𝕜 • svdImage T i := by
   conv_lhs => rw [← (svdBasis T).sum_repr' v]
@@ -853,25 +878,71 @@ theorem svd_apply (T : V →ₗ[𝕜] W) (v : V) :
   rw [map_smul, svdBasis_image_eq]
   exact smul_comm _ _ _
 
-/-- 7.70 Existence of a singular value decomposition, exactly what Axler asserts:
-orthonormal lists {lit}`e` (here an orthonormal basis of {lit}`V`) and {lit}`f`
-(orthonormal on the positive-singular-value indices) for which the formula 7.71 holds.
-Axler's statement stops there; the construction also gives {lit}`T eₖ = sₖ fₖ`, which is
-{name}`svdBasis_image_eq` and is what the later sections use. -/
-theorem singularValueDecomposition (T : V →ₗ[𝕜] W) :
-    ∃ (e : OrthonormalBasis (Fin (finrank 𝕜 V)) 𝕜 V) (f : Fin (finrank 𝕜 V) → W),
-      Orthonormal 𝕜 (fun i : {i // singularValues T i ≠ 0} => f i.1) ∧
-      ∀ v, T v = ∑ i, (singularValues T i : 𝕜) • ⟪e i, v⟫_𝕜 • f i :=
-  ⟨svdBasis T, svdImage T, svdImage_orthonormal T, svd_apply T⟩
+/-- A *singular value decomposition* of {lit}`T` in Axler's sense (7.70, 7.76, 7E.8):
+positive numbers {lit}`s₁, …, sₘ`, orthonormal lists {lit}`e₁, …, eₘ` in {lit}`V` and
+{lit}`f₁, …, fₘ` in {lit}`W`, with {lit}`T v = s₁⟨v, e₁⟩f₁ + ⋯ + sₘ⟨v, eₘ⟩fₘ`. -/
+structure IsSVD {ι : Type*} [Fintype ι] (T : V →ₗ[𝕜] W) (s : ι → ℝ) (e : ι → V) (f : ι → W) :
+    Prop where
+  pos : ∀ k, 0 < s k
+  orthonormal_left : Orthonormal 𝕜 e
+  orthonormal_right : Orthonormal 𝕜 f
+  apply_eq : ∀ v, T v = ∑ k, (s k : 𝕜) • ⟪e k, v⟫_𝕜 • f k
 
-/-! Note on the {lit}`e`'s and {lit}`f`'s. The witnesses just supplied are
-{lit}`e i = svdBasis T i` and {lit}`f i = svdImage T i`, and everything from here on —
-7.75 and its consequences (7.77 for the adjoint, 7.78 for the pseudoinverse), and Section 7F
-— is stated with {lit}`svdBasis`/{lit}`svdImage` rather than through this existential. So
-when Axler writes "let {lit}`e₁, …, eₙ` and {lit}`f₁, …, fₙ` be as in the singular value
-decomposition 7.70", read {lit}`eₖ = svdBasis T k` and {lit}`fₖ = svdImage T k`; the facts
-those proofs use about them are {name}`svdBasis_image_eq` ({lit}`T eₖ = sₖ fₖ`),
-{name}`svd_apply` (7.71) and the orthonormality of each family. -/
+omit [FiniteDimensional 𝕜 V] [FiniteDimensional 𝕜 W] in
+/-- In a singular value decomposition, {lit}`T eₖ = sₖ fₖ`. -/
+theorem IsSVD.apply_left {ι : Type*} [Fintype ι] {T : V →ₗ[𝕜] W} {s : ι → ℝ} {e : ι → V}
+    {f : ι → W} (h : IsSVD T s e f) (j : ι) : T (e j) = (s j : 𝕜) • f j := by
+  classical
+  rw [h.apply_eq, Finset.sum_eq_single j
+      (fun k _ hkj => by rw [h.orthonormal_left.2 hkj, zero_smul, smul_zero])
+      (fun hj => absurd (Finset.mem_univ j) hj),
+    orthonormal_iff_ite.mp h.orthonormal_left j j, ite_eq_left rfl, one_smul]
+
+omit [FiniteDimensional 𝕜 V] [FiniteDimensional 𝕜 W] in
+/-- Reindexing a singular value decomposition. -/
+theorem IsSVD.reindex {ι ι' : Type*} [Fintype ι] [Fintype ι'] {T : V →ₗ[𝕜] W} {s : ι → ℝ}
+    {e : ι → V} {f : ι → W} (h : IsSVD T s e f) (σ : ι' ≃ ι) :
+    IsSVD T (s ∘ σ) (e ∘ σ) (f ∘ σ) where
+  pos k := h.pos (σ k)
+  orthonormal_left := h.orthonormal_left.comp σ σ.injective
+  orthonormal_right := h.orthonormal_right.comp σ σ.injective
+  apply_eq v := by
+    rw [h.apply_eq v]
+    exact (σ.sum_comp (fun k => (s k : 𝕜) • ⟪e k, v⟫_𝕜 • f k)).symm
+
+/-- The constructed lists over the indices with {lit}`sₖ ≠ 0` form an SVD. -/
+theorem isSVD_svdIndex (T : V →ₗ[𝕜] W) :
+    IsSVD T (fun i : svdIndex T => singularValues T i) (fun i => svdBasis T i)
+      (fun i => svdImage T i) where
+  pos i := lt_of_le_of_ne (singularValues_nonneg T i) (Ne.symm i.2)
+  orthonormal_left := (svdBasis T).orthonormal.comp _ Subtype.val_injective
+  orthonormal_right := svdImage_orthonormal T
+  apply_eq v := by
+    classical
+    rw [svd_apply T v, ← Finset.sum_subtype (Finset.univ.filter fun i => singularValues T i ≠ 0)
+      (fun i => by simp) (fun i => (singularValues T i : 𝕜) • ⟪svdBasis T i, v⟫_𝕜 • svdImage T i)]
+    refine (Finset.sum_filter_of_ne (p := fun i => singularValues T i ≠ 0)
+      fun i _ h0 hi => h0 ?_).symm
+    rw [hi, RCLike.ofReal_zero, zero_smul]
+
+/-- 7.70 for the constructed lists: with {lit}`m = dim range T`, the first {lit}`m` singular
+values with {lit}`eₖ = svdBasis T k` and {lit}`fₖ = svdImage T k` form an SVD. -/
+theorem isSVD_svd (T : V →ₗ[𝕜] W) :
+    IsSVD T (fun k : Fin (finrank 𝕜 (LinearMap.range T)) =>
+        singularValues T (Fin.castLE (LinearMap.finrank_range_le T) k))
+      (fun k => svdBasis T (Fin.castLE (LinearMap.finrank_range_le T) k))
+      (fun k => svdImage T (Fin.castLE (LinearMap.finrank_range_le T) k)) :=
+  (isSVD_svdIndex T).reindex (svdIndexEquiv T)
+
+/-- 7.70 Singular value decomposition: if the positive singular values of {lit}`T` are
+{lit}`s₁, …, sₘ` (so {lit}`m = dim range T`, 7.68(b)), there are orthonormal lists
+{lit}`e₁, …, eₘ` in {lit}`V` and {lit}`f₁, …, fₘ` in {lit}`W` with
+{lit}`T v = s₁⟨v, e₁⟩f₁ + ⋯ + sₘ⟨v, eₘ⟩fₘ` (7.71). The lists constructed in the proof are
+{name}`isSVD_svd`. -/
+theorem singularValueDecomposition (T : V →ₗ[𝕜] W) :
+    ∃ (e : Fin (finrank 𝕜 (LinearMap.range T)) → V) (f : Fin (finrank 𝕜 (LinearMap.range T)) → W),
+      IsSVD T (fun k => singularValues T (Fin.castLE (LinearMap.finrank_range_le T) k)) e f :=
+  ⟨_, _, isSVD_svd T⟩
 
 /-! # Diagonal Matrices and the Adjoint -/
 
@@ -886,43 +957,36 @@ def IsRectDiagonal {p n : ℕ} (A : Matrix (Fin p) (Fin n) 𝕜) : Prop :=
 
 /-! 7.75 Singular value decomposition of the adjoint and pseudoinverse
 
-Suppose the positive singular values of {lit}`T ∈ ℒ(V, W)` are {lit}`s₁, …, sₘ` and
-{lit}`e₁, …, eₘ`, {lit}`f₁, …, fₘ` are orthonormal lists in {lit}`V` and {lit}`W` with
-{lit}`T v = s₁⟨v, e₁⟩f₁ + ⋯ + sₘ⟨v, eₘ⟩fₘ` for every {lit}`v` (7.76). Then
-{lit}`T* w = s₁⟨w, f₁⟩e₁ + ⋯ + sₘ⟨w, fₘ⟩eₘ` (7.77) and
-{lit}`T† w = (⟨w, f₁⟩/s₁)e₁ + ⋯ + (⟨w, fₘ⟩/sₘ)eₘ` (7.78).
-
-We state both for any finite index type and any positive {lit}`sₖ`; Axler's proof only
-uses 7.76, orthonormality and positivity (indeed 7.77 needs only 7.76). -/
+If {lit}`T v = s₁⟨v, e₁⟩f₁ + ⋯ + sₘ⟨v, eₘ⟩fₘ` is a singular value decomposition (7.76),
+then {lit}`T* w = s₁⟨w, f₁⟩e₁ + ⋯ + sₘ⟨w, fₘ⟩eₘ` (7.77) and
+{lit}`T† w = (⟨w, f₁⟩/s₁)e₁ + ⋯ + (⟨w, fₘ⟩/sₘ)eₘ` (7.78). Axler also assumes the
+{lit}`sₖ` are the positive singular values of {lit}`T`; the proof does not use this
+(and 7E.8(c) shows it follows). -/
 
 /-- 7.77: {lit}`⟨T v, w⟩ = ∑ sₖ ⟨v, eₖ⟩ ⟨fₖ, w⟩ = ⟨v, ∑ sₖ ⟨w, fₖ⟩ eₖ⟩`. -/
-theorem adjoint_eq_of_svd {ι : Type*} [Fintype ι] (T : V →ₗ[𝕜] W) (s : ι → ℝ)
-    (e : ι → V) (f : ι → W) (hT : ∀ v, T v = ∑ k, (s k : 𝕜) • ⟪e k, v⟫_𝕜 • f k) (w : W) :
+theorem IsSVD.adjoint_apply {ι : Type*} [Fintype ι] {T : V →ₗ[𝕜] W} {s : ι → ℝ}
+    {e : ι → V} {f : ι → W} (h : IsSVD T s e f) (w : W) :
     T∗ w = ∑ k, (s k : 𝕜) • ⟪f k, w⟫_𝕜 • e k := by
   refine ext_inner_left 𝕜 fun v => ?_
-  rw [LinearMap.adjoint_inner_right, inner_sum, hT v, sum_inner]
+  rw [LinearMap.adjoint_inner_right, inner_sum, h.apply_eq v, sum_inner]
   refine Finset.sum_congr rfl fun k _ => ?_
   rw [inner_smul_left, inner_smul_left, inner_smul_right, inner_smul_right,
     RCLike.conj_ofReal, inner_conj_symm]
   ring
 
 omit [FiniteDimensional 𝕜 W] in
-/-- 7.78. Axler's proof: for {lit}`v = ∑ (⟨w, fₖ⟩/sₖ) eₖ`, 7.76 gives {lit}`T eₖ = sₖ fₖ`,
-so {lit}`T v = ∑ ⟨w, fₖ⟩ fₖ`; since {lit}`f₁, …, fₘ` is an orthonormal basis of
-{lit}`range T`, this is {lit}`P_(range T) w` (6.57(i)). Also {lit}`v ∈ (null T)⟂`, so
-{lit}`v = T† w` by the definition of {lit}`T†` (6.68). -/
-theorem pinv_eq_of_svd {ι : Type*} [Fintype ι] (T : V →ₗ[𝕜] W) (s : ι → ℝ)
-    (hs : ∀ k, 0 < s k) (e : ι → V) (f : ι → W) (he : Orthonormal 𝕜 e) (hf : Orthonormal 𝕜 f)
-    (hT : ∀ v, T v = ∑ k, (s k : 𝕜) • ⟪e k, v⟫_𝕜 • f k) (w : W) :
+/-- 7.78. Axler's proof: for {lit}`v = ∑ (⟨w, fₖ⟩/sₖ) eₖ`, {lit}`T v = ∑ ⟨w, fₖ⟩ fₖ`, which
+is {lit}`P_(range T) w` because {lit}`f₁, …, fₘ` is an orthonormal basis of {lit}`range T`
+(6.57(i)); and {lit}`v ∈ (null T)⟂`, so {lit}`v = T† w` (6.68). -/
+theorem IsSVD.pinv_apply {ι : Type*} [Fintype ι] {T : V →ₗ[𝕜] W} {s : ι → ℝ}
+    {e : ι → V} {f : ι → W} (h : IsSVD T s e f) (w : W) :
     T† w = ∑ k, (s k : 𝕜)⁻¹ • ⟪f k, w⟫_𝕜 • e k := by
+  have hs := h.pos
+  have hf := h.orthonormal_right
+  have hT := h.apply_eq
+  have hTe := h.apply_left
   classical
   have hs0 : ∀ k, (s k : 𝕜) ≠ 0 := fun k => RCLike.ofReal_ne_zero.mpr (hs k).ne'
-  -- 7.76 gives T eⱼ = sⱼ fⱼ
-  have hTe : ∀ j, T (e j) = (s j : 𝕜) • f j := by
-    intro j
-    rw [hT, Finset.sum_eq_single j (fun k _ hkj => by rw [he.2 hkj, zero_smul, smul_zero])
-      (fun h => absurd (Finset.mem_univ j) h), orthonormal_iff_ite.mp he j j, ite_eq_left rfl,
-      one_smul]
   -- ⟨fⱼ, ∑ cₖ fₖ⟩ = cⱼ
   have hfsum : ∀ (c : ι → 𝕜) j, ⟪f j, ∑ k, c k • f k⟫_𝕜 = c j := fun c j =>
     hf.inner_right_fintype c j
@@ -980,10 +1044,19 @@ theorem pinv_eq_of_svd {ι : Type*} [Fintype ι] (T : V →ₗ[𝕜] W) (s : ι 
 
 /-- 7.77 for the singular value decomposition constructed in 7.70. -/
 theorem adjoint_svd_apply (T : V →ₗ[𝕜] W) (w : W) :
-    T∗ w =
-      ∑ i, (singularValues T i : 𝕜) • ⟪svdImage T i, w⟫_𝕜 • svdBasis T i :=
-  adjoint_eq_of_svd T _ _ _ (svd_apply T) w
+    T∗ w = ∑ k : Fin (finrank 𝕜 (LinearMap.range T)),
+      (singularValues T (Fin.castLE (LinearMap.finrank_range_le T) k) : 𝕜) •
+        ⟪svdImage T (Fin.castLE (LinearMap.finrank_range_le T) k), w⟫_𝕜 •
+          svdBasis T (Fin.castLE (LinearMap.finrank_range_le T) k) :=
+  (isSVD_svd T).adjoint_apply w
 
+/-- 7.78 for the singular value decomposition constructed in 7.70. -/
+theorem pinv_svd_apply (T : V →ₗ[𝕜] W) (w : W) :
+    T† w = ∑ k : Fin (finrank 𝕜 (LinearMap.range T)),
+      (singularValues T (Fin.castLE (LinearMap.finrank_range_le T) k) : 𝕜)⁻¹ •
+        ⟪svdImage T (Fin.castLE (LinearMap.finrank_range_le T) k), w⟫_𝕜 •
+          svdBasis T (Fin.castLE (LinearMap.finrank_range_le T) k) :=
+  (isSVD_svd T).pinv_apply w
 
 /-! 7.79 Example: finding a singular value decomposition
 
@@ -993,13 +1066,7 @@ positive singular values are {lit}`5, √2`. Orthonormal bases of the two eigens
 {lit}`(0,0,0,1)` and {lit}`(1/√2, 1/√2, 0, 0)`, so following the proof of 7.70 Axler takes
 {lit}`e₁ = (0,0,0,1)`, {lit}`e₂ = (1/√2, 1/√2, 0, 0)` and
 {lit}`f₁ = T e₁ / 5 = (−1,0,0)`, {lit}`f₂ = T e₂ / √2 = (0,0,1)`, giving
-{lit}`T v = 5⟨v, e₁⟩ f₁ + √2⟨v, e₂⟩ f₂`.
-
-Where the eigenvalues came from is 7.67's computation; what makes *this* example checkable
-on its own is that Axler's concluding "as expected, we see that …" is a direct verification:
-the two lists are orthonormal and the formula holds, both by coordinate arithmetic. That is
-what {lit}`svd_7_79` proves — no eigenvalue extraction needed. (Axler's {lit}`⟨v, eₖ⟩` is
-mathlib's {lit}`⟪eₖ, v⟫`.) -/
+{lit}`T v = 5⟨v, e₁⟩ f₁ + √2⟨v, e₂⟩ f₂`. -/
 
 /-- {lit}`e₁ = (0,0,0,1)`, {lit}`e₂ = (1/√2, 1/√2, 0, 0)`: the orthonormal list in
 {lit}`𝔽⁴` of Example 7.79. -/
@@ -1017,14 +1084,19 @@ theorem T_7_67_apply (v : EuclideanSpace 𝕜 (Fin 4)) :
   refine ⟨?_, ?_, ?_⟩ <;>
     simp [T_7_67, A_7_67, Matrix.toLpLin_apply, dotProduct, Fin.sum_univ_four]
 
-/-- 7.79 Axler's lists really are a singular value decomposition of {lit}`T`: {lit}`e` is
-orthonormal in {lit}`𝔽⁴`, {lit}`f` is orthonormal in {lit}`𝔽³`, and
-{lit}`T v = 5 ⟪e₁, v⟫ f₁ + √2 ⟪e₂, v⟫ f₂` for every {lit}`v`. -/
+/-- 7.79 Axler's lists are a singular value decomposition of {lit}`T`:
+{lit}`T v = 5⟨v, e₁⟩f₁ + √2⟨v, e₂⟩f₂`. -/
 theorem svd_7_79 :
-    Orthonormal 𝕜 (e_7_79 (𝕜 := 𝕜)) ∧ Orthonormal 𝕜 (f_7_79 (𝕜 := 𝕜)) ∧
+    IsSVD (T_7_67 (𝕜 := 𝕜)) ![5, Real.sqrt 2] e_7_79 f_7_79 := by
+  suffices h : Orthonormal 𝕜 (e_7_79 (𝕜 := 𝕜)) ∧ Orthonormal 𝕜 (f_7_79 (𝕜 := 𝕜)) ∧
       ∀ v : EuclideanSpace 𝕜 (Fin 4), T_7_67 v =
         (5 : 𝕜) • ⟪e_7_79 0, v⟫_𝕜 • f_7_79 0 +
-          (((Real.sqrt 2 : ℝ) : 𝕜)) • ⟪e_7_79 1, v⟫_𝕜 • f_7_79 1 := by
+          (((Real.sqrt 2 : ℝ) : 𝕜)) • ⟪e_7_79 1, v⟫_𝕜 • f_7_79 1 by
+    refine ⟨fun k => ?_, h.1, h.2.1, fun v => ?_⟩
+    · fin_cases k <;> simp
+    · rw [h.2.2 v, Fin.sum_univ_two]
+      congr 2
+      exact (RCLike.ofReal_ofNat 5).symm
   -- Treat `√2` as an element of `𝕜` with `c * c = 2`; then everything below is ring
   -- arithmetic in `𝕜` and no `ℝ → 𝕜` coercion lemma is needed.
   have hc2 : ((Real.sqrt 2 : ℝ) : 𝕜) * ((Real.sqrt 2 : ℝ) : 𝕜) = 2 := by
@@ -1069,8 +1141,7 @@ value of {lit}`A`. Its cardinality is {lit}`A.rank`
 factorization is Axler's "rank {lit}`m`" without a numeral and an equation to carry
 around. -/
 abbrev posSingularIdx {p n : ℕ} (A : Matrix (Fin p) (Fin n) 𝕜) :=
-  {i : Fin (finrank 𝕜 (EuclideanSpace 𝕜 (Fin n))) //
-    singularValues (Matrix.toEuclideanLin A) i ≠ 0}
+  svdIndex (Matrix.toEuclideanLin A)
 
 /-- The number of positive singular values of {lit}`A` is the rank of {lit}`A`: 7.68(b)
 ({name}`card_pos_singularValues_eq_finrank_range`) transported from
@@ -1142,28 +1213,9 @@ theorem matrix_svd_ACC {p n : ℕ} (A : Matrix (Fin p) (Fin n) 𝕜) :
     congr 1
 
 open scoped ComplexOrder in
-/-- 7.80 Matrix version of the SVD, in Axler's generality: a {lit}`p`-by-{lit}`n` matrix
-{lit}`A` of rank {lit}`m` factors as {lit}`A = B D Cᴴ` where {lit}`B` is
-{lit}`p`-by-{lit}`m` with orthonormal columns, {lit}`D` is {lit}`m`-by-{lit}`m` diagonal
-with positive numbers on the diagonal, and {lit}`C` is {lit}`n`-by-{lit}`m` with
-orthonormal columns.
-
-Here {lit}`m` is {name}`posSingularIdx` {lit}`A`, of cardinality {lit}`A.rank`. Following
-Axler's proof, the columns of {lit}`B` are the image vectors {lit}`fₖ`, the columns of
-{lit}`C` are the eigenbasis vectors {lit}`eₖ`, and {lit}`D` holds the positive singular
-values {lit}`sₖ` — but as with 7.70, Axler's statement asserts only that {lit}`D` is
-diagonal with positive entries, not what those entries are, so neither does this one.
-"Orthonormal columns" is read as Axler reads it, "orthonormal with respect to the standard
-Euclidean inner product": the columns {lit}`B.col i` as vectors of {lit}`EuclideanSpace`.
-That is equivalent to {lit}`Bᴴ B = Cᴴ C = 1`, because {lit}`(Bᴴ B) i j` *is* the inner
-product of columns {lit}`i` and {lit}`j`
-({name}`LADR.Section_7D.orthonormal_columns_iff`, which is how the proof below discharges
-it). "Positive" diagonal entries are positive *reals*: {lit}`0 < D i i` in the
-{lit}`ComplexOrder` order on {lit}`𝕜`.
-
-Axler's hypothesis {lit}`m ≥ 1` is not needed: for {lit}`A = 0` the index type is empty and
-the factorization holds trivially. -/
-theorem matrix_svd {p n : ℕ} (A : Matrix (Fin p) (Fin n) 𝕜) :
+/-- 7.80 over the index set {name}`posSingularIdx` {lit}`A`; {lit}`matrix_svd` reindexes
+it by {lit}`Fin A.rank`. -/
+theorem matrix_svd_posSingularIdx {p n : ℕ} (A : Matrix (Fin p) (Fin n) 𝕜) :
     ∃ (B : Matrix (Fin p) (posSingularIdx A) 𝕜) (C : Matrix (Fin n) (posSingularIdx A) 𝕜)
       (D : Matrix (posSingularIdx A) (posSingularIdx A) 𝕜),
       Orthonormal 𝕜 (fun i => (WithLp.toLp 2 (B.col i) : EuclideanSpace 𝕜 (Fin p))) ∧
@@ -1198,6 +1250,25 @@ theorem matrix_svd {p n : ℕ} (A : Matrix (Fin p) (Fin n) 𝕜) :
     rw [matrix_svd_AC A] at h
     exact h.symm
 
+open scoped ComplexOrder in
+/-- 7.80 Matrix version of the SVD: a {lit}`p`-by-{lit}`n` matrix {lit}`A` of rank
+{lit}`m` is {lit}`B D Cᴴ` with {lit}`B` ({lit}`p`-by-{lit}`m`) and {lit}`C` ({lit}`n`-by-{lit}`m`)
+having orthonormal columns and {lit}`D` ({lit}`m`-by-{lit}`m`) diagonal with positive
+entries. Axler's {lit}`m ≥ 1` is unnecessary. -/
+theorem matrix_svd {p n : ℕ} (A : Matrix (Fin p) (Fin n) 𝕜) :
+    ∃ (B : Matrix (Fin p) (Fin A.rank) 𝕜) (C : Matrix (Fin n) (Fin A.rank) 𝕜)
+      (D : Matrix (Fin A.rank) (Fin A.rank) 𝕜),
+      Orthonormal 𝕜 (fun i => (WithLp.toLp 2 (B.col i) : EuclideanSpace 𝕜 (Fin p))) ∧
+        Orthonormal 𝕜 (fun i => (WithLp.toLp 2 (C.col i) : EuclideanSpace 𝕜 (Fin n))) ∧
+        D.IsDiag ∧ (∀ i, 0 < D i i) ∧ A = B * D * Cᴴ := by
+  obtain ⟨B, C, D, hB, hC, hD, hpos, hA⟩ := matrix_svd_posSingularIdx A
+  let σ : Fin A.rank ≃ posSingularIdx A :=
+    (Fintype.equivFinOfCardEq (rank_eq_card_posSingularIdx A).symm).symm
+  refine ⟨B.submatrix id σ, C.submatrix id σ, D.submatrix σ σ, hB.comp σ σ.injective,
+    hC.comp σ σ.injective, hD.submatrix σ.injective, fun i => hpos (σ i), ?_⟩
+  rw [Matrix.conjTranspose_submatrix, Matrix.submatrix_mul_equiv,
+    Matrix.submatrix_mul_equiv, Matrix.submatrix_id_id, ← hA]
+
 /-! # Exercises 7E -/
 
 /-- 7E.1 {lit}`T = 0` if and only if all singular values of {lit}`T` are {lit}`0`. -/
@@ -1214,15 +1285,11 @@ theorem exercise_7E_2 (T : V →ₗ[𝕜] W) {s : ℝ} (hs : 0 < s) :
         T v = (s : 𝕜) • w ∧ T∗ w = (s : 𝕜) • v := by
   sorry
 
-/-- The operator of 7E.3, to be supplied by the solver: the exercise says "give an example",
-so the witness is the answer and the two properties below are the obligations. -/
+/-- The answer to 7E.3. -/
 noncomputable def T_7E_3 : EuclideanSpace ℂ (Fin 2) →ₗ[ℂ] EuclideanSpace ℂ (Fin 2) := sorry
 
-/-- 7E.3 Give an example of {lit}`T ∈ ℒ(ℂ²)` whose only eigenvalue is {lit}`0` but whose
-singular values are {lit}`5, 0`. Here the *numbers* are Axler's, so they appear in the
-statement; what the solver supplies is {lit}`T_7E_3`. The singular values are compared as an
-ordered list, which is legitimate because {name}`singularValues_antitone` says
-{name}`singularValues` is already listed decreasingly, as in 7.65. -/
+/-- 7E.3 An operator on {lit}`ℂ²` whose only eigenvalue is {lit}`0` and whose singular
+values are {lit}`5, 0`. -/
 theorem exercise_7E_3 :
     (∀ μ : ℂ, HasEigenvalue T_7E_3 μ ↔ μ = 0) ∧
       List.ofFn (singularValues T_7E_3) = [5, 0] := by
@@ -1236,131 +1303,87 @@ theorem exercise_7E_4 (T : V →ₗ[𝕜] W) (s₁ sₙ : ℝ)
     {r : ℝ | ∃ v : V, ‖v‖ = 1 ∧ ‖T v‖ = r} = Set.Icc sₙ s₁ := by
   sorry
 
-/-- The singular values of the operator of 7E.5 — the numbers to be found by the solver,
-as with {lit}`singularValues_7E_6` below. -/
+/-- The answer to 7E.5. -/
 noncomputable def singularValues_7E_5 : Fin 2 → ℝ := sorry
 
-/-- 7E.5 Find the singular values of {lit}`T(x, y) = (−4y, x)` on {lit}`ℂ²`. The answer is
-{lit}`singularValues_7E_5`: stating it that way leaves the numbers to the solver instead of
-giving them away in the statement. The two are compared as ordered lists —
-{name}`List.ofFn` avoids transporting along
-{lit}`finrank ℂ (EuclideanSpace ℂ (Fin 2)) = 2`, and the order is meaningful because
-{name}`singularValues_antitone` lists them decreasingly. -/
+/-- 7E.5 The singular values of {lit}`T(x, y) = (−4y, x)` on {lit}`ℂ²`. -/
 theorem exercise_7E_5 (T : EuclideanSpace ℂ (Fin 2) →ₗ[ℂ] EuclideanSpace ℂ (Fin 2))
     (hT : ∀ z : EuclideanSpace ℂ (Fin 2), T z = !₂[-4 * z 1, z 0]) :
     List.ofFn (singularValues T) = List.ofFn singularValues_7E_5 := by
   sorry
 
-/-- The singular values of the differentiation operator of 7E.6 — the numbers to
-be found by the solver. -/
+/-- The answer to 7E.6. -/
 noncomputable def singularValues_7E_6 : Fin 3 → ℝ := sorry
 
-/-- 7E.6 Find the singular values of the differentiation operator {lit}`D p = p′`
-on {lit}`𝒫₂(ℝ)` with the {lit}`L²` inner product {lit}`⟨p, q⟩ = ∫₀¹ pq` of Example
-6.34 (the space is {lit}`Polynomial.degreeLT ℝ 3` with the inner product of 7A.14,
-{name}`LADR.Section_7A.inner_p2`). The answer is {name}`singularValues_7E_6`. -/
+/-- 7E.6 The singular values of differentiation on {lit}`𝒫₂(ℝ)` with the inner
+product of Example 6.34 ({name}`LADR.Section_7A.inner_p2`). -/
 theorem exercise_7E_6 (D : Polynomial.degreeLT ℝ 3 →ₗ[ℝ] Polynomial.degreeLT ℝ 3)
     (hD : ∀ p : Polynomial.degreeLT ℝ 3,
       (D p : Polynomial ℝ) = (p : Polynomial ℝ).derivative) :
     List.ofFn (singularValues D) = List.ofFn singularValues_7E_6 := by
   sorry
 
-/-- 7E.7(a) For self-adjoint {lit}`T`, the singular values of {lit}`T` are the absolute
-values of its eigenvalues.
-
-Two things about the phrasing. First, Axler's hypothesis is "{lit}`T` is self-adjoint, *or*
-{lit}`𝔽 = ℂ` and {lit}`T` is normal" — two separate problems, so they are (a) and (b) here.
-Second, his conclusion counts multiplicities ("each included as many times as the dimension
-of the corresponding eigenspace", then sorted decreasingly), so the comparison is of
-*multisets*: a pointwise claim would be false, since taking absolute values need not preserve
-the decreasing order (from {lit}`1, −5` one gets {lit}`1, 5`). The eigenvalues with
-multiplicity are the roots of the characteristic polynomial
-({name}`Module.End.hasEigenvalue_iff_isRoot_charpoly`); for the diagonalizable operators in
-this exercise root multiplicity is exactly the eigenspace dimension Axler counts. -/
+/-- 7E.7(a) For self-adjoint {lit}`T`, the singular values are {lit}`|λ₁|, …, |λₙ|` for the
+eigenvalues {lit}`λₖ` with multiplicity (as multisets: sorting is part of the claim). -/
 theorem exercise_7E_7a (T : V →ₗ[𝕜] V) (hT : LinearMap.IsSymmetric T) :
     Multiset.map (singularValues T) Finset.univ.val
       = (LinearMap.charpoly T).roots.map (fun μ => ‖μ‖) := by
   sorry
 
-/-- 7E.7(b) The other half of 7E.7: over {lit}`ℂ` the same holds for *normal* {lit}`T`. -/
+/-- 7E.7(b) The same for normal {lit}`T` over {lit}`ℂ`. -/
 theorem exercise_7E_7b {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ E]
     [FiniteDimensional ℂ E] (T : E →ₗ[ℂ] E) (hT : IsStarNormal T) :
     Multiset.map (singularValues T) Finset.univ.val
       = (LinearMap.charpoly T).roots.map (fun μ => ‖μ‖) := by
   sorry
 
-/-- 7E.8(a) In an SVD, {lit}`f₁, …, fₘ` is an orthonormal basis of {lit}`range T`.
-
-The conclusion is spelled as {lit}`span {f₁, …, fₘ} = range T`, which for an *orthonormal*
-family is the same as "is an orthonormal basis of {lit}`range T`": orthonormal families are
-linearly independent ({name}`Orthonormal.linearIndependent`), and a linearly independent
-spanning family is a basis ({lit}`Basis.mk`). So the only content left to prove is the
-spanning, and no basis needs to be constructed to state it. (The same reading is used in
-7.68(b) above, where {lit}`svdImage` spans {lit}`range T`.) -/
-theorem exercise_7E_8a {m : ℕ} (T : V →ₗ[𝕜] W) (e : Fin m → V) (f : Fin m → W)
-    (s : Fin m → ℝ) (hs : ∀ i, 0 < s i) (he : Orthonormal 𝕜 e) (hf : Orthonormal 𝕜 f)
-    (hT : ∀ v, T v = ∑ i, (s i : 𝕜) • ⟪e i, v⟫_𝕜 • f i) :
+/-- 7E.8 Suppose {lit}`s₁ ≥ ⋯ ≥ sₘ > 0` and {lit}`T v = ∑ sₖ⟨v, eₖ⟩fₖ` is a singular value
+decomposition. (a) {lit}`f₁, …, fₘ` is an orthonormal basis of {lit}`range T`, i.e. (being
+orthonormal) spans it. -/
+theorem exercise_7E_8a {m : ℕ} {T : V →ₗ[𝕜] W} {s : Fin m → ℝ} {e : Fin m → V} {f : Fin m → W}
+    (hs : Antitone s) (h : IsSVD T s e f) :
     Submodule.span 𝕜 (Set.range f) = LinearMap.range T := by
   sorry
 
-/-- 7E.8(b) In an SVD, {lit}`e₁, …, eₘ` is an orthonormal basis of
-{lit}`(null T)⟂`. -/
-theorem exercise_7E_8b {m : ℕ} (T : V →ₗ[𝕜] W) (e : Fin m → V) (f : Fin m → W)
-    (s : Fin m → ℝ) (hs : ∀ i, 0 < s i) (he : Orthonormal 𝕜 e) (hf : Orthonormal 𝕜 f)
-    (hT : ∀ v, T v = ∑ i, (s i : 𝕜) • ⟪e i, v⟫_𝕜 • f i) :
+/-- 7E.8(b) {lit}`e₁, …, eₘ` is an orthonormal basis of {lit}`(null T)⟂`. -/
+theorem exercise_7E_8b {m : ℕ} {T : V →ₗ[𝕜] W} {s : Fin m → ℝ} {e : Fin m → V} {f : Fin m → W}
+    (hs : Antitone s) (h : IsSVD T s e f) :
     Submodule.span 𝕜 (Set.range e) = (LinearMap.ker T)ᗮ := by
   sorry
 
-/-- 7E.8(c) In an SVD, {lit}`s₁, …, sₘ` are the positive singular values of {lit}`T`.
-
-Compared as multisets, not as sets of values: Axler's {lit}`s₁, …, sₘ` is a list, so a
-repeated singular value has to appear as often on both sides. The set reading is strictly
-weaker — it would accept {lit}`s = (2, 2)` for an operator whose only positive singular value
-is a single {lit}`2`. Filtering by {lit}`0 < r` drops the zero singular values, which have no
-counterpart among the {lit}`sₖ` (positive by hypothesis). -/
-theorem exercise_7E_8c {m : ℕ} (T : V →ₗ[𝕜] W) (e : Fin m → V) (f : Fin m → W)
-    (s : Fin m → ℝ) (hs : ∀ i, 0 < s i) (he : Orthonormal 𝕜 e) (hf : Orthonormal 𝕜 f)
-    (hT : ∀ v, T v = ∑ i, (s i : 𝕜) • ⟪e i, v⟫_𝕜 • f i) :
+/-- 7E.8(c) {lit}`s₁, …, sₘ` are the positive singular values of {lit}`T` (with
+multiplicity). -/
+theorem exercise_7E_8c {m : ℕ} {T : V →ₗ[𝕜] W} {s : Fin m → ℝ} {e : Fin m → V} {f : Fin m → W}
+    (hs : Antitone s) (h : IsSVD T s e f) :
     Multiset.filter (fun r => 0 < r) (Multiset.map (singularValues T) Finset.univ.val)
       = Multiset.map s Finset.univ.val := by
   sorry
 
-/-- 7E.8(d) Given a singular value decomposition with orthonormal lists {lit}`e`,
-{lit}`f` and positive {lit}`sₖ`, each {lit}`eₖ` is an eigenvector of {lit}`T* T`
-with eigenvalue {lit}`sₖ²`. -/
-theorem exercise_7E_8d {m : ℕ} (T : V →ₗ[𝕜] W) (e : Fin m → V) (f : Fin m → W)
-    (s : Fin m → ℝ) (hs : ∀ i, 0 < s i) (he : Orthonormal 𝕜 e) (hf : Orthonormal 𝕜 f)
-    (hT : ∀ v, T v = ∑ i, (s i : 𝕜) • ⟪e i, v⟫_𝕜 • f i) (k : Fin m) :
+/-- 7E.8(d) {lit}`eₖ` is an eigenvector of {lit}`T* T` with eigenvalue {lit}`sₖ²`. -/
+theorem exercise_7E_8d {m : ℕ} {T : V →ₗ[𝕜] W} {s : Fin m → ℝ} {e : Fin m → V} {f : Fin m → W}
+    (hs : Antitone s) (h : IsSVD T s e f) (k : Fin m) :
     (T∗ ∘ₗ T) (e k) = ((s k) ^ 2 : 𝕜) • e k := by
   sorry
 
-/-- 7E.8(e) With the same data, {lit}`T T* w = ∑ sₖ² ⟨w, fₖ⟩ fₖ`. -/
-theorem exercise_7E_8e {m : ℕ} (T : V →ₗ[𝕜] W) (e : Fin m → V) (f : Fin m → W)
-    (s : Fin m → ℝ) (hs : ∀ i, 0 < s i) (he : Orthonormal 𝕜 e) (hf : Orthonormal 𝕜 f)
-    (hT : ∀ v, T v = ∑ i, (s i : 𝕜) • ⟪e i, v⟫_𝕜 • f i) (w : W) :
+/-- 7E.8(e) {lit}`T T* w = s₁²⟨w, f₁⟩f₁ + ⋯ + sₘ²⟨w, fₘ⟩fₘ`. -/
+theorem exercise_7E_8e {m : ℕ} {T : V →ₗ[𝕜] W} {s : Fin m → ℝ} {e : Fin m → V} {f : Fin m → W}
+    (hs : Antitone s) (h : IsSVD T s e f) (w : W) :
     T (T∗ w) = ∑ i, ((s i) ^ 2 : 𝕜) • ⟪f i, w⟫_𝕜 • f i := by
   sorry
 
-/-- 7E.9 {lit}`T` and {lit}`T*` have the same positive singular values — as multisets, so
-with multiplicity, as in 7E.8(c). The two lists are indexed by {lit}`Fin (dim V)` and
-{lit}`Fin (dim W)` respectively, which the multiset comparison bridges without a cast. -/
+/-- 7E.9 {lit}`T` and {lit}`T*` have the same positive singular values. -/
 theorem exercise_7E_9 (T : V →ₗ[𝕜] W) :
     Multiset.filter (fun r => 0 < r) (Multiset.map (singularValues T) Finset.univ.val)
       = Multiset.filter (fun r => 0 < r)
           (Multiset.map (singularValues T∗) Finset.univ.val) := by
   sorry
 
-/-- 7E.10 If {lit}`T` is invertible, then the singular values of {lit}`T⁻¹` are the
-reciprocals of those of {lit}`T`.
-
-As multisets, with multiplicity, as in 7E.8(c) and 7E.9. Axler writes the answer as
-{lit}`1/sₙ, …, 1/s₁`: reciprocation reverses the order, and the list has to come back sorted
-decreasingly — a multiset comparison makes that bookkeeping unnecessary. No {lit}`sᵢ ≠ 0`
-guard is needed either, since an invertible {lit}`T` has all singular values positive
-({name}`injective_iff_singularValues_ne_zero`, 7.68(a)). -/
-theorem exercise_7E_10 (T : V ≃ₗ[𝕜] V) :
-    Multiset.map (singularValues (T.symm : V →ₗ[𝕜] V)) Finset.univ.val
-      = Multiset.map (fun i => (singularValues (T : V →ₗ[𝕜] V) i)⁻¹) Finset.univ.val := by
+/-- 7E.10 If {lit}`T` is invertible with singular values {lit}`s₁, …, sₙ`, then {lit}`T⁻¹`
+has singular values {lit}`1/sₙ, …, 1/s₁` (compared as multisets, which absorbs the
+reordering). -/
+theorem exercise_7E_10 (T : V ≃ₗ[𝕜] W) :
+    Multiset.map (singularValues (T.symm : W →ₗ[𝕜] V)) Finset.univ.val
+      = Multiset.map (fun i => (singularValues (T : V →ₗ[𝕜] W) i)⁻¹) Finset.univ.val := by
   sorry
 
 /-- 7E.11(a) For any orthonormal basis {lit}`c` of {lit}`V`,
@@ -1377,30 +1400,25 @@ theorem exercise_7E_11b (T : V →ₗ[𝕜] V) (hT : T.IsPositive)
     ∑ j, ⟪c j, T (c j)⟫_𝕜 = ((∑ i, singularValues T i : ℝ) : 𝕜) := by
   sorry
 
-/-- The operator of 7E.12(a), to be supplied by the solver: the exercise says "give an
-example", so the witness is the answer, as in 7E.3 and 7E.5. -/
+/-- The answer to 7E.12(a). -/
 noncomputable def T_7E_12a : EuclideanSpace 𝕜 (Fin 2) →ₗ[𝕜] EuclideanSpace 𝕜 (Fin 2) := sorry
 
-/-- 7E.12(a) Give an operator whose {lit}`T²` singular values are not the squares of the
-singular values of {lit}`T`. Compared as multisets, so the counterexample may also be one
-where the two lists agree as *sets* but not with multiplicity. -/
+/-- 7E.12(a) An operator whose {lit}`T²` has singular values other than the squares of
+those of {lit}`T`. -/
 theorem exercise_7E_12a :
     Multiset.map (singularValues (T_7E_12a (𝕜 := 𝕜) ∘ₗ T_7E_12a)) Finset.univ.val ≠
       Multiset.map (fun i => singularValues (T_7E_12a (𝕜 := 𝕜)) i ^ 2) Finset.univ.val := by
   sorry
 
-/-- 7E.12(b) For normal {lit}`T`, the singular values of {lit}`T²` are the squares
-of the singular values of {lit}`T` — as multisets, with multiplicity. -/
+/-- 7E.12(b) For normal {lit}`T`, the singular values of {lit}`T²` are the squares of
+those of {lit}`T`. -/
 theorem exercise_7E_12b (T : V →ₗ[𝕜] V) (hN : IsStarNormal T) :
     Multiset.map (singularValues (T ∘ₗ T)) Finset.univ.val
       = Multiset.map (fun i => singularValues T i ^ 2) Finset.univ.val := by
   sorry
 
 /-- 7E.13 {lit}`T₁, T₂` have the same singular values iff {lit}`T₁ = S₁ T₂ S₂` for
-unitary {lit}`S₁, S₂`. "Same singular values" as multisets, with multiplicity: the set
-reading would be false here — {lit}`diag(1,1)` and {lit}`diag(1,0)`… have different
-multiplicities but overlapping value sets, and no unitary pair relates operators whose
-singular values differ in multiplicity. -/
+unitary {lit}`S₁, S₂`. -/
 theorem exercise_7E_13 (T₁ T₂ : V →ₗ[𝕜] V) :
     (Multiset.map (singularValues T₁) Finset.univ.val
         = Multiset.map (singularValues T₂) Finset.univ.val) ↔
