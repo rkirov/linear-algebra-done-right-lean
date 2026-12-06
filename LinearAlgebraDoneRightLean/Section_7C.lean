@@ -334,7 +334,7 @@ Key step: a positive square root {lit}`S` of {lit}`T` sends each
 {lit}`S`-eigenvalue {lit}`σ` to satisfy {lit}`σ² = c`. -/
 
 @[avoiding LinearMap.IsSymmetric.eigenvectorBasis]
-theorem sqrt_eigenvector {S : V →ₗ[𝕜] V} (hS : S.IsPositive) {w : V} {c : ℝ} (_hc : 0 ≤ c)
+theorem sqrt_eigenvector {S : V →ₗ[𝕜] V} (hS : S.IsPositive) {w : V} {c : ℝ}
     (hw : (S ∘ₗ S) w = (c : 𝕜) • w) : S w = (Real.sqrt c : 𝕜) • w := by
   set hSs := hS.isSymmetric
   -- the spectral theorem: an orthonormal basis of eigenvectors of S
@@ -394,7 +394,7 @@ theorem positive_sqrt_unique {T R S : V →ₗ[𝕜] V} (hR : R.IsPositive) (hRT
   simp only [OrthonormalBasis.coe_toBasis]
   have hwR : (R ∘ₗ R) (b i) = ((μ i : ℝ) : 𝕜) • b i := by rw [hRT]; exact hTb i
   have hwS : (S ∘ₗ S) (b i) = ((μ i : ℝ) : 𝕜) • b i := by rw [hST]; exact hTb i
-  rw [sqrt_eigenvector hR (hμnn i) hwR, sqrt_eigenvector hS (hμnn i) hwS]
+  rw [sqrt_eigenvector hR hwR, sqrt_eigenvector hS hwS]
 
 open Classical in
 /-- 7.40 Notation {lit}`√T`: for a positive operator {lit}`T`, the unique positive square
@@ -592,13 +592,32 @@ theorem conj_dotProduct {ι : Type*} [Fintype ι] (x v : ι → 𝕜) :
     star x ⬝ᵥ v = ∑ i, conj (x i) * v i := by
   simp [dotProduct, RCLike.star_def]
 
-open scoped ComplexOrder in
-/-- 7C.2 The tridiagonal operator on {lit}`𝔽⁴` with matrix
+open scoped Matrix ComplexOrder in
+/-- 7C.2 The operator on {lit}`𝔽⁴` with matrix
 {lit}`[[2,−1,0,0],[−1,2,−1,0],[0,−1,2,−1],[0,0,−1,2]]` is an invertible positive
-operator (its matrix is positive definite). -/
+operator. -/
 theorem exercise_7C_2 :
-    (Matrix.of ![![2, -1, 0, 0], ![-1, 2, -1, 0], ![0, -1, 2, -1], ![0, 0, -1, 2]] :
-      Matrix (Fin 4) (Fin 4) 𝕜).PosDef := by
+    (Matrix.toEuclideanLin (Matrix.of ![![2, -1, 0, 0], ![-1, 2, -1, 0], ![0, -1, 2, -1], ![0, 0, -1, 2]] :
+      Matrix (Fin 4) (Fin 4) 𝕜)).IsPositive ∧
+      Function.Bijective (Matrix.toEuclideanLin (Matrix.of ![![2, -1, 0, 0], ![-1, 2, -1, 0], ![0, -1, 2, -1], ![0, 0, -1, 2]] :
+      Matrix (Fin 4) (Fin 4) 𝕜)) := by
+  -- the matrix is positive definite; that gives positivity and injectivity
+  suffices hA : (Matrix.of ![![2, -1, 0, 0], ![-1, 2, -1, 0], ![0, -1, 2, -1], ![0, 0, -1, 2]] :
+      Matrix (Fin 4) (Fin 4) 𝕜).PosDef by
+    refine ⟨Matrix.isPositive_toEuclideanLin_iff.mpr hA.posSemidef, ?_⟩
+    have hinj : Function.Injective (Matrix.toEuclideanLin (Matrix.of ![![2, -1, 0, 0], ![-1, 2, -1, 0], ![0, -1, 2, -1], ![0, 0, -1, 2]] :
+      Matrix (Fin 4) (Fin 4) 𝕜)) := by
+      rw [← LinearMap.ker_eq_bot, LinearMap.ker_eq_bot']
+      intro x hx
+      by_contra h0
+      have h := hA.dotProduct_mulVec_pos (x := WithLp.ofLp x)
+        (fun h => h0 (by simpa using congrArg (WithLp.toLp 2) h))
+      have hx' : (Matrix.of ![![2, -1, 0, 0], ![-1, 2, -1, 0], ![0, -1, 2, -1], ![0, 0, -1, 2]] :
+      Matrix (Fin 4) (Fin 4) 𝕜) *ᵥ WithLp.ofLp x = 0 := by
+        simpa [Matrix.toLpLin_apply] using congrArg WithLp.ofLp hx
+      rw [hx', dotProduct_zero] at h
+      exact lt_irrefl 0 h
+    exact ⟨hinj, LinearMap.injective_iff_surjective.mp hinj⟩
   refine Matrix.PosDef.of_dotProduct_mulVec_pos ?_ ?_
   · ext i j; fin_cases i <;> fin_cases j <;> simp
   intro x hx
@@ -645,11 +664,12 @@ theorem exercise_7C_2 :
   · simp [← e1, ← e0, e4]
   · exact e3
 
-open scoped ComplexOrder in
+open scoped Matrix ComplexOrder in
 /-- 7C.3 The operator on {lit}`𝔽ⁿ` whose matrix is all {lit}`1`s is a positive
-operator (its matrix is positive semidefinite). -/
+operator. -/
 theorem exercise_7C_3 {n : ℕ} :
-    (Matrix.of (fun _ _ => 1) : Matrix (Fin n) (Fin n) 𝕜).PosSemidef := by
+    (Matrix.toEuclideanLin (Matrix.of (fun _ _ => 1) : Matrix (Fin n) (Fin n) 𝕜)).IsPositive := by
+  rw [Matrix.isPositive_toEuclideanLin_iff]
   -- ⟪Tx, x⟫ = ⟪∑ xi (1, ..., 1), x⟫ = ∑ xi * conj (∑ xj) = |∑ xi|^2 ≥ 0
   refine Matrix.PosSemidef.of_dotProduct_mulVec_nonneg ?_ ?_
   · ext i j; simp
@@ -662,12 +682,13 @@ theorem exercise_7C_3 {n : ℕ} :
     rw [hTx, conj_dotProduct, this, RCLike.ofReal_nonneg]
     positivity
 
-open scoped ComplexOrder in
-/-- 7C.4 For {lit}`n > 1` there is an {lit}`n×n` Hermitian matrix with all entries
-positive whose operator is not positive. -/
+open scoped Matrix ComplexOrder in
+/-- 7C.4 For {lit}`n > 1` there is an {lit}`n×n` matrix {lit}`A = A*` with all entries
+positive whose operator on {lit}`𝔽ⁿ` is not positive. -/
 theorem exercise_7C_4 {n : ℕ} (hn : 1 < n) :
     ∃ A : Matrix (Fin n) (Fin n) 𝕜,
-      (∀ i j, 0 < A i j) ∧ A.IsHermitian ∧ ¬ A.PosSemidef := by
+      (∀ i j, 0 < A i j) ∧ Aᴴ = A ∧ ¬ (Matrix.toEuclideanLin A).IsPositive := by
+  simp only [Matrix.isPositive_toEuclideanLin_iff]
   -- in 2x2 this is equivalent to saying ax^2 + bxy + cy^2 can't be negative if a,b,c are > 0
   -- which can clearly happen for say x^2 + 100xy + y^2, taking x = 1, y = -1
   -- so we can construct that matrix ([1 50; 50 1])
@@ -945,9 +966,9 @@ theorem exercise_7C_13 (T : V →ₗ[𝕜] V) (hT : LinearMap.IsSymmetric T) (α
     intro S hS β
     -- (S - β I)* = S* - conj β I* = S - β I by 7.5
     have hSβ : (S - (β : 𝕜) • LinearMap.id).IsSymmetric := by
-      rw [LADR.Section_7A.isSelfAdjoint_iff, sub_eq_add_neg, ← neg_smul,
+      rw [LADR.Section_7A.isSymmetric_iff_adjoint_eq, sub_eq_add_neg, ← neg_smul,
         LADR.Section_7A.adjoint_add, LADR.Section_7A.adjoint_smul, LADR.Section_7A.adjoint_id,
-        (LADR.Section_7A.isSelfAdjoint_iff S).mp hS, map_neg, RCLike.conj_ofReal]
+        (LADR.Section_7A.isSymmetric_iff_adjoint_eq S).mp hS, map_neg, RCLike.conj_ofReal]
     constructor
     · intro hpos μ hμ
       have := (RCLike.nonneg_iff.mp (eigenvalue_nonneg hpos (shift S _ μ hμ))).1
@@ -1045,7 +1066,7 @@ theorem exercise_7C_15 (T : V →ₗ[𝕜] V) (hT : LinearMap.IsSymmetric T) :
   --    = T^2 = T* T.
   --    by uniqueness of the positive square root, it is sqrt T*T
   have hsq : (A + B) ∘ₗ (A + B) = T∗ ∘ₗ T := by
-    rw [(LADR.Section_7A.isSelfAdjoint_iff T).mp hT, hTAB]
+    rw [(LADR.Section_7A.isSymmetric_iff_adjoint_eq T).mp hT, hTAB]
     simp only [LinearMap.add_comp, LinearMap.comp_add, LinearMap.sub_comp, LinearMap.comp_sub,
       hAB, hBA]
     abel
@@ -1135,7 +1156,7 @@ theorem exercise_7C_17 (T : V →ₗ[𝕜] V) (hT : T.IsPositive) :
       (LADR.Section_7B.hasEigenvector_of_orthonormalBasis e (hTe i))))
   -- know that √T ei = √i ei, √ a polynomial p(z) that takes the finite set of λ i to √ λ i
   have hsqrte : ∀ i, sqrt T (e i) = ((Real.sqrt (μ i) : ℝ) : 𝕜) • e i := fun i =>
-    sqrt_eigenvector (sqrt_isPositive hT) (hμ i) (by rw [sqrt_comp_sqrt hT, hTe])
+    sqrt_eigenvector (sqrt_isPositive hT) (by rw [sqrt_comp_sqrt hT, hTe])
   set s : Finset ℝ := Finset.univ.image μ
   set p : Polynomial ℝ := Lagrange.interpolate s id Real.sqrt
   have hp : ∀ i, p.eval (μ i) = Real.sqrt (μ i) := fun i =>
@@ -1152,13 +1173,13 @@ theorem exercise_7C_17 (T : V →ₗ[𝕜] V) (hT : T.IsPositive) :
 /-- 7C.18 For positive {lit}`S, T`, the product {lit}`ST` is positive iff
 {lit}`S` and {lit}`T` commute. -/
 theorem exercise_7C_18 (S T : V →ₗ[𝕜] V) (hS : S.IsPositive) (hT : T.IsPositive) :
-    (S ∘ₗ T).IsPositive ↔ S ∘ₗ T = T ∘ₗ S := by
-  have hSadj : S∗ = S := (LADR.Section_7A.isSelfAdjoint_iff S).mp hS.isSymmetric
-  have hTadj : T∗ = T := (LADR.Section_7A.isSelfAdjoint_iff T).mp hT.isSymmetric
+    (S ∘ₗ T).IsPositive ↔ Commute S T := by
+  have hSadj : S∗ = S := (LADR.Section_7A.isSymmetric_iff_adjoint_eq S).mp hS.isSymmetric
+  have hTadj : T∗ = T := (LADR.Section_7A.isSymmetric_iff_adjoint_eq T).mp hT.isSymmetric
   constructor
   -- => ST positive means ST is self-adjoint, ST = (ST)* = T*S* = TS since S and T are also self-adjoint.
   · intro hST
-    have h := (LADR.Section_7A.isSelfAdjoint_iff _).mp hST.isSymmetric
+    have h := (LADR.Section_7A.isSymmetric_iff_adjoint_eq _).mp hST.isSymmetric
     rw [LADR.Section_7A.adjoint_comp, hSadj, hTadj] at h
     exact h.symm
   -- <= first show √S and √T commute too, by ex 17 each is p(S) and q(T), hence true
@@ -1175,6 +1196,7 @@ theorem exercise_7C_18 (S T : V →ₗ[𝕜] V) (hS : S.IsPositive) (hT : T.IsPo
     obtain ⟨p, hp⟩ := exercise_7C_17 S hS
     obtain ⟨q, hq⟩ := exercise_7C_17 T hT
     have hST : Commute S T := hc
+    replace hc : S ∘ₗ T = T ∘ₗ S := hc
     have h1 : Commute (sqrt S) T := by rw [hp]; exact hpoly S T hST _
     have h2 : Commute (sqrt S) (sqrt T) := by rw [hq]; exact (hpoly T _ h1.symm _).symm
     have hcv : ∀ w, sqrt T (sqrt S w) = sqrt S (sqrt T w) := fun w =>
@@ -1183,7 +1205,8 @@ theorem exercise_7C_18 (S T : V →ₗ[𝕜] V) (hS : S.IsPositive) (hT : T.IsPo
     have hRT := (sqrt_isPositive hT).isSymmetric
     refine ⟨?_, fun v => ?_⟩
     --    1) ST self-adjoint, since S and T are self-adjoint and commute. (ST)* = T*S* = TS = ST
-    · rw [LADR.Section_7A.isSelfAdjoint_iff, LADR.Section_7A.adjoint_comp, hSadj, hTadj, hc]
+    · rw [LADR.Section_7A.isSymmetric_iff_adjoint_eq, LADR.Section_7A.adjoint_comp, hSadj, hTadj]
+      exact hc.symm
     --    2) then ⟪STv, v⟫ = ⟪√S √S √T √T v, v⟫ = ⟪√S √T v, √S √T v⟫ = ‖√S √T v‖² ≥ 0
     --    (using √S and √T also being positive hence self-adjoint)
     · have : ⟪(S ∘ₗ T) v, v⟫_𝕜 = ⟪sqrt S (sqrt T v), sqrt S (sqrt T v)⟫_𝕜 := by
@@ -1419,13 +1442,13 @@ theorem exercise_7C_21 {n : ℕ} (_hn : 0 < n) (T : V →ₗ[𝕜] V)
       rw [inner_self_eq_zero.mp this, map_zero])
   exact ⟨hpos, hTinj, LinearMap.injective_iff_surjective.mp hTinj⟩
 
+open scoped ComplexOrder in
 /-- 7C.22 If {lit}`T` is positive, {lit}`‖u‖ = 1`, and {lit}`u` maximizes
 {lit}`‖Tv‖` over unit vectors, then {lit}`u` is an eigenvector for the largest
 eigenvalue. -/
 theorem exercise_7C_22 (T : V →ₗ[𝕜] V) (hT : T.IsPositive) (u : V) (hu : ‖u‖ = 1)
     (hmax : ∀ v, ‖v‖ = 1 → ‖T v‖ ≤ ‖T u‖) :
-    ∃ μ : 𝕜, T u = μ • u ∧
-      ∀ ν : 𝕜, HasEigenvalue T ν → RCLike.re ν ≤ RCLike.re μ := by
+    ∃ μ : 𝕜, Module.End.HasEigenvector T μ u ∧ ∀ ν : 𝕜, HasEigenvalue T ν → ν ≤ μ := by
   -- pick the orthonormal basis that diagonalizes T with diag - λi real and non-negative
   -- then assume u = ∑ ai ei and ‖u‖ = 1, thus ∑ |ai|^2 = 1
   -- T u = ∑ λi ai ei, and ‖T u‖^2 = ∑ |λi ai|^2 = ∑ λi^2 |ai|^2
@@ -1490,7 +1513,8 @@ theorem exercise_7C_22 (T : V →ₗ[𝕜] V) (hT : T.IsPositive) (u : V) (hu : 
       have : μ i ^ 2 = L ^ 2 := by linarith
       exact (pow_left_inj₀ (hμ i) (hμ m) two_ne_zero).mp this
     · right; simpa using h
-  refine ⟨(L : 𝕜), ?_, fun ν hν => ?_⟩
+  refine ⟨(L : 𝕜), ⟨Module.End.mem_eigenspace_iff.mpr ?_, fun h0 => by simp [h0] at hu⟩,
+    fun ν hν => ?_⟩
   · -- hence T u = ∑ λᵢ aᵢ eᵢ = λ_max ∑ aᵢ eᵢ = λ_max u
     refine InnerProductSpace.ext_inner_left_basis e.toBasis fun i => ?_
     simp only [OrthonormalBasis.coe_toBasis]
@@ -1507,13 +1531,14 @@ theorem exercise_7C_22 (T : V →ₗ[𝕜] V) (hT : T.IsPositive) (u : V) (hu : 
     have h := hc w i
     rw [Module.End.mem_eigenspace_iff.mp hw.1, inner_smul_right] at h
     have hνi : ν = μ i := mul_right_cancel₀ hi h
-    rw [hνi, RCLike.ofReal_re, RCLike.ofReal_re]
+    rw [hνi, RCLike.ofReal_le_ofReal]
     exact hm i (Finset.mem_univ i)
 
 /-- 7C.23 (a) {lit}`⟨u, v⟩_T = ⟨T u, v⟩` is an inner product iff {lit}`T` is an
-invertible positive operator. -/
+invertible positive operator. (Axler's {lit}`⟨T u, v⟩` is mathlib's {lit}`⟪v, T u⟫`, so
+the form is {lit}`core.inner u v = ⟪u, T v⟫`.) -/
 theorem exercise_7C_23a (T : V →ₗ[𝕜] V) :
-    (∃ core : InnerProductSpace.Core 𝕜 V, ∀ u v : V, core.inner u v = ⟪T u, v⟫_𝕜) ↔
+    (∃ core : InnerProductSpace.Core 𝕜 V, ∀ u v : V, core.inner u v = ⟪u, T v⟫_𝕜) ↔
       (T.IsPositive ∧ Function.Bijective T) := by
   -- => ⟪T u, v⟫ = ⟪u, v⟫_T = conj ⟪v, u⟫_T = conj ⟪T v, u⟫_𝕜 = ⟪u, T v⟫_𝕜, so T is self-adjoint.
   -- semidefinite positivity: ⟪v, v⟫_T ≥ 0 for all v, directly implies T is positive.
@@ -1525,30 +1550,31 @@ theorem exercise_7C_23a (T : V →ₗ[𝕜] V) :
     have hsymm : T.IsSymmetric := fun x y => by
       rw [← hcore, ← core.conj_inner_symm, hcore, inner_conj_symm]
     refine ⟨⟨hsymm, fun v => ?_⟩, ?_⟩
-    · rw [← hcore]; exact core.re_inner_nonneg v
+    · rw [hsymm, ← hcore]; exact core.re_inner_nonneg v
     · have hinj : Function.Injective T :=
         (injective_iff_map_eq_zero T).mpr fun v hv => core.definite v (by
-          rw [hcore, hv, inner_zero_left])
+          rw [hcore, hv, inner_zero_right])
       exact ⟨hinj, LinearMap.injective_iff_surjective.mp hinj⟩
   · -- conversely ⟨u, v⟩_T := ⟨T u, v⟩ is sesquilinear since T is linear, conjugate
     -- symmetric since T is self-adjoint, and nonnegative since T is positive.
     -- definiteness: ⟨T v, v⟩ = 0 gives T v = 0 (7.43), so v = 0 by injectivity.
     rintro ⟨hT, hbij⟩
-    refine ⟨{ inner := fun u v => ⟪T u, v⟫_𝕜
+    refine ⟨{ inner := fun u v => ⟪u, T v⟫_𝕜
               conj_inner_symm := fun x y => by
-                simp only [inner_conj_symm]; exact (hT.isSymmetric x y).symm
-              re_inner_nonneg := hT.2
-              add_left := fun x y z => by simp only [map_add, inner_add_left]
-              smul_left := fun x y r => by simp only [map_smul, inner_smul_left]
+                simp only [inner_conj_symm]; exact hT.isSymmetric x y
+              re_inner_nonneg := fun x => by rw [← hT.isSymmetric]; exact hT.2 x
+              add_left := fun x y z => inner_add_left _ _ _
+              smul_left := fun x y r => inner_smul_left _ _ _
               definite := fun x hx => hbij.1 (by
-                rw [apply_eq_zero_of_isPositive_of_inner_eq_zero hT hx, map_zero]) },
+                rw [apply_eq_zero_of_isPositive_of_inner_eq_zero hT
+                  (by rw [hT.isSymmetric]; exact hx), map_zero]) },
             fun _ _ => rfl⟩
 
 /-- 7C.23 (b) Every inner product on {lit}`V` is of the form
 {lit}`⟨u, v⟩_T = ⟨T u, v⟩` for some positive invertible {lit}`T`. -/
 theorem exercise_7C_23b (core : InnerProductSpace.Core 𝕜 V) :
     ∃ T : V →ₗ[𝕜] V, T.IsPositive ∧ Function.Bijective T ∧
-      ∀ u v : V, core.inner u v = ⟪T u, v⟫_𝕜 := by
+      ∀ u v : V, core.inner u v = ⟪u, T v⟫_𝕜 := by
   -- take an orthonormal basis ei of V and define T by T ei = ∑j ⟪ei, ej⟫_core ej
   -- extend linearly to all of V to get T.
   -- note that ⟪T ei, ej⟫_𝕜 = ⟪ei, ej⟫_core by definition of T
@@ -1576,7 +1602,7 @@ theorem exercise_7C_23b (core : InnerProductSpace.Core 𝕜 V) :
         exact Finset.sum_congr rfl fun j _ => by
           rw [show core.inner (e j) (r • x) = r * core.inner (e j) x from
             (L (e j)).map_smul r x] }
-  have hT : ∀ u v : V, core.inner u v = ⟪T u, v⟫_𝕜 := fun u v => by
+  have hT' : ∀ u v : V, core.inner u v = ⟪T u, v⟫_𝕜 := fun u v => by
     -- ⟪T u, v⟫ = ∑j conj⟪ej, u⟫_core ⟪ej, v⟫ = ∑j ⟪u, ej⟫_core ⟪ej, v⟫ = ⟪u, v⟫_core
     have hv : core.inner u v = ∑ j, ⟪e j, v⟫_𝕜 * core.inner u (e j) := by
       change L u v = _
@@ -1587,6 +1613,9 @@ theorem exercise_7C_23b (core : InnerProductSpace.Core 𝕜 V) :
     rw [sum_inner]
     refine Finset.sum_congr rfl fun j _ => ?_
     rw [inner_smul_left, core.conj_inner_symm, mul_comm]
+  -- T is self-adjoint by conjugate symmetry of ⟪·,·⟫_core, so ⟪T u, v⟫ = ⟪u, T v⟫
+  have hT : ∀ u v : V, core.inner u v = ⟪u, T v⟫_𝕜 := fun u v => by
+    rw [← inner_conj_symm, ← hT' v u, core.conj_inner_symm]
   obtain ⟨hpos, hbij⟩ := (exercise_7C_23a T).mp ⟨core, hT⟩
   exact ⟨T, hpos, hbij, hT⟩
 
