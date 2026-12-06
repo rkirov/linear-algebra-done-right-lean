@@ -1278,7 +1278,18 @@ theorem exercise_7E_1 (T : V →ₗ[𝕜] W) :
   -- => if T = 0, then T ei = 0 too, but by decomposition T ei = ∑_j sj ⟪ej, ei⟫ fj = si fi,
   --    since fj ≠ 0, si = 0, for all i
   -- <= by the SVF formula T v = ∑ i, si ⟪ei, v⟫ fi = 0, thus T = 0
-  sorry
+  constructor
+  · intro hT i
+    by_contra hs
+    have h : (singularValues T i : 𝕜) • svdImage T i = 0 := by
+      rw [← svdBasis_image_eq, hT, LinearMap.zero_apply]
+    rw [smul_eq_zero] at h
+    exact h.elim (fun h => hs (by exact_mod_cast h))
+      ((svdImage_orthonormal T).ne_zero ⟨i, hs⟩)
+  · intro hs
+    ext v
+    rw [svd_apply, LinearMap.zero_apply]
+    exact Finset.sum_eq_zero fun i _ => by rw [hs i, RCLike.ofReal_zero, zero_smul]
 
 /-- 7E.2 For {lit}`s > 0`, {lit}`s` is a singular value of {lit}`T` iff there exist
 nonzero {lit}`v ∈ V`, {lit}`w ∈ W` with {lit}`T v = s w` and {lit}`T* w = s v`
@@ -1291,17 +1302,109 @@ theorem exercise_7E_2 (T : V →ₗ[𝕜] W) {s : ℝ} (hs : 0 < s) :
   --    T ei = si fi, and T* fi = si ei as expected.
   -- <= combine to get T∗T v = s^2 v, which means s² is eigenvalue of T∗T,
   --    which is the definition of singular value (together with s < 0, to pick the right root)
-  sorry
+  constructor
+  · rintro ⟨i, rfl⟩
+    have hi : singularValues T i ≠ 0 := hs.ne'
+    refine ⟨svdBasis T i, svdImage T i, svdBasis_ne_zero T i,
+      (svdImage_orthonormal T).ne_zero ⟨i, hi⟩, svdBasis_image_eq T i, ?_⟩
+    have hne : (singularValues T i : 𝕜) ≠ 0 := by exact_mod_cast hi
+    rw [svdImage, ite_eq_right hi, map_smul, ← LinearMap.comp_apply, adjComp_apply_svdBasis,
+      smul_smul, RCLike.ofReal_pow, sq, ← mul_assoc, inv_mul_cancel₀ hne, one_mul]
+  · rintro ⟨v, w, hv, -, hTv, hTw⟩
+    have hev : (T∗ ∘ₗ T) v = ((s ^ 2 : ℝ) : 𝕜) • v := by
+      rw [LinearMap.comp_apply, hTv, map_smul, hTw, smul_smul, RCLike.ofReal_pow, sq]
+    have hpos : 0 < finrank 𝕜 (Module.End.eigenspace (T∗ ∘ₗ T) ((s ^ 2 : ℝ) : 𝕜)) :=
+      Module.finrank_pos_iff_exists_ne_zero.mpr
+        ⟨⟨v, Module.End.mem_eigenspace_iff.mpr hev⟩, by simpa using hv⟩
+    rw [finrank_eigenspace_of_orthonormalBasis (svdBasis T) _ (adjComp_apply_svdBasis T),
+      Fintype.card_pos_iff] at hpos
+    obtain ⟨i, hi⟩ := hpos
+    have hsq : singularValues T i ^ 2 = s ^ 2 := by exact_mod_cast hi
+    exact ⟨i, (pow_left_inj₀ (singularValues_nonneg T i) hs.le two_ne_zero).mp hsq⟩
 
-/-- The answer to 7E.3. -/
-noncomputable def T_7E_3 : EuclideanSpace ℂ (Fin 2) →ₗ[ℂ] EuclideanSpace ℂ (Fin 2) := sorry
+/-- Reading the singular values off an orthonormal eigenbasis of {lit}`T* T` exhibited by
+hand, with the eigenvalues listed in decreasing order: by
+{name}`eigenvalues_multiset_eq_of_orthonormalBases` they are the eigenvalues on
+{name}`svdBasis`, and two decreasing lists with the same entries agree. -/
+theorem ofFn_singularValues_of_orthonormalBasis {m : ℕ} (T : V →ₗ[𝕜] W)
+    (b : OrthonormalBasis (Fin m) 𝕜 V) (d : Fin m → ℝ) (hd : Antitone d)
+    (hb : ∀ i, (T∗ ∘ₗ T) (b i) = ((d i : ℝ) : 𝕜) • b i) :
+    List.ofFn (singularValues T) = List.ofFn fun i => Real.sqrt (d i) := by
+  have hmul := eigenvalues_multiset_eq_of_orthonormalBases (svdBasis T) (svdEigenvalues T)
+    (adjComp_apply_svdBasis_eigenvalue T) b d hb
+  rw [Fin.univ_val_map, Fin.univ_val_map, Multiset.coe_eq_coe] at hmul
+  have hl : List.ofFn (svdEigenvalues T) = List.ofFn d :=
+    List.Perm.eq_of_pairwise' (r := (· ≥ ·))
+      (List.pairwise_ofFn.mpr fun _ _ h => svdEigenvalues_antitone T h.le)
+      (List.pairwise_ofFn.mpr fun _ _ h => hd h.le) hmul
+  have := congrArg (List.map Real.sqrt) hl
+  rw [List.map_ofFn, List.map_ofFn] at this
+  exact this
+
+/-- For a matrix {lit}`A`, the operator {lit}`T* T` has matrix {lit}`Aᴴ A`. -/
+theorem adjComp_toEuclideanLin {n : ℕ} (A : Matrix (Fin n) (Fin n) 𝕜) :
+    (Matrix.toEuclideanLin A)∗ ∘ₗ Matrix.toEuclideanLin A = Matrix.toEuclideanLin (Aᴴ * A) := by
+  rw [← Matrix.toEuclideanLin_conjTranspose_eq_adjoint]
+  ext v
+  simp only [LinearMap.comp_apply, Matrix.toLpLin_apply, WithLp.ofLp_toLp,
+    Matrix.mulVec_mulVec]
+
+/-- The answer to 7E.3: {lit}`T(x, y) = (5y, 0)`. -/
+noncomputable def T_7E_3 : EuclideanSpace ℂ (Fin 2) →ₗ[ℂ] EuclideanSpace ℂ (Fin 2) :=
+  Matrix.toEuclideanLin !![0, 5; 0, 0]
+
+theorem T_7E_3_apply (z : EuclideanSpace ℂ (Fin 2)) :
+    T_7E_3 z 0 = 5 * z 1 ∧ T_7E_3 z 1 = 0 := by
+  constructor <;> simp [T_7E_3, Matrix.toLpLin_apply, dotProduct]
 
 /-- 7E.3 An operator on {lit}`ℂ²` whose only eigenvalue is {lit}`0` and whose singular
 values are {lit}`5, 0`. -/
 theorem exercise_7E_3 :
     (∀ μ : ℂ, HasEigenvalue T_7E_3 μ ↔ μ = 0) ∧
       List.ofFn (singularValues T_7E_3) = [5, 0] := by
-  sorry
+  -- use T = (0 5;  0 0), T*T = (25 0; 0 0) so singular values are 5 and 0.
+  -- but T(x,y) = (5y, 0), so λ y = 0, either λ = 0 (with eigenvectors (x,0))
+  -- or y = 0, thus x = 0, so there are no other eigenvectors.
+  refine ⟨fun μ => ⟨fun h => ?_, ?_⟩, ?_⟩
+  · obtain ⟨v, hv⟩ := h.exists_hasEigenvector
+    have hTv := hv.apply_eq_smul
+    have h0 := congrArg (· 0) hTv
+    have h1 := congrArg (· 1) hTv
+    simp only [T_7E_3_apply, PiLp.smul_apply, smul_eq_mul] at h0 h1
+    by_contra hμ
+    have hv1 : v 1 = 0 := by simpa [hμ] using h1.symm
+    have hv0 : v 0 = 0 := by simpa [hμ, hv1] using h0.symm
+    exact hv.2 (by ext i; fin_cases i <;> simp [hv0, hv1])
+  · rintro rfl
+    refine Module.End.hasEigenvalue_of_hasEigenvector (x := EuclideanSpace.single 0 1) ⟨?_, ?_⟩
+    · rw [Module.End.mem_eigenspace_iff, zero_smul]
+      ext i; fin_cases i <;> simp [T_7E_3_apply]
+    · simp
+  · have hb : ∀ i, (T_7E_3∗ ∘ₗ T_7E_3)
+        (((EuclideanSpace.basisFun (Fin 2) ℂ).reindex (Equiv.swap 0 1)) i)
+        = ((![(25 : ℝ), 0] i : ℝ) : ℂ) •
+          ((EuclideanSpace.basisFun (Fin 2) ℂ).reindex (Equiv.swap 0 1)) i := by
+      intro i
+      rw [T_7E_3, adjComp_toEuclideanLin]
+      ext k
+      fin_cases i <;> fin_cases k <;>
+        norm_num [Matrix.toLpLin_apply, Matrix.mulVec, dotProduct, Fin.sum_univ_two,
+          map_ofNat]
+    have hanti : Antitone ![(25 : ℝ), 0] := by
+      intro i j hij
+      fin_cases i <;> fin_cases j <;> simp at hij ⊢
+    rw [ofFn_singularValues_of_orthonormalBasis _ _ _ hanti hb]
+    simp [List.ofFn_succ, show Real.sqrt 25 = 5 by
+      rw [show (25 : ℝ) = 5 ^ 2 by norm_num, Real.sqrt_sq (by norm_num)]]
+
+/-- Pythagoras (6.12) for real multiples of orthogonal vectors. -/
+theorem norm_sq_smul_add_smul_of_inner_eq_zero {E : Type*} [NormedAddCommGroup E]
+    [InnerProductSpace 𝕜 E] {x y : E} (h : ⟪x, y⟫_𝕜 = 0) (α β : ℝ) :
+    ‖(α : 𝕜) • x + (β : 𝕜) • y‖ ^ 2 = α ^ 2 * ‖x‖ ^ 2 + β ^ 2 * ‖y‖ ^ 2 := by
+  rw [sq, norm_add_sq_eq_norm_sq_add_norm_sq_of_inner_eq_zero _ _
+      (by rw [inner_smul_left, inner_smul_right, h, mul_zero, mul_zero]),
+    norm_smul, norm_smul, RCLike.norm_ofReal, RCLike.norm_ofReal, ← sq_abs α, ← sq_abs β]
+  ring
 
 /-- 7E.4 With {lit}`s₁` the largest and {lit}`sₙ` the smallest singular value,
 {lit}`{‖Tv‖ : ‖v‖ = 1} = [sₙ, s₁]`. -/
@@ -1309,16 +1412,105 @@ theorem exercise_7E_4 (T : V →ₗ[𝕜] W) (s₁ sₙ : ℝ)
     (h1 : IsGreatest (Set.range (singularValues T)) s₁)
     (hn : IsLeast (Set.range (singularValues T)) sₙ) :
     {r : ℝ | ∃ v : V, ‖v‖ = 1 ∧ ‖T v‖ = r} = Set.Icc sₙ s₁ := by
-  sorry
+  -- using SVD formula ‖Tv‖² = ∑_i si² ∣⟪ei, v⟫∣² since fi is orthonormal basis
+  -- taking max and min for si , one gets ‖T v‖² ≤ s₁² ∑∣⟪ei, v⟫∣² = s₁² ‖v‖² = s₁²
+  -- and similarly ‖T v‖² ≥ sₙ² ∑∣⟪ei, v⟫∣² = sₙ² ‖v‖² = sₙ²
+  -- so ‖T v‖ ∈ [sₙ, s₁] for all unit vectors v
+  -- to show surjectivity onto [sₙ, s₁]
+  -- take v = √a e1 + √(1-a) en for a in [0,1]
+  -- then ‖T v‖² = a s₁² + (1-a) sₙ², which covers the whole interval [sₙ², s₁²] as a varies in [0,1]
+  classical
+  obtain ⟨⟨i₁, hi₁⟩, h1u⟩ := h1
+  obtain ⟨⟨iₙ, hiₙ⟩, hnl⟩ := hn
+  have hsₙ : 0 ≤ sₙ := hiₙ ▸ singularValues_nonneg T iₙ
+  have hs₁ : 0 ≤ s₁ := hi₁ ▸ singularValues_nonneg T i₁
+  have hnorm : ∀ v, ‖T v‖ ^ 2
+      = ∑ i, singularValues T i ^ 2 * ‖⟪svdBasis T i, v⟫_𝕜‖ ^ 2 := by
+    intro v
+    have hsvd := isSVD_svdIndex T
+    have h : ⟪T v, T v⟫_𝕜 = ∑ k : svdIndex T,
+        conj ((singularValues T k : 𝕜) * ⟪svdBasis T k, v⟫_𝕜) *
+          ((singularValues T k : 𝕜) * ⟪svdBasis T k, v⟫_𝕜) := by
+      rw [hsvd.apply_eq v]
+      simp_rw [smul_smul]
+      exact hsvd.orthonormal_right.inner_sum _ _ _
+    simp_rw [RCLike.conj_mul, norm_mul, RCLike.norm_ofReal, inner_self_eq_norm_sq_to_K] at h
+    have h' : ‖T v‖ ^ 2 = ∑ k : svdIndex T,
+        singularValues T k ^ 2 * ‖⟪svdBasis T k, v⟫_𝕜‖ ^ 2 := by
+      have := congrArg RCLike.re h
+      simp only [← RCLike.ofReal_pow, RCLike.ofReal_re, ← RCLike.ofReal_sum] at this
+      rw [this]
+      exact Finset.sum_congr rfl fun k _ => by rw [mul_pow, sq_abs]
+    rw [h', ← Finset.sum_subtype (Finset.univ.filter fun i => singularValues T i ≠ 0)
+      (fun i => by simp) (fun i => singularValues T i ^ 2 * ‖⟪svdBasis T i, v⟫_𝕜‖ ^ 2)]
+    exact Finset.sum_filter_of_ne fun i _ h0 hi => h0 (by rw [hi]; ring)
+  ext r
+  simp only [Set.mem_ofPred_eq, Set.mem_Icc]
+  constructor
+  · -- so ‖T v‖ ∈ [sₙ, s₁] for all unit vectors v
+    rintro ⟨v, hv, rfl⟩
+    have hpar : ∑ i, ‖⟪svdBasis T i, v⟫_𝕜‖ ^ 2 = 1 := by
+      rw [(svdBasis T).sum_sq_norm_inner_right, hv, one_pow]
+    constructor
+    · refine (pow_le_pow_iff_left₀ hsₙ (norm_nonneg _) two_ne_zero).mp ?_
+      rw [hnorm, ← mul_one (sₙ ^ 2), ← hpar, Finset.mul_sum]
+      exact Finset.sum_le_sum fun i _ => mul_le_mul_of_nonneg_right
+        (pow_le_pow_left₀ hsₙ (hnl ⟨i, rfl⟩) 2) (sq_nonneg _)
+    · refine (pow_le_pow_iff_left₀ (norm_nonneg _) hs₁ two_ne_zero).mp ?_
+      rw [hnorm, ← mul_one (s₁ ^ 2), ← hpar, Finset.mul_sum]
+      exact Finset.sum_le_sum fun i _ => mul_le_mul_of_nonneg_right
+        (pow_le_pow_left₀ (singularValues_nonneg T i) (h1u ⟨i, rfl⟩) 2) (sq_nonneg _)
+  · rintro ⟨hrn, hr1⟩
+    rcases eq_or_lt_of_le (hrn.trans hr1) with heq | hlt
+    · refine ⟨svdBasis T i₁, (svdBasis T).orthonormal.1 i₁, ?_⟩
+      rw [norm_image_svdBasis, hi₁]
+      linarith
+    have hne : i₁ ≠ iₙ := by rintro rfl; rw [hi₁] at hiₙ; linarith
+    have hsq : sₙ ^ 2 < s₁ ^ 2 := pow_lt_pow_left₀ hlt hsₙ two_ne_zero
+    set a := (r ^ 2 - sₙ ^ 2) / (s₁ ^ 2 - sₙ ^ 2) with ha
+    have ha0 : 0 ≤ a := div_nonneg (by nlinarith) (by linarith)
+    have ha1 : a ≤ 1 := (div_le_one (by linarith)).mpr (by nlinarith)
+    refine ⟨((Real.sqrt a : ℝ) : 𝕜) • svdBasis T i₁ +
+      ((Real.sqrt (1 - a) : ℝ) : 𝕜) • svdBasis T iₙ, ?_, ?_⟩
+    · rw [← pow_left_inj₀ (norm_nonneg _) zero_le_one two_ne_zero, one_pow,
+        norm_sq_smul_add_smul_of_inner_eq_zero ((svdBasis T).orthonormal.2 hne),
+        (svdBasis T).orthonormal.1, (svdBasis T).orthonormal.1,
+        Real.sq_sqrt ha0, Real.sq_sqrt (by linarith)]
+      ring
+    · rw [← pow_left_inj₀ (norm_nonneg _) (hsₙ.trans hrn) two_ne_zero, map_add, map_smul,
+        map_smul, norm_sq_smul_add_smul_of_inner_eq_zero
+          (by rw [inner_image_svdBasis, ite_eq_right hne]),
+        norm_image_svdBasis, norm_image_svdBasis, hi₁, hiₙ,
+        Real.sq_sqrt ha0, Real.sq_sqrt (by linarith), ha]
+      field_simp
+      ring
 
 /-- The answer to 7E.5. -/
-noncomputable def singularValues_7E_5 : Fin 2 → ℝ := sorry
+noncomputable def singularValues_7E_5 : Fin 2 → ℝ := ![4, 1]
 
 /-- 7E.5 The singular values of {lit}`T(x, y) = (−4y, x)` on {lit}`ℂ²`. -/
 theorem exercise_7E_5 (T : EuclideanSpace ℂ (Fin 2) →ₗ[ℂ] EuclideanSpace ℂ (Fin 2))
     (hT : ∀ z : EuclideanSpace ℂ (Fin 2), T z = !₂[-4 * z 1, z 0]) :
     List.ofFn (singularValues T) = List.ofFn singularValues_7E_5 := by
-  sorry
+  -- T* T = (16 0; 0 1), so singular values are 4 and 1.
+  have hTA : T = Matrix.toEuclideanLin !![0, -4; 1, 0] := by
+    ext z i
+    fin_cases i <;> simp [hT, Matrix.toLpLin_apply, dotProduct]
+  have hb : ∀ i, (T∗ ∘ₗ T)
+      (((EuclideanSpace.basisFun (Fin 2) ℂ).reindex (Equiv.swap 0 1)) i)
+      = ((![(16 : ℝ), 1] i : ℝ) : ℂ) •
+        ((EuclideanSpace.basisFun (Fin 2) ℂ).reindex (Equiv.swap 0 1)) i := by
+    intro i
+    rw [hTA, adjComp_toEuclideanLin]
+    ext k
+    fin_cases i <;> fin_cases k <;>
+      norm_num [Matrix.toLpLin_apply, Matrix.mulVec, dotProduct, Fin.sum_univ_two, map_ofNat]
+  have hanti : Antitone ![(16 : ℝ), 1] := by
+    intro i j hij
+    fin_cases i <;> fin_cases j <;> simp at hij ⊢
+  rw [ofFn_singularValues_of_orthonormalBasis _ _ _ hanti hb]
+  simp [List.ofFn_succ, singularValues_7E_5, show Real.sqrt 16 = 4 by
+    rw [show (16 : ℝ) = 4 ^ 2 by norm_num, Real.sqrt_sq (by norm_num)]]
 
 /-- The answer to 7E.6. -/
 noncomputable def singularValues_7E_6 : Fin 3 → ℝ := sorry
