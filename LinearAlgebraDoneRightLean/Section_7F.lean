@@ -280,11 +280,8 @@ theorem opNorm_eq_sSup_sphere (T : V →ₗ[𝕜] W) :
 
 /-! 7.90 Example: norms
 
-We record the first bullet, {lit}`‖I‖ = 1` (for {lit}`V ≠ 0`). The remaining
-bullets (the all-ones matrix on {lit}`𝔽ⁿ`, the eigenvalue-maximum formula, and the
-{lit}`5×5` numerical example) are concrete computations illustrating 7.88 and are
-omitted from formalization, matching the treatment of numeric examples in
-Section 7E. -/
+The fourth bullet (a {lit}`5×5` matrix whose norms are only known numerically) is
+not formalized. -/
 
 /-- 7.90 (first bullet) The identity operator has norm {lit}`1` (when {lit}`V ≠ 0`). -/
 @[avoiding ContinuousLinearMap.norm_id]
@@ -294,6 +291,56 @@ theorem opNorm_id [Nontrivial V] : opNorm (LinearMap.id : V →ₗ[𝕜] V) = 1 
   · obtain ⟨u, hu⟩ := exists_norm_eq_one 𝕜 (V := V)
     have := norm_apply_le_opNorm (LinearMap.id : V →ₗ[𝕜] V) hu.le
     rwa [LinearMap.id_apply, hu] at this
+
+/-- 7.90 (second bullet) The operator on {lit}`𝔽ⁿ` whose matrix is all {lit}`1`'s has
+norm {lit}`n`. -/
+theorem opNorm_toEuclideanLin_ones (n : ℕ) :
+    opNorm (Matrix.toEuclideanLin (Matrix.of fun _ _ : Fin n => (1 : 𝕜))) = n := by
+  set T := Matrix.toEuclideanLin (Matrix.of fun _ _ : Fin n => (1 : 𝕜))
+  set one : EuclideanSpace 𝕜 (Fin n) := WithLp.toLp 2 fun _ => 1
+  -- `T v = ⟨v, 1⟩ 1`, and `‖1‖² = n`
+  have hT : ∀ v, T v = ⟪one, v⟫_𝕜 • one := by
+    intro v; ext i; simp [T, one, Matrix.toEuclideanLin, Matrix.mulVec, dotProduct, PiLp.inner_apply]
+  have hone : ‖one‖ ^ 2 = n := by simp [one, EuclideanSpace.norm_sq_eq]
+  apply le_antisymm
+  · -- Cauchy–Schwarz: `‖T v‖ = |⟨v, 1⟩| ‖1‖ ≤ ‖1‖² ‖v‖`
+    refine (opNorm_le_iff (Nat.cast_nonneg n)).mpr fun v => ?_
+    rw [hT, norm_smul, ← hone]
+    nlinarith [norm_inner_le_norm (𝕜 := 𝕜) one v, norm_nonneg one]
+  · -- `T 1 = n • 1`
+    rcases (norm_nonneg one).eq_or_lt with h0 | hpos
+    · rw [← hone, ← h0]; simpa using opNorm_nonneg T
+    have h := opNorm_apply_le T one
+    rw [hT, norm_smul, inner_self_eq_norm_sq_to_K, ← RCLike.ofReal_pow, RCLike.norm_ofReal,
+      abs_of_nonneg (sq_nonneg _), hone] at h
+    exact le_of_mul_le_mul_right h hpos
+
+/-- 7.90 (third bullet) If {lit}`V` has an orthonormal basis of eigenvectors of
+{lit}`T` with eigenvalues {lit}`λᵢ`, then {lit}`‖T‖ = maxᵢ |λᵢ|`. -/
+theorem opNorm_eq_iSup_norm_eigenvalues {ι : Type*} [Fintype ι] (b : OrthonormalBasis ι 𝕜 V)
+    (T : V →ₗ[𝕜] V) (μ : ι → 𝕜) (hb : ∀ i, T (b i) = μ i • b i) :
+    opNorm T = ⨆ i, ‖μ i‖ := by
+  have hM : ∀ i, ‖μ i‖ ≤ ⨆ i, ‖μ i‖ := fun i =>
+    le_ciSup (f := fun i => ‖μ i‖) (Set.finite_range _).bddAbove i
+  have hM0 : 0 ≤ ⨆ i, ‖μ i‖ := Real.iSup_nonneg fun i => norm_nonneg _
+  apply le_antisymm
+  · -- `‖T v‖² = ∑ |λᵢ|²|⟨v, eᵢ⟩|² ≤ M² ∑ |⟨v, eᵢ⟩|² = M²‖v‖²`
+    refine (opNorm_le_iff hM0).mpr fun v => ?_
+    have hTv : T v = ∑ i, (μ i * ⟪b i, v⟫_𝕜) • b i := by
+      conv_lhs => rw [← b.sum_repr' v]
+      simp only [map_sum, map_smul, hb, smul_smul, mul_comm]
+    have key : ‖T v‖ ^ 2 ≤ ((⨆ i, ‖μ i‖) * ‖v‖) ^ 2 := by
+      rw [hTv, norm_sum_smul_sq b.orthonormal, mul_pow, ← b.sum_sq_norm_inner_right v,
+        Finset.mul_sum]
+      refine Finset.sum_le_sum fun i _ => ?_
+      rw [norm_mul, mul_pow]
+      exact mul_le_mul_of_nonneg_right (pow_le_pow_left₀ (norm_nonneg _) (hM i) 2) (sq_nonneg _)
+    exact (pow_le_pow_iff_left₀ (norm_nonneg _) (mul_nonneg hM0 (norm_nonneg _))
+      two_ne_zero).mp key
+  · -- `‖T eᵢ‖ = |λᵢ|`
+    refine Real.iSup_le (fun i => ?_) (opNorm_nonneg T)
+    have := opNorm_apply_le T (b i)
+    rwa [hb, norm_smul, b.orthonormal.1 i, mul_one, mul_one] at this
 
 /-- 7.91 half: {lit}`‖T*‖ ≤ ‖T‖`, from
 {lit}`‖T* w‖² = ⟨T T* w, w⟩ ≤ ‖T T* w‖ ‖w‖ ≤ ‖T‖ ‖T* w‖ ‖w‖` and 7.88(c). -/
@@ -319,34 +366,21 @@ theorem opNorm_adjoint (T : V →ₗ[𝕜] W) : opNorm T∗ = opNorm T :=
 
 /-! # 7.92 Best approximation by a linear map whose range has dimension {lit}`≤ k` -/
 
-/-- The permutation sorting the singular values of {lit}`T` into decreasing order. -/
-noncomputable def svSortPerm (T : V →ₗ[𝕜] W) : Equiv.Perm (Fin (finrank 𝕜 V)) :=
-  Tuple.sort (fun i => -(singularValues T i))
+theorem svd_apply' (T : V →ₗ[𝕜] W) (v : V) :
+    T v = ∑ j, ((singularValues T j : 𝕜) * ⟪svdBasis T j, v⟫_𝕜) • svdImage T j := by
+  simp only [svd_apply T v, smul_smul]
 
-theorem singularValues_svSortPerm_antitone (T : V →ₗ[𝕜] W) {j k : Fin (finrank 𝕜 V)}
-    (hjk : j ≤ k) : singularValues T (svSortPerm T k) ≤ singularValues T (svSortPerm T j) := by
-  have h := Tuple.monotone_sort (fun i => -(singularValues T i)) hjk
-  exact le_of_neg_le_neg h
-
-theorem svd_apply_sorted (T : V →ₗ[𝕜] W) (v : V) :
-    T v = ∑ j, ((singularValues T (svSortPerm T j) : 𝕜) * ⟪svdBasis T (svSortPerm T j), v⟫_𝕜) •
-      svdImage T (svSortPerm T j) := by
-  rw [svd_apply T v]
-  refine Fintype.sum_equiv (svSortPerm T).symm _ _ (fun i => ?_)
-  simp only [Equiv.apply_symm_apply]
-  rw [smul_smul]
-
-/-- The truncated SVD keeping the top {lit}`k` singular directions. -/
+/-- 7.92 {lit}`Tₖ v = s₁⟨v, e₁⟩f₁ + ⋯ + sₖ⟨v, eₖ⟩fₖ`. -/
 noncomputable def truncSVD (T : V →ₗ[𝕜] W) (k : ℕ) : V →ₗ[𝕜] W :=
   ∑ j ∈ Finset.univ.filter (fun j : Fin (finrank 𝕜 V) => (j : ℕ) < k),
-    (singularValues T (svSortPerm T j) : 𝕜) •
-      LinearMap.smulRight (innerₛₗ 𝕜 (svdBasis T (svSortPerm T j)))
-        (svdImage T (svSortPerm T j))
+    (singularValues T j : 𝕜) •
+      LinearMap.smulRight (innerₛₗ 𝕜 (svdBasis T j))
+        (svdImage T j)
 
 theorem truncSVD_apply (T : V →ₗ[𝕜] W) (k : ℕ) (v : V) :
     truncSVD T k v = ∑ j ∈ Finset.univ.filter (fun j : Fin (finrank 𝕜 V) => (j : ℕ) < k),
-      ((singularValues T (svSortPerm T j) : 𝕜) * ⟪svdBasis T (svSortPerm T j), v⟫_𝕜) •
-        svdImage T (svSortPerm T j) := by
+      ((singularValues T j : 𝕜) * ⟪svdBasis T j, v⟫_𝕜) •
+        svdImage T j := by
   rw [truncSVD, LinearMap.sum_apply]
   refine Finset.sum_congr rfl fun j _ => ?_
   rw [LinearMap.smul_apply, LinearMap.smulRight_apply, innerₛₗ_apply_apply, smul_smul]
@@ -356,14 +390,14 @@ theorem finrank_range_truncSVD_le (T : V →ₗ[𝕜] W) (k : ℕ) :
   classical
   have hsub : LinearMap.range (truncSVD T k) ≤
       Submodule.span 𝕜 ↑((Finset.univ.filter (fun j : Fin (finrank 𝕜 V) => (j : ℕ) < k)).image
-        (fun j => svdImage T (svSortPerm T j))) := by
+        (fun j => svdImage T j)) := by
     rintro _ ⟨v, rfl⟩
     rw [truncSVD, LinearMap.sum_apply]
     refine Submodule.sum_mem _ fun j hj => ?_
     rw [LinearMap.smul_apply, LinearMap.smulRight_apply]
     refine Submodule.smul_mem _ _ (Submodule.smul_mem _ _ ?_)
     exact Submodule.subset_span (Finset.mem_coe.mpr
-      (Finset.mem_image_of_mem (fun j => svdImage T (svSortPerm T j)) hj))
+      (Finset.mem_image_of_mem (fun j => svdImage T j) hj))
   refine le_trans (le_trans (Submodule.finrank_mono hsub) (finrank_span_finset_le_card _))
     (le_trans Finset.card_image_le ?_)
   have h := Finset.card_le_card_of_injOn
@@ -375,29 +409,16 @@ theorem finrank_range_truncSVD_le (T : V →ₗ[𝕜] W) (k : ℕ) :
     Fin.val_injective.injOn
   rwa [Finset.card_range] at h
 
-/-- The image vectors reindexed by the sort, orthonormal on positive singular values. -/
-theorem svdImage_sorted_orthonormal (T : V →ₗ[𝕜] W) :
-    Orthonormal 𝕜 (fun j : {j : Fin (finrank 𝕜 V) // singularValues T (svSortPerm T j) ≠ 0} =>
-      svdImage T (svSortPerm T j.1)) :=
-  (svdImage_orthonormal T).comp (fun j => ⟨svSortPerm T j.1, j.2⟩)
-    (fun _ _ h => Subtype.ext ((svSortPerm T).injective (congrArg Subtype.val h)))
-
-/-- Parseval in the sorted eigenbasis: {lit}`∑ⱼ ‖⟨eⱼ,v⟩‖² = ‖v‖²`. -/
-theorem sum_sq_norm_inner_sorted (T : V →ₗ[𝕜] W) (v : V) :
-    ∑ j, ‖⟪svdBasis T (svSortPerm T j), v⟫_𝕜‖ ^ 2 = ‖v‖ ^ 2 := by
-  rw [Equiv.sum_comp (svSortPerm T) (fun i => ‖⟪svdBasis T i, v⟫_𝕜‖ ^ 2)]
-  exact (svdBasis T).sum_sq_norm_inner_right v
-
 /-- The squared norm of a partial SVD sum: {lit}`‖∑ⱼ [P j] sⱼ⟨eⱼ,v⟩ fⱼ‖² = ∑ⱼ [P j] sⱼ²‖⟨eⱼ,v⟩‖²`. -/
 theorem partialSVD_normSq (T : V →ₗ[𝕜] W) (v : V) (P : Fin (finrank 𝕜 V) → Prop)
     [DecidablePred P] :
-    ‖∑ j, (if P j then (singularValues T (svSortPerm T j) : 𝕜) *
-        ⟪svdBasis T (svSortPerm T j), v⟫_𝕜 else 0) • svdImage T (svSortPerm T j)‖ ^ 2
-      = ∑ j, if P j then (singularValues T (svSortPerm T j)) ^ 2 *
-          ‖⟪svdBasis T (svSortPerm T j), v⟫_𝕜‖ ^ 2 else 0 := by
-  rw [norm_sum_smul_sq_subtype (svdImage_sorted_orthonormal T)
-    (a := fun j => if P j then (singularValues T (svSortPerm T j) : 𝕜) *
-      ⟪svdBasis T (svSortPerm T j), v⟫_𝕜 else 0)
+    ‖∑ j, (if P j then (singularValues T j : 𝕜) *
+        ⟪svdBasis T j, v⟫_𝕜 else 0) • svdImage T j‖ ^ 2
+      = ∑ j, if P j then (singularValues T j) ^ 2 *
+          ‖⟪svdBasis T j, v⟫_𝕜‖ ^ 2 else 0 := by
+  rw [norm_sum_smul_sq_subtype (svdImage_orthonormal T)
+    (a := fun j => if P j then (singularValues T j : 𝕜) *
+      ⟪svdBasis T j, v⟫_𝕜 else 0)
     (fun j hj => by simp only [ne_eq, not_not] at hj; simp [hj])]
   refine Finset.sum_congr rfl fun j _ => ?_
   split_ifs with hP
@@ -412,9 +433,9 @@ theorem opNorm_le_of_forall {T : V →ₗ[𝕜] W} {c : ℝ} (hc : 0 ≤ c)
 /-- `(T − Tₖ) v = ∑ⱼ [k ≤ j] sⱼ ⟨eⱼ,v⟩ fⱼ` (the tail of the SVD). -/
 theorem sub_truncSVD_apply (T : V →ₗ[𝕜] W) (k : ℕ) (v : V) :
     (T - truncSVD T k) v = ∑ j : Fin (finrank 𝕜 V),
-      (if k ≤ (j : ℕ) then (singularValues T (svSortPerm T j) : 𝕜) *
-        ⟪svdBasis T (svSortPerm T j), v⟫_𝕜 else 0) • svdImage T (svSortPerm T j) := by
-  rw [LinearMap.sub_apply, svd_apply_sorted, truncSVD_apply, Finset.sum_filter,
+      (if k ≤ (j : ℕ) then (singularValues T j : 𝕜) *
+        ⟪svdBasis T j, v⟫_𝕜 else 0) • svdImage T j := by
+  rw [LinearMap.sub_apply, svd_apply', truncSVD_apply, Finset.sum_filter,
     ← Finset.sum_sub_distrib]
   refine Finset.sum_congr rfl fun j _ => ?_
   by_cases h : (j : ℕ) < k
@@ -423,73 +444,73 @@ theorem sub_truncSVD_apply (T : V →ₗ[𝕜] W) (k : ℕ) (v : V) :
 
 /-- `‖T v‖² = ∑ⱼ sⱼ² ‖⟨eⱼ,v⟩‖²`. -/
 theorem normSq_apply (T : V →ₗ[𝕜] W) (v : V) :
-    ‖T v‖ ^ 2 = ∑ j, (singularValues T (svSortPerm T j)) ^ 2 *
-      ‖⟪svdBasis T (svSortPerm T j), v⟫_𝕜‖ ^ 2 := by
-  rw [svd_apply_sorted, norm_sum_smul_sq_subtype (svdImage_sorted_orthonormal T)
-    (a := fun j => (singularValues T (svSortPerm T j) : 𝕜) * ⟪svdBasis T (svSortPerm T j), v⟫_𝕜)
+    ‖T v‖ ^ 2 = ∑ j, (singularValues T j) ^ 2 *
+      ‖⟪svdBasis T j, v⟫_𝕜‖ ^ 2 := by
+  rw [svd_apply', norm_sum_smul_sq_subtype (svdImage_orthonormal T)
+    (a := fun j => (singularValues T j : 𝕜) * ⟪svdBasis T j, v⟫_𝕜)
     (fun j hj => by simp only [ne_eq, not_not] at hj; simp [hj])]
   refine Finset.sum_congr rfl fun j _ => ?_
   rw [norm_mul, mul_pow, RCLike.norm_ofReal, sq_abs]
 
-/-- Upper bound: `opNorm (T − truncSVD T k) ≤ s'_k`. -/
+/-- Upper bound: `opNorm (T − truncSVD T k) ≤ s_{k+1}`. -/
 theorem opNorm_sub_truncSVD_le (T : V →ₗ[𝕜] W) {k : ℕ} (hk : k < finrank 𝕜 V) :
-    opNorm (T - truncSVD T k) ≤ singularValues T (svSortPerm T ⟨k, hk⟩) := by
+    opNorm (T - truncSVD T k) ≤ singularValues T ⟨k, hk⟩ := by
   classical
   refine opNorm_le_of_forall (singularValues_nonneg T _) fun v => ?_
   have key : ‖(T - truncSVD T k) v‖ ^ 2
-      ≤ (singularValues T (svSortPerm T ⟨k, hk⟩)) ^ 2 * ‖v‖ ^ 2 := by
+      ≤ (singularValues T ⟨k, hk⟩) ^ 2 * ‖v‖ ^ 2 := by
     rw [sub_truncSVD_apply, partialSVD_normSq]
-    calc ∑ j : Fin (finrank 𝕜 V), (if k ≤ (j : ℕ) then (singularValues T (svSortPerm T j)) ^ 2 *
-            ‖⟪svdBasis T (svSortPerm T j), v⟫_𝕜‖ ^ 2 else 0)
-        ≤ ∑ j, (singularValues T (svSortPerm T ⟨k, hk⟩)) ^ 2 *
-            ‖⟪svdBasis T (svSortPerm T j), v⟫_𝕜‖ ^ 2 := by
+    calc ∑ j : Fin (finrank 𝕜 V), (if k ≤ (j : ℕ) then (singularValues T j) ^ 2 *
+            ‖⟪svdBasis T j, v⟫_𝕜‖ ^ 2 else 0)
+        ≤ ∑ j, (singularValues T ⟨k, hk⟩) ^ 2 *
+            ‖⟪svdBasis T j, v⟫_𝕜‖ ^ 2 := by
           refine Finset.sum_le_sum fun j _ => ?_
           split_ifs with h
           · refine mul_le_mul_of_nonneg_right ?_ (sq_nonneg _)
-            nlinarith [singularValues_nonneg T (svSortPerm T j),
-              singularValues_nonneg T (svSortPerm T ⟨k, hk⟩),
-              singularValues_svSortPerm_antitone T
+            nlinarith [singularValues_nonneg T j,
+              singularValues_nonneg T ⟨k, hk⟩,
+              singularValues_antitone T
                 (show (⟨k, hk⟩ : Fin (finrank 𝕜 V)) ≤ j from h)]
           · positivity
-      _ = (singularValues T (svSortPerm T ⟨k, hk⟩)) ^ 2 *
-            ∑ j, ‖⟪svdBasis T (svSortPerm T j), v⟫_𝕜‖ ^ 2 := (Finset.mul_sum _ _ _).symm
-      _ = (singularValues T (svSortPerm T ⟨k, hk⟩)) ^ 2 * ‖v‖ ^ 2 := by
-          rw [sum_sq_norm_inner_sorted]
+      _ = (singularValues T ⟨k, hk⟩) ^ 2 *
+            ∑ j, ‖⟪svdBasis T j, v⟫_𝕜‖ ^ 2 := (Finset.mul_sum _ _ _).symm
+      _ = (singularValues T ⟨k, hk⟩) ^ 2 * ‖v‖ ^ 2 := by
+          rw [(svdBasis T).sum_sq_norm_inner_right]
   have hb := Real.sqrt_le_sqrt key
   rwa [Real.sqrt_sq (norm_nonneg _), Real.sqrt_mul (sq_nonneg _),
     Real.sqrt_sq (singularValues_nonneg T _), Real.sqrt_sq (norm_nonneg _)] at hb
 
-/-- Lower bound (achieved): `s'_k ≤ opNorm (T − truncSVD T k)`, witnessed by {lit}`eₖ`. -/
+/-- Lower bound (achieved): `s_{k+1} ≤ opNorm (T − truncSVD T k)`, witnessed by {lit}`eₖ`. -/
 theorem le_opNorm_sub_truncSVD (T : V →ₗ[𝕜] W) {k : ℕ} (hk : k < finrank 𝕜 V) :
-    singularValues T (svSortPerm T ⟨k, hk⟩) ≤ opNorm (T - truncSVD T k) := by
+    singularValues T ⟨k, hk⟩ ≤ opNorm (T - truncSVD T k) := by
   classical
-  have hnorm : ‖(T - truncSVD T k) (svdBasis T (svSortPerm T ⟨k, hk⟩))‖
-      = singularValues T (svSortPerm T ⟨k, hk⟩) := by
+  have hnorm : ‖(T - truncSVD T k) (svdBasis T ⟨k, hk⟩)‖
+      = singularValues T ⟨k, hk⟩ := by
     rw [sub_truncSVD_apply, Finset.sum_eq_single (⟨k, hk⟩ : Fin (finrank 𝕜 V))]
     · rw [ite_eq_left (le_refl k), orthonormal_iff_ite.mp (svdBasis T).orthonormal, ite_eq_left rfl,
         mul_one, ← svdBasis_image_eq, norm_image_svdBasis]
     · intro j _ hj
       rw [orthonormal_iff_ite.mp (svdBasis T).orthonormal,
-        ite_eq_right (fun hh => hj ((svSortPerm T).injective hh)), mul_zero, ite_self, zero_smul]
+        ite_eq_right (fun hh => hj hh), mul_zero, ite_self, zero_smul]
     · intro h; exact absurd (Finset.mem_univ _) h
-  have happ := opNorm_apply_le (T - truncSVD T k) (svdBasis T (svSortPerm T ⟨k, hk⟩))
-  rw [hnorm, (svdBasis T).orthonormal.1 (svSortPerm T ⟨k, hk⟩), mul_one] at happ
+  have happ := opNorm_apply_le (T - truncSVD T k) (svdBasis T ⟨k, hk⟩)
+  rw [hnorm, (svdBasis T).orthonormal.1 ⟨k, hk⟩, mul_one] at happ
   exact happ
 
-/-- Lower bound: any {lit}`S` with {lit}`dim range S ≤ k` has `opNorm (T − S) ≥ s'_k`.
+/-- Lower bound: any {lit}`S` with {lit}`dim range S ≤ k` has `opNorm (T − S) ≥ s_{k+1}`.
 Following Axler, {lit}`S e₁, …, S e_{k+1}` is linearly dependent, which gives a nonzero
 {lit}`v = a₁e₁ + ⋯ + a_{k+1}e_{k+1}` with {lit}`S v = 0`; then `(T − S) v = T v` and
-{lit}`‖T v‖ ≥ s'_k ‖v‖`. -/
+{lit}`‖T v‖ ≥ s_{k+1} ‖v‖`. -/
 theorem le_opNorm_sub_of_rank_le (T : V →ₗ[𝕜] W) {k : ℕ} (hk : k < finrank 𝕜 V)
     (S : V →ₗ[𝕜] W) (hrank : finrank 𝕜 (LinearMap.range S) ≤ k) :
-    singularValues T (svSortPerm T ⟨k, hk⟩) ≤ opNorm (T - S) := by
+    singularValues T ⟨k, hk⟩ ≤ opNorm (T - S) := by
   classical
   have hle : k + 1 ≤ finrank 𝕜 V := hk
-  set family := fun i : Fin (k + 1) => svdBasis T (svSortPerm T (Fin.castLE hle i)) with hfam
+  set family := fun i : Fin (k + 1) => svdBasis T (Fin.castLE hle i) with hfam
   set W := Submodule.span 𝕜 (Set.range family) with hWdef
   have hli : LinearIndependent 𝕜 family :=
     (svdBasis T).orthonormal.linearIndependent.comp _
-      ((svSortPerm T).injective.comp (Fin.castLE_injective hle))
+      (Fin.castLE_injective hle)
   -- Axler: `S e₁, …, S e_{k+1}` is a list of length `k + 1` in `range S`, which has dimension
   -- `≤ k`, so it is linearly dependent (2.22): `a₁ S e₁ + ⋯ + a_{k+1} S e_{k+1} = 0` with the
   -- `aᵢ` not all `0`.
@@ -509,14 +530,14 @@ theorem le_opNorm_sub_of_rank_le (T : V →ₗ[𝕜] W) {k : ℕ} (hk : k < finr
   have hvW : v ∈ W := Submodule.sum_mem _ fun i _ =>
     Submodule.smul_mem _ _ (Submodule.subset_span ⟨i, rfl⟩)
   have hperp : ∀ j : Fin (finrank 𝕜 V), k + 1 ≤ (j : ℕ) →
-      ⟪svdBasis T (svSortPerm T j), v⟫_𝕜 = 0 := by
+      ⟪svdBasis T j, v⟫_𝕜 = 0 := by
     intro j hj
-    refine Submodule.span_induction (p := fun w _ => ⟪svdBasis T (svSortPerm T j), w⟫_𝕜 = 0)
+    refine Submodule.span_induction (p := fun w _ => ⟪svdBasis T j, w⟫_𝕜 = 0)
       ?_ ?_ ?_ ?_ hvW
     · rintro _ ⟨i, rfl⟩
       rw [hfam, orthonormal_iff_ite.mp (svdBasis T).orthonormal]
       refine ite_eq_right (fun h => ?_)
-      have hji := (svSortPerm T).injective h
+      have hji := h
       have hi := i.isLt
       rw [hji] at hj
       simp only [Fin.val_castLE] at hj
@@ -524,19 +545,19 @@ theorem le_opNorm_sub_of_rank_le (T : V →ₗ[𝕜] W) {k : ℕ} (hk : k < finr
     · exact inner_zero_right _
     · intro x y _ _ hx hy; rw [inner_add_right, hx, hy, add_zero]
     · intro c x _ hx; rw [inner_smul_right, hx, mul_zero]
-  have hTvSq : (singularValues T (svSortPerm T ⟨k, hk⟩)) ^ 2 * ‖v‖ ^ 2 ≤ ‖T v‖ ^ 2 := by
-    rw [normSq_apply, ← sum_sq_norm_inner_sorted T v, Finset.mul_sum]
+  have hTvSq : (singularValues T ⟨k, hk⟩) ^ 2 * ‖v‖ ^ 2 ≤ ‖T v‖ ^ 2 := by
+    rw [normSq_apply, ← (svdBasis T).sum_sq_norm_inner_right v, Finset.mul_sum]
     refine Finset.sum_le_sum fun j _ => ?_
     by_cases hjk : (j : ℕ) < k + 1
     · refine mul_le_mul_of_nonneg_right ?_ (sq_nonneg _)
-      nlinarith [singularValues_nonneg T (svSortPerm T ⟨k, hk⟩),
-        singularValues_nonneg T (svSortPerm T j),
-        singularValues_svSortPerm_antitone T
+      nlinarith [singularValues_nonneg T ⟨k, hk⟩,
+        singularValues_nonneg T j,
+        singularValues_antitone T
           (show (j : Fin (finrank 𝕜 V)) ≤ ⟨k, hk⟩ from Nat.lt_succ_iff.mp hjk)]
     · rw [hperp j (not_lt.mp hjk), norm_zero]; simp
   have hTSv : ‖(T - S) v‖ = ‖T v‖ := by rw [LinearMap.sub_apply, hSv, sub_zero]
   have hvpos : 0 < ‖v‖ := norm_pos_iff.mpr hvne
-  have h1 : singularValues T (svSortPerm T ⟨k, hk⟩) * ‖v‖ ≤ ‖T v‖ := by
+  have h1 : singularValues T ⟨k, hk⟩ * ‖v‖ ≤ ‖T v‖ := by
     rw [← Real.sqrt_sq (mul_nonneg (singularValues_nonneg T _) (norm_nonneg v)),
       ← Real.sqrt_sq (norm_nonneg (T v))]
     apply Real.sqrt_le_sqrt
@@ -545,16 +566,49 @@ theorem le_opNorm_sub_of_rank_le (T : V →ₗ[𝕜] W) {k : ℕ} (hk : k < finr
   rw [hTSv] at h2
   exact le_of_mul_le_mul_right (le_trans h1 h2) hvpos
 
-/-- 7.92 The best rank-{lit}`≤ k` approximation of {lit}`T` is the truncated SVD: the minimum
-of `‖T − S‖` over operators with {lit}`dim range S ≤ k` is the {lit}`(k+1)`-th largest
-singular value. -/
-theorem isLeast_opNorm_sub (T : V →ₗ[𝕜] W) {k : ℕ} (hk : k < finrank 𝕜 V) :
+theorem truncSVD_apply_svdBasis (T : V →ₗ[𝕜] W) (k : ℕ) {j : Fin (finrank 𝕜 V)}
+    (hj : (j : ℕ) < k) : truncSVD T k (svdBasis T j) = (singularValues T j : 𝕜) • svdImage T j := by
+  rw [truncSVD_apply, Finset.sum_eq_single j]
+  · rw [orthonormal_iff_ite.mp (svdBasis T).orthonormal, ite_eq_left rfl, mul_one]
+  · intro i _ hi
+    rw [orthonormal_iff_ite.mp (svdBasis T).orthonormal, ite_eq_right hi, mul_zero, zero_smul]
+  · intro h; exact absurd (Finset.mem_filter.mpr ⟨Finset.mem_univ j, hj⟩) h
+
+/-- 7.92 {lit}`dim range Tₖ = k` when {lit}`k ≤ dim range T`. -/
+theorem finrank_range_truncSVD (T : V →ₗ[𝕜] W) {k : ℕ}
+    (hk : k ≤ finrank 𝕜 (LinearMap.range T)) :
+    finrank 𝕜 (LinearMap.range (truncSVD T k)) = k := by
+  refine le_antisymm (finrank_range_truncSVD_le T k) ?_
+  have hkV := hk.trans (LinearMap.finrank_range_le T)
+  have hne : ∀ i : Fin k, singularValues T (Fin.castLE hkV i) ≠ 0 := fun i =>
+    (singularValues_ne_zero_iff T _).mpr (lt_of_lt_of_le i.2 hk)
+  -- each `fⱼ = sⱼ⁻¹ Tₖ eⱼ` (`j < k`) lies in `range Tₖ`, and they are orthonormal
+  have hmem : ∀ i : Fin k, svdImage T (Fin.castLE hkV i) ∈ LinearMap.range (truncSVD T k) :=
+    fun i => ⟨(singularValues T (Fin.castLE hkV i) : 𝕜)⁻¹ • svdBasis T (Fin.castLE hkV i), by
+      rw [map_smul, truncSVD_apply_svdBasis T k i.2, smul_smul,
+        inv_mul_cancel₀ (RCLike.ofReal_ne_zero.mpr (hne i)), one_smul]⟩
+  have hli : LinearIndependent 𝕜 (fun i : Fin k =>
+      (⟨_, hmem i⟩ : LinearMap.range (truncSVD T k))) := by
+    apply LinearIndependent.of_comp (LinearMap.range (truncSVD T k)).subtype
+    exact (svdImage_orthonormal T).linearIndependent.comp (fun i => ⟨Fin.castLE hkV i, hne i⟩)
+      (fun _ _ h => Fin.castLE_injective hkV (congrArg Subtype.val h))
+  simpa using hli.fintype_card_le_finrank
+
+/-- 7.92 Best approximation by a linear map whose range has dimension {lit}`≤ k`: for
+{lit}`k < dim range T`, the minimum of {lit}`‖T − S‖` over {lit}`dim range S ≤ k` is
+{lit}`s_{k+1}` (index {lit}`k` from {lit}`0`), and {lit}`Tₖ` has {lit}`dim range Tₖ = k`
+and {lit}`‖T − Tₖ‖ = s_{k+1}`. -/
+theorem isLeast_opNorm_sub (T : V →ₗ[𝕜] W) {k : ℕ} (hk : k < finrank 𝕜 (LinearMap.range T)) :
     IsLeast {r : ℝ | ∃ S : V →ₗ[𝕜] W, finrank 𝕜 (LinearMap.range S) ≤ k ∧ opNorm (T - S) = r}
-      (singularValues T (svSortPerm T ⟨k, hk⟩)) := by
-  refine ⟨⟨truncSVD T k, finrank_range_truncSVD_le T k,
-    le_antisymm (opNorm_sub_truncSVD_le T hk) (le_opNorm_sub_truncSVD T hk)⟩, ?_⟩
+        (singularValues T ⟨k, hk.trans_le (LinearMap.finrank_range_le T)⟩) ∧
+      finrank 𝕜 (LinearMap.range (truncSVD T k)) = k ∧
+      opNorm (T - truncSVD T k) = singularValues T ⟨k, hk.trans_le (LinearMap.finrank_range_le T)⟩ := by
+  have hkV := hk.trans_le (LinearMap.finrank_range_le T)
+  have hnorm := le_antisymm (opNorm_sub_truncSVD_le T hkV) (le_opNorm_sub_truncSVD T hkV)
+  refine ⟨⟨⟨truncSVD T k, finrank_range_truncSVD_le T k, hnorm⟩, ?_⟩,
+    finrank_range_truncSVD T hk.le, hnorm⟩
   rintro r ⟨S, hrank, rfl⟩
-  exact le_opNorm_sub_of_rank_le T hk S hrank
+  exact le_opNorm_sub_of_rank_le T hkV S hrank
 
 /-! # Polar Decomposition -/
 
@@ -980,13 +1034,16 @@ theorem exercise_7F_14 (U W' : Submodule 𝕜 V)
     finrank 𝕜 U = finrank 𝕜 W' := by
   sorry
 
-/-- 7F.15 For {lit}`T(z₁,z₂,z₃) = (z₃, 2z₁, 3z₂)` on {lit}`𝔽³`, there is a unitary
-{lit}`S` with {lit}`T = S√(T*T)` (polar decomposition). -/
+variable (𝕜) in
+/-- The answer to 7F.15. -/
+noncomputable def S_7F_15 : EuclideanSpace 𝕜 (Fin 3) →ₗ[𝕜] EuclideanSpace 𝕜 (Fin 3) := sorry
+
+/-- 7F.15 For {lit}`T(z₁,z₂,z₃) = (z₃, 2z₁, 3z₂)` on {lit}`𝔽³`, an explicit unitary
+{lit}`S` with {lit}`T = S√(T*T)`. -/
 theorem exercise_7F_15 (T : EuclideanSpace 𝕜 (Fin 3) →ₗ[𝕜] EuclideanSpace 𝕜 (Fin 3))
     (hT : ∀ z : EuclideanSpace 𝕜 (Fin 3), T z = !₂[z 2, 2 * z 0, 3 * z 1]) :
-    ∃ S : EuclideanSpace 𝕜 (Fin 3) →ₗ[𝕜] EuclideanSpace 𝕜 (Fin 3),
-      S ∈ unitary (EuclideanSpace 𝕜 (Fin 3) →ₗ[𝕜] EuclideanSpace 𝕜 (Fin 3)) ∧
-        T = S ∘ₗ sqrt (T∗ ∘ₗ T) := by
+    S_7F_15 𝕜 ∈ unitary (EuclideanSpace 𝕜 (Fin 3) →ₗ[𝕜] EuclideanSpace 𝕜 (Fin 3)) ∧
+      T = S_7F_15 𝕜 ∘ₗ sqrt (T∗ ∘ₗ T) := by
   sorry
 
 /-- 7F.16 If {lit}`S` is positive invertible, there is {lit}`δ > 0` such that every
@@ -996,11 +1053,7 @@ theorem exercise_7F_16 (S : V →ₗ[𝕜] V) (hS : S.IsPositive) (hSinv : Funct
       T.IsPositive := by
   sorry
 
-/-- 7F.17 The Riesz functional {lit}`φ_u(v) = ⟨v, u⟩` has {lit}`‖φ_u‖ = ‖u‖`,
-where {lit}`‖φ_u‖` is its norm as a linear map into the scalar field {lit}`𝔽`
-viewed as an inner product space over itself. Recall the slot convention: Axler's
-{lit}`⟨v, u⟩` is mathlib's {lit}`⟪u, v⟫`, so {lit}`φ_u` is {name}`innerₛₗ` applied
-to {lit}`u`. -/
+/-- 7F.17 The functional {lit}`φ_u(v) = ⟨v, u⟩` has {lit}`‖φ_u‖ = ‖u‖`. -/
 theorem exercise_7F_17 (u : V) : opNorm (innerₛₗ 𝕜 u) = ‖u‖ := by
   sorry
 
