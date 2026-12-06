@@ -305,29 +305,32 @@ theorem orthonormal_columns_iff {n m : Type*} [Fintype m] [DecidableEq n]
   · intro h; ext j k; rw [← hinner, h j k, Matrix.one_apply]
   · intro h j k; rw [hinner, h, Matrix.one_apply]
 
-/-! 7.52 Example: rotation of {lit}`ℝ²`
+/-! 7.52 Example: rotation of {lit}`𝔽²`
 
-The matrix {lit}`((cos θ, -sin θ), (sin θ, cos θ))` has orthonormal columns, so the
-associated operator on {lit}`ℝ²` is an isometry by 7.49 (e) ⟹ (a), hence unitary. We record
-this as membership of the rotation matrix in mathlib's {name}`Matrix.unitaryGroup`. -/
+The operator on {lit}`𝔽²` with matrix {lit}`((cos θ, -sin θ), (sin θ, cos θ))` has
+orthonormal columns, so it is an isometry by 7.49 (e) ⟹ (a), hence unitary. We record this
+as membership of the matrix in mathlib's {name}`Matrix.unitaryGroup`. -/
 
-noncomputable def rotationMatrix (θ : ℝ) : Matrix (Fin 2) (Fin 2) ℝ :=
-  !![Real.cos θ, -Real.sin θ; Real.sin θ, Real.cos θ]
+variable (𝕜) in
+noncomputable def rotationMatrix (θ : ℝ) : Matrix (Fin 2) (Fin 2) 𝕜 :=
+  !![(Real.cos θ : 𝕜), -(Real.sin θ : 𝕜); (Real.sin θ : 𝕜), (Real.cos θ : 𝕜)]
 
 @[avoiding Matrix.mem_unitaryGroup_iff, Matrix.mem_unitaryGroup_iff']
 theorem rotationMatrix_mem_unitaryGroup (θ : ℝ) :
-    rotationMatrix θ ∈ Matrix.unitaryGroup (Fin 2) ℝ := by
-  set b := EuclideanSpace.basisFun (Fin 2) ℝ
+    rotationMatrix 𝕜 θ ∈ Matrix.unitaryGroup (Fin 2) 𝕜 := by
+  set b := EuclideanSpace.basisFun (Fin 2) 𝕜
   rw [mem_unitaryGroup_iff_toEuclideanLin, mem_unitary_iff_isometry]
   -- 7.49 (e) ⟹ (a) in the standard basis, whose matrix is the rotation matrix
   refine ((tfae_isometry b b _).out 5 1).mp ?_
   rw [toMatrix_toEuclideanLin, orthonormal_columns_iff]
-  -- the two columns are orthonormal
+  -- the two columns are orthonormal: cos² + sin² = 1
+  have h : ((Real.cos θ : ℝ) : 𝕜) * (Real.cos θ : 𝕜) + (Real.sin θ : 𝕜) * (Real.sin θ : 𝕜) = 1 := by
+    rw [← RCLike.ofReal_mul, ← RCLike.ofReal_mul, ← RCLike.ofReal_add, ← sq, ← sq,
+      Real.cos_sq_add_sin_sq, RCLike.ofReal_one]
   ext i j
   fin_cases i <;> fin_cases j <;>
-    simp [rotationMatrix, Matrix.mul_apply, Fin.sum_univ_two] <;>
-    ring_nf <;>
-    linarith [Real.sin_sq_add_cos_sq θ, Real.cos_sq_add_sin_sq θ]
+    simp [rotationMatrix, Matrix.mul_apply, Fin.sum_univ_two, RCLike.conj_ofReal] <;>
+    first | (rw [add_comm]; exact h) | exact h | ring
 
 /-! 7.53 Characterizations of unitary operators
 
@@ -346,11 +349,6 @@ type, so being orthonormal already makes it a basis. The TFAE below is Axler's c
 (a) ⟹ (b) ⟹ (c) ⟹ (d) ⟹ (e) ⟹ (f) ⟹ (a), each step through 7.49; for (e) the rows of
 {lit}`ℳ(S, e)` are the complex conjugates of the columns of {lit}`ℳ(S*, e) = ℳ(S, e)ᴴ` (7.9),
 and (f) ⟹ (a) applies (a) ⟹ (f) to {lit}`S*`. -/
-
-/-- (c): for a unitary operator, {lit}`S*` is a two-sided inverse of {lit}`S`. -/
-theorem mem_unitary_inverse {S : V →ₗ[𝕜] V} (h : S ∈ unitary (V →ₗ[𝕜] V)) :
-    S∗ ∘ₗ S = 1 ∧ S ∘ₗ S∗ = 1 :=
-  (mem_unitary_iff_adjoint S).mp h
 
 /-- (a) ⟺ (d). -/
 theorem mem_unitary_iff_orthonormal_image {ι : Type*} [Fintype ι] [DecidableEq ι]
@@ -892,10 +890,7 @@ theorem PosDef.mulVec_injective {N : ℕ} {B : Matrix (Fin N) (Fin N) 𝕜} (hB 
   simpa using congrArg WithLp.ofLp this
 
 /-- 7.63 Cholesky factorization (existence). Every positive definite matrix {lit}`B`
-factors as {lit}`B = Rᴴ * R` with {lit}`R` upper triangular and positive real diagonal.
-Following Axler: {lit}`B` is a positive invertible operator (7.61), so its positive square
-root supplies an invertible {lit}`A` with {lit}`Aᴴ * A = B` (7.38); a QR factorization
-{lit}`A = Q * R` (7.58) then gives `B = Rᴴ * Qᴴ * Q * R = Rᴴ * R`. -/
+factors as {lit}`B = Rᴴ R` with {lit}`R` upper triangular with positive diagonal. -/
 @[avoiding Matrix.isPositive_toEuclideanLin_iff, Matrix.PosDef.isUnit]
 theorem cholesky_factorization {N : ℕ} (B : Matrix (Fin N) (Fin N) 𝕜)
     (hB : B.PosDef) :
@@ -955,12 +950,8 @@ theorem cholesky_factorization {N : ℕ} (B : Matrix (Fin N) (Fin N) 𝕜)
   rw [← hAA, hAQR, Matrix.conjTranspose_mul, Matrix.mul_assoc, ← Matrix.mul_assoc Qᴴ Q R,
     hQuni, Matrix.one_mul]
 
-/-- 7.63 Cholesky factorization (uniqueness). Following Axler: if {lit}`B = Aᴴ A` with
-{lit}`A` invertible (here {lit}`A = R₁`) and {lit}`B = Sᴴ S` with {lit}`S = R₂` upper
-triangular with positive diagonal, then {lit}`S` is invertible because {lit}`B` is
-(Exercise 3D.11), {lit}`A S⁻¹` is unitary because
-{lit}`(A S⁻¹)ᴴ (A S⁻¹) = (Sᴴ)⁻¹ B S⁻¹ = I`, and {lit}`A = (A S⁻¹) S` is a QR factorization of
-{lit}`A`; uniqueness of the QR factorization (7.58) gives {lit}`S = R₁`. -/
+/-- 7.63 Cholesky factorization (uniqueness): the factor {lit}`R` is unique, by
+uniqueness of the QR factorization (7.58). -/
 @[avoiding Matrix.blockTriangular_inv_of_blockTriangular, Matrix.det_of_isUpperTriangular]
 theorem cholesky_unique {N : ℕ} (B R₁ R₂ : Matrix (Fin N) (Fin N) 𝕜) (hB : B.PosDef)
     (hR₁t : R₁.BlockTriangular id)
@@ -1103,20 +1094,16 @@ theorem exercise_7D_3a {S T : V →ₗ[𝕜] V} (hS : S ∈ unitary (V →ₗ[�
   rw [LinearMap.adjoint_comp, LinearMap.comp_assoc, ← LinearMap.comp_assoc T S S∗, hS]
   exact hT
 
-/-- 7D.3(b) The inverse of a unitary operator is unitary.
-
-The book says {lit}`S⁻¹`; we say {lit}`S*`. These name the same operator: a unitary
-{lit}`S` is invertible with {lit}`S⁻¹ = S*`, since {lit}`S* S = S S* = I`
-({name}`mem_unitary_inverse`, which is 7.53(c)). Stating the exercise for
-{lit}`S*` avoids wrapping it in a {lit}`V ≃ₗ[𝕜] V` or {name}`Ring.inverse` just to
-name the inverse, and loses nothing: {lit}`S*` *is* the inverse whose unitarity the
-exercise asks about. -/
+/-- 7D.3(b) The inverse of a unitary operator is unitary. -/
 theorem exercise_7D_3b {S : V →ₗ[𝕜] V} (hS : S ∈ unitary (V →ₗ[𝕜] V)) :
-    S∗ ∈ unitary (V →ₗ[𝕜] V) := by
+    Ring.inverse S ∈ unitary (V →ₗ[𝕜] V) := by
+  -- S⁻¹ = S* by 7.53(c)
   -- using the S* S = I characterization
   -- (S**) S* = S S* = I
-  rw [mem_unitary_iff_isometry, isometry_iff_adjoint_comp, LinearMap.adjoint_adjoint]
-  exact (mem_unitary_inverse hS).2
+  have hSS := (mem_unitary_iff_adjoint S).mp hS
+  rw [((adjoint_comp_iff_isUnit S).mp hSS).2, mem_unitary_iff_isometry,
+    isometry_iff_adjoint_comp, LinearMap.adjoint_adjoint]
+  exact hSS.2
 
 /-- 7D.4 Over {lit}`ℂ`, for self-adjoint {lit}`A, B`, the operator {lit}`A + iB` is
 unitary iff {lit}`AB = BA` and {lit}`A² + B² = I`. -/
@@ -1124,7 +1111,7 @@ theorem exercise_7D_4 {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ 
     [FiniteDimensional ℂ E] {A B : E →ₗ[ℂ] E}
     (hA : LinearMap.IsSymmetric A) (hB : LinearMap.IsSymmetric B) :
     A + Complex.I • B ∈ unitary (E →ₗ[ℂ] E) ↔
-      (A ∘ₗ B = B ∘ₗ A ∧ A ∘ₗ A + B ∘ₗ B = 1) := by
+      (Commute A B ∧ A ^ 2 + B ^ 2 = 1) := by
   -- again using S*S = I characterization for unitarity
   -- (A + iB)* = A - iB
   -- (A + iB)* (A + iB) = (A - iB)(A + iB) = A² + B² + i(AB - BA)
@@ -1146,7 +1133,7 @@ theorem exercise_7D_4 {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ 
       (A * A + B * B) - Complex.I • (A * B - B * A) := by
     simp only [mul_sub, add_mul, smul_mul_assoc, mul_smul_comm]
     match_scalars <;> simp
-  rw [hP, hQ]
+  rw [hP, hQ, Commute, SemiconjBy, sq, sq]
   constructor
   · rintro ⟨h1, h2⟩
     -- subtracting the two equations: 2i(AB - BA) = 0
@@ -1290,7 +1277,7 @@ theorem exercise_7D_6
   refine ⟨S, hSu, b₁.toBasis.ext fun i => ?_⟩
   -- S∗ S = I gives S∗ wᵢ = vᵢ, so S∗ T₂ S vᵢ = λᵢ vᵢ = T₁ vᵢ
   have hSS : S∗ (b₂ i) = b₁ i := by
-    rw [← hS, ← LinearMap.comp_apply, (mem_unitary_inverse hSu).1, Module.End.one_apply]
+    rw [← hS, ← LinearMap.comp_apply, ((mem_unitary_iff_adjoint S).mp hSu).1, Module.End.one_apply]
   simp only [OrthonormalBasis.coe_toBasis, LinearMap.comp_apply, hS, hb₁, hb₂, map_smul, hSS]
 
 /-- 7D.7 -/
@@ -1373,7 +1360,7 @@ theorem exercise_7D_7_finrank_eigenspace_conj {S T : V →ₗ[𝕜] V}
     (hS : S ∈ unitary (V →ₗ[𝕜] V)) (μ : 𝕜) :
     finrank 𝕜 (Module.End.eigenspace (S∗ ∘ₗ T ∘ₗ S) μ) =
       finrank 𝕜 (Module.End.eigenspace T μ) := by
-  obtain ⟨h1, h2⟩ := mem_unitary_inverse hS
+  obtain ⟨h1, h2⟩ := (mem_unitary_iff_adjoint S).mp hS
   -- S* is invertible with inverse S
   let e : V ≃ₗ[𝕜] V := LinearEquiv.ofLinearMap S∗ S h1 h2
   have hmap : (Module.End.eigenspace T μ).map (e : V →ₗ[𝕜] V) =
@@ -1441,10 +1428,7 @@ theorem exercise_7D_7 :
 
 universe u in
 /-- 7D.8 *Prove or counterexample.* If {lit}`S ∈ ℒ(V)` and there is an orthonormal
-basis {lit}`e₁, …, eₙ` of {lit}`V` with {lit}`‖S eₖ‖ = 1` for each {lit}`eₖ`, is
-{lit}`S` unitary? The space is quantified inside the proposition, since a
-counterexample is allowed to choose it; it shares the universe of {lit}`𝕜` so that a
-counterexample in {lit}`𝔽²` can instantiate it. -/
+basis {lit}`e₁, …, eₙ` of {lit}`V` with {lit}`‖S eₖ‖ = 1` for each {lit}`k`, is {lit}`S` unitary? -/
 def exercise_7D_8 {𝕜 : Type u} [RCLike 𝕜] :
     Decidable (∀ (E : Type u) [NormedAddCommGroup E] [InnerProductSpace 𝕜 E]
       [FiniteDimensional 𝕜 E] (S : E →ₗ[𝕜] E) (n : ℕ) (e : OrthonormalBasis (Fin n) 𝕜 E),
@@ -1551,9 +1535,9 @@ theorem exercise_7D_10 {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ
   refine ⟨hA, ?_⟩
   set R := LADR.Section_7C.sqrt (1 - T ∘ₗ T) with hRdef
   -- T and √(I − T²) are self-adjoint
-  have hTadj : T∗ = T := (LADR.Section_7A.isSelfAdjoint_iff T).mp hT
+  have hTadj : T∗ = T := (LADR.Section_7A.isSymmetric_iff_adjoint_eq T).mp hT
   have hRadj : R∗ = R :=
-    (LADR.Section_7A.isSelfAdjoint_iff R).mp (LADR.Section_7C.sqrt_isPositive hA).isSymmetric
+    (LADR.Section_7A.isSymmetric_iff_adjoint_eq R).mp (LADR.Section_7C.sqrt_isPositive hA).isSymmetric
   have hRR : R ∘ₗ R = 1 - T ∘ₗ T := LADR.Section_7C.sqrt_comp_sqrt hA
   -- √(I - T²) = p(I - T²), so it commutes with T
   have hcomm : Commute R T := by
@@ -1691,11 +1675,7 @@ def exercise_7D_12 {𝕜 : Type u} [RCLike 𝕜] :
   simp [EuclideanSpace.norm_eq, Fin.sum_univ_two] at hiso
 
 /-- 7D.13 For a square matrix, the columns form an orthonormal list in {lit}`𝔽ⁿ` if and
-only if the rows do. Rows and columns are read as vectors of {lit}`EuclideanSpace` —
-that is where "orthonormal" gets its inner product — using {name}`Matrix.col` and
-{name}`Matrix.row`. Under the hood this is {lit}`Qᴴ Q = I ⟺ Q Qᴴ = I`, the exchange
-that lets {name}`Matrix.unitaryGroup` be defined by either equation and that condition
-(e) of 7.53 relies on. -/
+only if the rows do. -/
 theorem exercise_7D_13 {n : Type*} [Fintype n] [DecidableEq n] (Q : Matrix n n 𝕜) :
     Orthonormal 𝕜 (fun j => (WithLp.toLp 2 (Q.col j) : EuclideanSpace 𝕜 n)) ↔
       Orthonormal 𝕜 (fun i => (WithLp.toLp 2 (Q.row i) : EuclideanSpace 𝕜 n)) := by
@@ -1834,11 +1814,11 @@ theorem exercise_7D_14 (h : 2 ≤ finrank 𝕜 V) (v : V) (hv : ‖v‖ = 1) (b 
       rw [h1, hfv, inner_sub_right, inner_smul_right, inner_smul_right, h11, h12]
       ring
 
-/-- 7D.15 For unitary {lit}`T` with {lit}`T − I` invertible (inverse {lit}`TminusIinv`):
+/-- 7D.15 For unitary {lit}`T` with {lit}`T − I` invertible:
 (a) {lit}`(T + I)(T − I)⁻¹` is skew. -/
-theorem exercise_7D_15a (T : V →ₗ[𝕜] V) (hT : T ∈ unitary (V →ₗ[𝕜] V)) (TminusIinv : V →ₗ[𝕜] V)
-    (hi1 : TminusIinv ∘ₗ (T - 1) = 1) (hi2 : (T - 1) ∘ₗ TminusIinv = 1) :
-    ((T + 1) ∘ₗ TminusIinv)∗ = -((T + 1) ∘ₗ TminusIinv) := by
+theorem exercise_7D_15a (T : V →ₗ[𝕜] V) (hT : T ∈ unitary (V →ₗ[𝕜] V))
+    (hTI : IsUnit (T - 1)) :
+    ((T + 1) * Ring.inverse (T - 1))∗ = -((T + 1) * Ring.inverse (T - 1)) := by
   -- ((T+1)(T-I)⁻¹)∗ = (T∗ - 1)⁻¹(T∗ + 1) = (T⁻¹ - 1)⁻¹(T⁻¹ + 1)
   -- = (T⁻¹ - 1)⁻¹T^⁻¹T(T⁻¹ + 1) = (1 - T)⁻¹(1 + T) =
   -- = -(T - 1)⁻¹(T + 1)
@@ -1846,8 +1826,10 @@ theorem exercise_7D_15a (T : V →ₗ[𝕜] V) (hT : T ∈ unitary (V →ₗ[�
   -- let T - 1 = A, then we want to show A^-1 commutes with A + 2
   -- but A^-1 commutes with A (since both are powers of A) and I commutes with everything.
   obtain ⟨hTT, hTT'⟩ := (mem_unitary_iff_adjoint T).mp hT
-  set B := TminusIinv
-  rw [← Module.End.mul_eq_comp] at hi1 hi2 hTT hTT' ⊢
+  set B := Ring.inverse (T - 1)
+  have hi1 : B * (T - 1) = 1 := Ring.inverse_mul_cancel _ hTI
+  have hi2 : (T - 1) * B = 1 := Ring.mul_inverse_cancel _ hTI
+  rw [← Module.End.mul_eq_comp] at hTT hTT'
   -- ((T - 1)⁻¹)∗ = (T∗ - 1)⁻¹
   have hB : B∗ * (T∗ - 1) = 1 := by
     have hsub : (T - 1)∗ = T∗ - 1 := by rw [map_sub, LADR.Section_7A.adjoint_one]
@@ -1877,12 +1859,12 @@ theorem exercise_7D_15a (T : V →ₗ[𝕜] V) (hT : T ∈ unitary (V →ₗ[�
 
 /-- 7D.15 (b) Over {lit}`ℂ`, {lit}`i(T + I)(T − I)⁻¹` is self-adjoint. -/
 theorem exercise_7D_15b {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ E]
-    [FiniteDimensional ℂ E] (T : E →ₗ[ℂ] E) (hT : T ∈ unitary (E →ₗ[ℂ] E)) (Tinv : E →ₗ[ℂ] E)
-    (hi1 : Tinv ∘ₗ (T - 1) = 1) (hi2 : (T - 1) ∘ₗ Tinv = 1) :
-    LinearMap.IsSymmetric (Complex.I • ((T + 1) ∘ₗ Tinv)) := by
+    [FiniteDimensional ℂ E] (T : E →ₗ[ℂ] E) (hT : T ∈ unitary (E →ₗ[ℂ] E))
+    (hTI : IsUnit (T - 1)) :
+    LinearMap.IsSymmetric (Complex.I • ((T + 1) * Ring.inverse (T - 1))) := by
   -- use a) and conj i = -i, to undo the - sign of the screw and get a self-adjoint operator
-  rw [LADR.Section_7A.isSelfAdjoint_iff, LADR.Section_7A.adjoint_smul,
-    exercise_7D_15a T hT Tinv hi1 hi2, Complex.conj_I, smul_neg, neg_smul, neg_neg]
+  rw [LADR.Section_7A.isSymmetric_iff_adjoint_eq, LADR.Section_7A.adjoint_smul,
+    exercise_7D_15a T hT hTI, Complex.conj_I, smul_neg, neg_smul, neg_neg]
 
 /-- 7D.16 (first step) Over {lit}`ℂ`, we need to show that for self-adjoint {lit}`T`
   the operator {lit}`T − iI` is invertible. -/
@@ -1905,12 +1887,10 @@ theorem exercise_7D_16_isUnit {E : Type*} [NormedAddCommGroup E] [InnerProductSp
   norm_num at this
 
 /-- 7D.16 Over {lit}`ℂ`, for self-adjoint {lit}`T`, {lit}`(T + iI)(T − iI)⁻¹` is
-unitary and {lit}`1` is not an eigenvalue of it. The inverse {lit}`(T − iI)⁻¹` is the
-one provided by {name}`exercise_7D_16_isUnit`, in the ring {lit}`ℒ(E)` (composition as
-multiplication). -/
+unitary and {lit}`1` is not an eigenvalue of it. -/
 theorem exercise_7D_16 {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ E]
     [FiniteDimensional ℂ E] (T : E →ₗ[ℂ] E) (hT : LinearMap.IsSymmetric T) :
-    let S := (T + Complex.I • 1) * ↑(exercise_7D_16_isUnit T hT).unit⁻¹
+    let S := (T + Complex.I • 1) * Ring.inverse (T - Complex.I • 1)
     S ∈ unitary (E →ₗ[ℂ] E) ∧ ¬ HasEigenvalue S 1 := by
   -- ((T + iI)(T - iI)⁻¹)∗ = ((T - iI)⁻¹)∗ (T + iI)∗ = (T + iI)⁻¹ (T - iI)
   -- then ((T + iI)(T - iI)⁻¹)∗ ((T + iI)(T - iI)⁻¹) =
@@ -1924,10 +1904,10 @@ theorem exercise_7D_16 {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ
   set hU := exercise_7D_16_isUnit T hT
   set A := T - Complex.I • (1 : E →ₗ[ℂ] E)
   set P := T + Complex.I • (1 : E →ₗ[ℂ] E)
-  set Ai : E →ₗ[ℂ] E := ↑hU.unit⁻¹
-  have hAAi : A * Ai = 1 := hU.mul_val_inv
-  have hAiA : Ai * A = 1 := hU.val_inv_mul
-  have hTs : T∗ = T := (LADR.Section_7A.isSelfAdjoint_iff T).mp hT
+  set Ai : E →ₗ[ℂ] E := Ring.inverse A
+  have hAAi : A * Ai = 1 := Ring.mul_inverse_cancel _ hU
+  have hAiA : Ai * A = 1 := Ring.inverse_mul_cancel _ hU
+  have hTs : T∗ = T := (LADR.Section_7A.isSymmetric_iff_adjoint_eq T).mp hT
   -- (T - iI)∗ = T + iI and (T + iI)∗ = T - iI
   have hA' : A∗ = P := by
     rw [map_sub, LADR.Section_7A.adjoint_smul, LADR.Section_7A.adjoint_one, hTs,
@@ -1997,7 +1977,7 @@ theorem exercise_7D_18 {n : Type*} [Fintype n] [DecidableEq n] (A : Matrix n n �
   set T := Matrix.toEuclideanLin A
   -- T is self-adjoint: M(T∗) = M(T)ᴴ = Aᵀ = A = M(T) (7.9)
   have hT : T.IsSymmetric := by
-    rw [LADR.Section_7A.isSelfAdjoint_iff]
+    rw [LADR.Section_7A.isSymmetric_iff_adjoint_eq]
     apply (LinearMap.toMatrix std.toBasis std.toBasis).injective
     rw [LADR.Section_7A.toMatrix_adjoint_eq_conjTranspose std std, toMatrix_toEuclideanLin,
       Matrix.conjTranspose_eq_transpose_of_trivial, hA]
@@ -2036,21 +2016,24 @@ theorem exercise_7D_18 {n : Type*} [Fintype n] [DecidableEq n] (A : Matrix n n �
   rw [LinearMap.toMatrix_apply, OrthonormalBasis.coe_toBasis, hμ, map_smul]
   simp [Ne.symm hij]
 
-/-- The discrete Fourier transform of 7D.19:
-{lit}`(ℱ z)ⱼ = n^(-1/2) ∑ₘ zₘ e^(−2πijm/n)`, with {lit}`ℂⁿ` indexed by
-{lit}`0, …, n−1` as Axler does. Extracted as a predicate because 7D.19 has three parts
-about the same operator. -/
-def IsDFT {n : ℕ} (F : EuclideanSpace ℂ (Fin n) →ₗ[ℂ] EuclideanSpace ℂ (Fin n)) : Prop :=
-  ∀ (z : EuclideanSpace ℂ (Fin n)) (j : Fin n),
-    F z j = (1 / Real.sqrt n : ℂ) *
-      ∑ m : Fin n, z m *
-        Complex.exp (-2 * Real.pi * Complex.I * (j : ℂ) * (m : ℂ) / (n : ℂ))
+/-- The discrete Fourier transform {lit}`ℱ` of 7D.19, on {lit}`ℂⁿ` indexed by
+{lit}`0, …, n−1`. -/
+noncomputable def dft (n : ℕ) : EuclideanSpace ℂ (Fin n) →ₗ[ℂ] EuclideanSpace ℂ (Fin n) :=
+  Matrix.toEuclideanLin (Matrix.of fun j m : Fin n => (1 / Real.sqrt n : ℂ) *
+    Complex.exp (-2 * Real.pi * Complex.I * (j : ℂ) * (m : ℂ) / (n : ℂ)))
+
+/-- {lit}`(ℱ z)ⱼ = n^(-1/2) ∑ₘ zₘ e^(−2πijm/n)`. -/
+theorem dft_apply {n : ℕ} (z : EuclideanSpace ℂ (Fin n)) (j : Fin n) :
+    dft n z j = (1 / Real.sqrt n : ℂ) *
+      ∑ m : Fin n, z m * Complex.exp (-2 * Real.pi * Complex.I * (j : ℂ) * (m : ℂ) / (n : ℂ)) := by
+  simp only [dft, Matrix.toEuclideanLin, Finset.mul_sum]
+  simp [Matrix.mulVec, dotProduct]
+  exact Finset.sum_congr rfl fun m _ => by ring
 
 /-- 7D.19 (a) The discrete Fourier transform {lit}`ℱ` on {lit}`ℂⁿ` is a unitary
 operator. -/
-theorem exercise_7D_19a {n : ℕ} (hn : 0 < n)
-    (F : EuclideanSpace ℂ (Fin n) →ₗ[ℂ] EuclideanSpace ℂ (Fin n)) (hF : IsDFT F) :
-    F ∈ unitary (EuclideanSpace ℂ (Fin n) →ₗ[ℂ] EuclideanSpace ℂ (Fin n)) := by
+theorem exercise_7D_19a {n : ℕ} (hn : 0 < n) :
+    dft n ∈ unitary (EuclideanSpace ℂ (Fin n) →ₗ[ℂ] EuclideanSpace ℂ (Fin n)) := by
   -- set ω_n = e^(2πi/n)
   -- rewriting the definition of F as a matrix operation since it is linear
   -- one sees that F_ij = (1 / √n) * ω_n^(-i*j)
@@ -2062,6 +2045,8 @@ theorem exercise_7D_19a {n : ℕ} (hn : 0 < n)
   --    = if i = k then the sum collapses to n / n = 1
   --    otherwise set z = ω_n^(k-i) which is some other root of unity
   --    then ∑_j z^j / n = (1 - z^n) / (1 - z) / n = 0 / (1 - z) / n = 0
+  have hF := @dft_apply n
+  set F := dft n
   set b := EuclideanSpace.basisFun (Fin n) ℂ
   have hn' : (n : ℂ) ≠ 0 := by exact_mod_cast hn.ne'
   -- the columns: F_jk = (1 / √n) * ω_n^(-j*k)
@@ -2121,32 +2106,21 @@ theorem exercise_7D_19a {n : ℕ} (hn : 0 < n)
       field_simp
     rw [geom_sum_eq hz1, hzn, sub_self, zero_div, zero_div]
 
-/-- 7D.19 (b) {lit}`ℱ⁻¹(z₀, …, z_{n−1}) = ℱ(zₙ, z_{n−1}, …, z₁)` where {lit}`zₙ = z₀`.
-The reversal is {lit}`j ↦ z (-j)` in {lit}`Fin n` arithmetic
-({name}`Fin.instInvolutiveNeg`), which is {lit}`z 0 = zₙ` at {lit}`j = 0` and
-{lit}`z (n − j)` otherwise — exactly Axler's list. The inverse {lit}`ℱ⁻¹` is the one
-provided by (a), {name}`exercise_7D_19a`: a unitary operator is invertible, in the ring
-{lit}`ℒ(ℂⁿ)` (composition as multiplication). -/
-theorem exercise_7D_19b {n : ℕ} (hn : 0 < n)
-    (F : EuclideanSpace ℂ (Fin n) →ₗ[ℂ] EuclideanSpace ℂ (Fin n)) (hF : IsDFT F)
-    (z : EuclideanSpace ℂ (Fin n)) :
-    let Finv : EuclideanSpace ℂ (Fin n) →ₗ[ℂ] EuclideanSpace ℂ (Fin n) :=
-      ↑(Unitary.isUnit_coe (U := ⟨F, exercise_7D_19a hn F hF⟩)).unit⁻¹
-    Finv z = F (WithLp.toLp 2 fun j => z (-j)) := by
+/-- 7D.19 (b) {lit}`ℱ⁻¹(z₀, …, z_{n−1}) = ℱ(zₙ, z_{n−1}, …, z₁)` where {lit}`zₙ = z₀`;
+the reversal is {lit}`j ↦ z (-j)` in {lit}`Fin n`. -/
+theorem exercise_7D_19b {n : ℕ} (hn : 0 < n) (z : EuclideanSpace ℂ (Fin n)) :
+    Ring.inverse (dft n) z = dft n (WithLp.toLp 2 fun j => z (-j)) := by
   -- since we showed unitary, the inverse is given by the conj transpose
   -- F⁻¹ij = conj Fji = 1/√n * ω_n^(ij)
   -- then F⁻¹ z_i = ∑_j F⁻¹ij z_j = 1/√n ∑_j z_j ω_n^(ij)
   -- on the other side, with (Rz)_m = z_{-m} the reversal, since z_n^n = 1
   -- F(Rz)_i = 1/√n ∑_m z_{-m} ω_n^(-im); substitute j = -m (a bijection of Fin n):
   -- = 1/√n ∑_j z_j ω_n^(ij) = F⁻¹ z_i   (ω_n^n = 1, so exponents work mod n)
-  intro Finv
-  have hFu := exercise_7D_19a hn F hF
-  have h2 : F * F∗ = 1 := ((mem_unitary_iff_adjoint F).mp hFu).2
-  -- since F is unitary, the inverse is the adjoint (conj transpose)
-  have hinv : Finv = F∗ := by
-    have hl : Finv * F = 1 := (Unitary.isUnit_coe (U := ⟨F, hFu⟩)).val_inv_mul
-    calc Finv = Finv * (F * F∗) := by rw [h2, mul_one]
-      _ = F∗ := by rw [← mul_assoc, hl, one_mul]
+  have hF := @dft_apply n
+  set F := dft n
+  -- since F is unitary, the inverse is the adjoint (conj transpose), 7.53(c)
+  have hinv : Ring.inverse F = F∗ :=
+    ((adjoint_comp_iff_isUnit F).mp ((mem_unitary_iff_adjoint F).mp (exercise_7D_19a hn))).2
   rw [hinv]
   set b := EuclideanSpace.basisFun (Fin n) ℂ
   have hcol : ∀ k j, F (b k) j = (1 / Real.sqrt n : ℂ) *
@@ -2188,9 +2162,7 @@ theorem exercise_7D_19b {n : ℕ} (hn : 0 < n)
   ring
 
 /-- 7D.19 (c) {lit}`ℱ⁴ = I`. -/
-theorem exercise_7D_19c {n : ℕ} (hn : 0 < n)
-    (F : EuclideanSpace ℂ (Fin n) →ₗ[ℂ] EuclideanSpace ℂ (Fin n)) (hF : IsDFT F) :
-    F ∘ₗ F ∘ₗ F ∘ₗ F = 1 := by
+theorem exercise_7D_19c {n : ℕ} (hn : 0 < n) : dft n ^ 4 = 1 := by
   -- Let Rzᵢ = z_{-i mod n}, note R² = I
   -- Then F⁻¹ = FR by b), thus F^2 = F(F⁻¹R) = R
   -- so F^4 = RR = I
@@ -2199,17 +2171,19 @@ theorem exercise_7D_19c {n : ℕ} (hn : 0 < n)
   let R : E → E := fun z => WithLp.toLp 2 fun j => z (-j)
   have hRR : ∀ z, R (R z) = z := fun z => by ext i; simp [R]
   -- F⁻¹, the inverse from a), with F F⁻¹ = I
-  have hU := Unitary.isUnit_coe (U := ⟨F, exercise_7D_19a hn F hF⟩)
-  have hFFinv : ∀ v, F ((↑hU.unit⁻¹ : E →ₗ[ℂ] E) v) = v := fun v =>
-    congrArg (fun T : E →ₗ[ℂ] E => T v) hU.mul_val_inv
+  set F := dft n
+  have hU : IsUnit F := ((adjoint_comp_iff_isUnit F).mp
+    ((mem_unitary_iff_adjoint F).mp (exercise_7D_19a hn))).1
+  have hFFinv : ∀ v, F (Ring.inverse F v) = v := fun v =>
+    congrArg (fun T : E →ₗ[ℂ] E => T v) (Ring.mul_inverse_cancel F hU)
   -- F = F⁻¹R by b), so F² = F(F⁻¹R) = R
   have hF2 : ∀ z, F (F z) = R z := fun z => by
-    have hb : (↑hU.unit⁻¹ : E →ₗ[ℂ] E) (R z) = F (R (R z)) := exercise_7D_19b hn F hF (R z)
+    have hb : Ring.inverse F (R z) = F (R (R z)) := exercise_7D_19b hn (R z)
     rw [hRR] at hb
     rw [← hb, hFFinv]
   -- F⁴ = RR = I
   refine LinearMap.ext fun z => ?_
-  simp only [LinearMap.comp_apply, hF2, hRR, Module.End.one_apply]
+  simp only [pow_succ, pow_zero, one_mul, Module.End.mul_apply, hF2, hRR, Module.End.one_apply]
 
 /-- 7D.20 A square matrix with linearly independent columns has unique matrices
 {lit}`R` lower triangular with only positive numbers on its diagonal and {lit}`Q`
