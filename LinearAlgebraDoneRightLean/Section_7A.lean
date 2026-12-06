@@ -28,11 +28,8 @@ public import CompanionHelper
 
 namespace LADR
 
-/-- Axler's {lit}`T*`: postfix notation {lit}`T∗` (U+2217, asterisk operator) for
-{name}`LinearMap.adjoint`. A plain postfix {lit}`*` would clash with
-multiplication, as {lit}`T* w` parses as {lit}`T * w`; and {lit}`T†` is Axler's
-pseudoinverse (6.68, {name}`Section_6C.pinv`). Scoped to {lit}`LADR`, so it is
-active in every section file. -/
+/-- Axler's {lit}`T*`, written {lit}`T∗` (U+2217) for {name}`LinearMap.adjoint`: a plain
+{lit}`*` would clash with multiplication. -/
 scoped postfix:max "∗" => LinearMap.adjoint
 
 open Lean PrettyPrinter Delaborator SubExpr in
@@ -122,11 +119,10 @@ example (T : EuclideanSpace ℝ (Fin 3) →ₗ[ℝ] EuclideanSpace ℝ (Fin 2))
   simp [PiLp.inner_apply, Fin.sum_univ_two, Fin.sum_univ_three]
   ring
 
-/-! 7.3 Example: for fixed {lit}`u ∈ V`, {lit}`x ∈ W`, the map {lit}`T v = ⟨v, u⟩ x`
-has adjoint {lit}`T* w = ⟨w, x⟩ u` (reading Axler's {lit}`⟨v, u⟩` as {lit}`⟪u, v⟫`). -/
-
-example (u x : V) (T : V →ₗ[𝕜] V) (hT : ∀ v, T v = ⟪u, v⟫_𝕜 • x) (w : V) :
-    T∗ w = ⟪x, w⟫_𝕜 • u := by
+/-- 7.3 Example: for fixed {lit}`u ∈ V`, {lit}`x ∈ W`, the map {lit}`T v = ⟨v, u⟩ x`
+has adjoint {lit}`T* w = ⟨w, x⟩ u` (Axler's {lit}`⟨v, u⟩` is {lit}`⟪u, v⟫`). -/
+theorem adjoint_rankOne {u : V} {x : W} {T : V →ₗ[𝕜] W} (hT : ∀ v, T v = ⟪u, v⟫_𝕜 • x)
+    (w : W) : T∗ w = ⟪x, w⟫_𝕜 • u := by
   refine ext_inner_left 𝕜 fun v => ?_
   rw [← adjoint_inner, hT, inner_smul_left, inner_smul_right, inner_conj_symm]
   ring
@@ -288,7 +284,7 @@ An operator {lit}`T ∈ ℒ(V)` is *self-adjoint* if {lit}`T = T*`. mathlib's
 captures this; equivalently {name}`LinearMap.IsSymmetric`
 ({lit}`⟨Tv, w⟩ = ⟨v, Tw⟩`). -/
 
-theorem isSelfAdjoint_iff (T : V →ₗ[𝕜] V) :
+theorem isSymmetric_iff_adjoint_eq (T : V →ₗ[𝕜] V) :
     LinearMap.IsSymmetric T ↔ T∗ = T :=
   LinearMap.isSymmetric_iff_isSelfAdjoint T
 
@@ -306,7 +302,7 @@ because by 7.9 self-adjointness says the matrix equals its conjugate transpose. 
 example (c : 𝕜) (b : OrthonormalBasis (Fin 2) 𝕜 V) (T : V →ₗ[𝕜] V)
     (hT : LinearMap.toMatrix b.toBasis b.toBasis T = !![2, c; 3, 7]) :
     LinearMap.IsSymmetric T ↔ c = 3 := by
-  rw [isSelfAdjoint_iff, ← (LinearMap.toMatrix b.toBasis b.toBasis).injective.eq_iff,
+  rw [isSymmetric_iff_adjoint_eq, ← (LinearMap.toMatrix b.toBasis b.toBasis).injective.eq_iff,
     toMatrix_adjoint_eq_conjTranspose b b, hT]
   constructor
   · intro h
@@ -375,7 +371,7 @@ theorem inner_adjoint_self (T : V →ₗ[𝕜] V) (v : V) :
 theorem isSymmetric_iff_inner_real {V : Type*} [NormedAddCommGroup V]
     [InnerProductSpace ℂ V] [FiniteDimensional ℂ V] (T : V →ₗ[ℂ] V) :
     LinearMap.IsSymmetric T ↔ ∀ v, conj ⟪T v, v⟫_ℂ = ⟪T v, v⟫_ℂ := by
-  rw [isSelfAdjoint_iff, ← sub_eq_zero, ← inner_map_self_eq_zero_iff]
+  rw [isSymmetric_iff_adjoint_eq, ← sub_eq_zero, ← inner_map_self_eq_zero_iff]
   refine forall_congr' fun v => ?_
   rw [LinearMap.sub_apply, inner_sub_left, inner_adjoint_self, sub_eq_zero]
 
@@ -418,7 +414,7 @@ theorem symmetric_isStarNormal {T : V →ₗ[𝕜] V} (hT : LinearMap.IsSymmetri
   have h : IsSelfAdjoint T := by
     show star T = T
     rw [LinearMap.star_eq_adjoint]
-    exact (isSelfAdjoint_iff T).mp hT
+    exact (isSymmetric_iff_adjoint_eq T).mp hT
   exact h.isStarNormal
 
 /-- {lit}`T` is normal iff its adjoint commutes with it (in composition form). -/
@@ -459,7 +455,7 @@ example (T : EuclideanSpace 𝕜 (Fin 2) →ₗ[𝕜] EuclideanSpace 𝕜 (Fin 2
   · intro h
     have h1 : T∗ (!₂[1, 0] : EuclideanSpace 𝕜 (Fin 2)) 1
         = T (!₂[1, 0] : EuclideanSpace 𝕜 (Fin 2)) 1 := by
-      rw [(isSelfAdjoint_iff T).mp h]
+      rw [(isSymmetric_iff_adjoint_eq T).mp h]
     rw [hadj, hT] at h1
     norm_num at h1
 
@@ -473,7 +469,7 @@ theorem normal_iff_norm (T : V →ₗ[𝕜] V) :
       rw [← LinearMap.adjoint_inner_right, inner_self_eq_norm_sq_to_K]
     simp only [LinearMap.sub_apply, LinearMap.comp_apply, inner_sub_left,
       LinearMap.adjoint_inner_left, inner_self_eq_norm_sq_to_K, e2]
-  rw [normal_iff_comp, ← sub_eq_zero, ← (comm_symmetric T).inner_map_self_eq_zero]
+  rw [normal_iff_comp, ← sub_eq_zero, ← symmetric_inner_map_self_eq_zero (comm_symmetric T)]
   constructor
   · intro h v
     have hk := key v
@@ -691,7 +687,7 @@ theorem exercise_7A_8 {m n : ℕ} (A : Matrix (Fin m) (Fin n) 𝕜) :
 commute. -/
 theorem exercise_7A_9 (S T : V →ₗ[𝕜] V) (hS : LinearMap.IsSymmetric S)
     (hT : LinearMap.IsSymmetric T) :
-    LinearMap.IsSymmetric (S ∘ₗ T) ↔ S ∘ₗ T = T ∘ₗ S := by
+    LinearMap.IsSymmetric (S ∘ₗ T) ↔ Commute S T := by
   sorry
 
 /-- 7A.10 For {lit}`𝔽 = ℂ`, {lit}`T` is self-adjoint iff {lit}`⟨Tv, v⟩ = ⟨T*v, v⟩`
@@ -714,18 +710,26 @@ noncomputable def exercise_7A_11_S_adj :
   sorry
 
 /-- 7A.11 For {lit}`S(w, z) = (−z, w)` on {lit}`𝔽²`: (a) find {lit}`S*`;
-(b) {lit}`S` is normal but not self-adjoint. -/
+(b) {lit}`S` is normal but not self-adjoint. Part (c) is {lit}`exercise_7A_11c` below. -/
 theorem exercise_7A_11 :
     (exercise_7A_11_S (𝕜 := 𝕜))∗ = exercise_7A_11_S_adj ∧
       IsStarNormal (exercise_7A_11_S (𝕜 := 𝕜)) ∧
       ¬ LinearMap.IsSymmetric (exercise_7A_11_S (𝕜 := 𝕜)) := by
   sorry
 
+/-- The answer to 7A.11(c). -/
+def exercise_7A_11c_sol : Set 𝕜 := sorry
+
+/-- 7A.11(c) The eigenvalues of {lit}`S`. -/
+theorem exercise_7A_11c (μ : 𝕜) :
+    Module.End.HasEigenvalue (exercise_7A_11_S (𝕜 := 𝕜)) μ ↔ μ ∈ exercise_7A_11c_sol := by
+  sorry
+
 /-- 7A.12 {lit}`T` is normal iff {lit}`T = A + B` for commuting {lit}`A, B` with
 {lit}`A` self-adjoint and {lit}`B` skew ({lit}`B* = −B`). -/
 theorem exercise_7A_12 (T : V →ₗ[𝕜] V) :
     IsStarNormal T ↔ ∃ A B : V →ₗ[𝕜] V, LinearMap.IsSymmetric A ∧
-      B∗ = -B ∧ A ∘ₗ B = B ∘ₗ A ∧ T = A + B := by
+      B∗ = -B ∧ Commute A B ∧ T = A + B := by
   sorry
 
 /-- The set of eigenvalues asked for in 7A.13(a), as a function of
@@ -740,13 +744,10 @@ noncomputable def exercise_7A_13b_sol (n : ℕ) : Polynomial ℝ :=
 
 open Polynomial in
 /-- 7A.13 For {lit}`𝔽 = ℝ` and the operator {lit}`𝒜 T = T*` on {lit}`ℒ(V)`:
-(a) find all eigenvalues of {lit}`𝒜`; (b) find its minimal polynomial.
-
-The book does not fix {lit}`dim V`, and the answer depends on it: when
-{lit}`dim V = 1` every operator is self-adjoint, so {lit}`𝒜 = I`. Hence the
-answers are functions of {lit}`dim V`. -/
+(a) find all eigenvalues of {lit}`𝒜`; (b) find its minimal polynomial. The answers
+depend on {lit}`dim V`. -/
 theorem exercise_7A_13 {V : Type*} [NormedAddCommGroup V] [InnerProductSpace ℝ V]
-    [FiniteDimensional ℝ V] [Nontrivial V]
+    [FiniteDimensional ℝ V]
     (𝒜 : (V →ₗ[ℝ] V) →ₗ[ℝ] (V →ₗ[ℝ] V))
     (h𝒜 : ∀ T : V →ₗ[ℝ] V, 𝒜 T = T∗) :
     (∀ μ : ℝ, HasEigenvalue 𝒜 μ ↔ μ ∈ exercise_7A_13a_sol (finrank ℝ V)) ∧
@@ -806,6 +807,20 @@ respect to {lit}`1, x, x²` equals its own conjugate transpose. -/
 theorem exercise_7A_14 : ¬ LinearMap.IsSymmetric exercise_7A_14_T := by
   sorry
 
+/-- The basis {lit}`1, x, x²` of {lit}`𝒫₂(ℝ)`. -/
+noncomputable def basis_7A_14 : Module.Basis (Fin 3) ℝ (Polynomial.degreeLT ℝ 3) :=
+  (Pi.basisFun ℝ (Fin 3)).map (Polynomial.degreeLTEquiv ℝ 3).symm
+
+/-- 7A.14(b) The matrix of {lit}`T` with respect to {lit}`1, x, x²` is
+{lit}`diag(0, 1, 0)`, which equals its conjugate transpose. This does not contradict (a)
+because {lit}`1, x, x²` is not orthonormal. -/
+theorem exercise_7A_14b :
+    LinearMap.toMatrix basis_7A_14 basis_7A_14 exercise_7A_14_T = !![0, 0, 0; 0, 1, 0; 0, 0, 0] ∧
+      (LinearMap.toMatrix basis_7A_14 basis_7A_14 exercise_7A_14_T)ᴴ =
+        LinearMap.toMatrix basis_7A_14 basis_7A_14 exercise_7A_14_T ∧
+      ¬ Orthonormal ℝ basis_7A_14 := by
+  sorry
+
 /-- 7A.15 (a) For invertible {lit}`T`, {lit}`T` is self-adjoint iff {lit}`T⁻¹` is
 self-adjoint. -/
 theorem exercise_7A_15a (T : V ≃ₗ[𝕜] V) :
@@ -819,8 +834,7 @@ theorem exercise_7A_15b (T : V ≃ₗ[𝕜] V) :
     IsStarNormal (T : V →ₗ[𝕜] V) ↔ IsStarNormal (T.symm : V →ₗ[𝕜] V) := by
   sorry
 
-/-- The dimension asked for in 7A.16(b), as a function of {lit}`n = dim V`.
-Fill it in. -/
+/-- The dimension asked for in 7A.16(b), as a function of {lit}`n = dim V`. -/
 def exercise_7A_16_sol (n : ℕ) : ℕ :=
   sorry
 
@@ -859,20 +873,14 @@ theorem exercise_7A_20 (P : V →ₗ[𝕜] V) (hP : P ∘ₗ P = P) :
   sorry
 
 /-- 7A.21 For the differentiation operator {lit}`D p = p′` on {lit}`𝒫₈(ℝ)`, no
-inner product makes {lit}`D` normal.
-
-Quantifying over inner products uses {name}`InnerProductSpace.Core`, a bundled
-structure over {lit}`AddCommGroup` + {lit}`Module` (unlike the
-{name}`InnerProductSpace` class, it does not fix the norm), and normality is
-spelled out: some {lit}`S` is an adjoint of {lit}`D` for that inner product and
-commutes with {lit}`D`. -/
+inner product ({name}`InnerProductSpace.Core`) makes {lit}`D` normal. -/
 theorem exercise_7A_21
     (D : Polynomial.degreeLT ℝ 9 →ₗ[ℝ] Polynomial.degreeLT ℝ 9)
     (hD : ∀ p : Polynomial.degreeLT ℝ 9,
       (D p : Polynomial ℝ) = Polynomial.derivative (p : Polynomial ℝ)) :
     ¬ ∃ (c : InnerProductSpace.Core ℝ (Polynomial.degreeLT ℝ 9))
         (S : Polynomial.degreeLT ℝ 9 →ₗ[ℝ] Polynomial.degreeLT ℝ 9),
-        (∀ v w, c.inner (D v) w = c.inner v (S w)) ∧ D ∘ₗ S = S ∘ₗ D := by
+        (∀ v w, c.inner (D v) w = c.inner v (S w)) ∧ Commute D S := by
   sorry
 
 /-- The operator on {lit}`ℝ³` asked for in 7A.22. Fill it in. -/
