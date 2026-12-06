@@ -644,6 +644,13 @@ convention: Axler's {lit}`⟨v, fₖ⟩` is mathlib's {lit}`⟪fₖ, v⟫`. -/
 def ellipsoid {n : ℕ} (f : Fin n → V) (s : Fin n → ℝ) : Set V :=
   {v : V | ∑ i, ‖⟪f i, v⟫_𝕜‖ ^ 2 / (s i) ^ 2 < 1}
 
+variable (𝕜) in
+/-- {lit}`E` is an *ellipsoid* in {lit}`V` (7.96): {lit}`E = E(s₁f₁, …, sₙfₙ)` for some
+orthonormal basis {lit}`f₁, …, fₙ` of {lit}`V` and positive {lit}`s₁, …, sₙ`. -/
+def IsEllipsoid (E : Set V) : Prop :=
+  ∃ (f : OrthonormalBasis (Fin (finrank 𝕜 V)) 𝕜 V) (s : Fin (finrank 𝕜 V) → ℝ),
+    (∀ i, 0 < s i) ∧ E = ellipsoid (𝕜 := 𝕜) (f ·) s
+
 /-! 7.97 Example: ellipsoids, and 7.98 Notation {lit}`T(Ω)`.
 
 The examples 7.97 ({lit}`E(2f₁, f₂)` in {lit}`ℝ²`, {lit}`E(4f₁, 3f₂, 2f₃)` in
@@ -700,6 +707,21 @@ theorem image_ball_eq_ellipsoid (T : V →ₗ[𝕜] V) (hT : Function.Bijective 
     obtain ⟨v, rfl⟩ := hT.surjective w
     rw [hkey v] at hw
     exact ⟨v, by nlinarith [norm_nonneg v], rfl⟩
+
+/-- 7.99 An invertible operator maps the ball {lit}`B` onto an ellipsoid. -/
+theorem isEllipsoid_image_ball (T : V →ₗ[𝕜] V) (hT : Function.Bijective T) :
+    IsEllipsoid 𝕜 (T '' ball) := by
+  have hne := (injective_iff_singularValues_ne_zero T).mp hT.injective
+  have hon : Orthonormal 𝕜 (svdImage T) :=
+    (svdImage_orthonormal T).comp (fun k => ⟨k, hne k⟩) fun _ _ h => congrArg Subtype.val h
+  let f := OrthonormalBasis.mk hon
+    (hon.linearIndependent.span_eq_top_of_card_eq_finrank' (Fintype.card_fin _)).ge
+  refine ⟨f, singularValues T, fun k => lt_of_le_of_ne (singularValues_nonneg T k)
+    (Ne.symm (hne k)), ?_⟩
+  rw [image_ball_eq_ellipsoid T hT]
+  congr 1
+  funext k
+  simp [f]
 
 omit [FiniteDimensional 𝕜 V] in
 /-- General principle behind 7.99/7.101: an invertible {lit}`S` acting diagonally on an
@@ -763,20 +785,17 @@ theorem stretchOp_image_ball {n : ℕ} (g : OrthonormalBasis (Fin n) 𝕜 V) (r 
   image_ball_eq_ellipsoid_of_diag (stretchOp g r) (stretchOp_bijective g r hr) g r hr
     (fun v k => stretchOp_inner g r v k)
 
-/-- 7.101 An invertible operator maps every ellipsoid to an ellipsoid. Axler's
-argument: the ellipsoid `E(r₁ g₁, …, rₙ gₙ)` is {lit}`stretchOp '' ball`, so its image
-under {lit}`T` is {lit}`(T ∘ stretchOp) '' ball`, which 7.99 identifies as an ellipsoid
-(with axes the singular values / image vectors of {lit}`T ∘ stretchOp`). -/
-theorem image_ellipsoid_is_ellipsoid {n : ℕ} (T : V →ₗ[𝕜] V) (hT : Function.Bijective T)
-    (g : OrthonormalBasis (Fin n) 𝕜 V) (r : Fin n → ℝ) (hr : ∀ k, r k ≠ 0) :
-    ∃ (h : Fin (Module.finrank 𝕜 V) → V) (t : Fin (Module.finrank 𝕜 V) → ℝ),
-      T '' ellipsoid (𝕜 := 𝕜) (g ·) r = ellipsoid (𝕜 := 𝕜) h t := by
+/-- 7.101 An invertible operator maps every ellipsoid to an ellipsoid. Axler's argument:
+{lit}`E(r₁g₁, …, rₙgₙ)` is the image of the ball under the stretch {lit}`S gₖ = rₖ gₖ`,
+so {lit}`T(E) = (T S)(B)`, an ellipsoid by 7.99. -/
+theorem IsEllipsoid.image {E : Set V} (hE : IsEllipsoid 𝕜 E) (T : V →ₗ[𝕜] V)
+    (hT : Function.Bijective T) : IsEllipsoid 𝕜 (T '' E) := by
+  obtain ⟨g, r, hr, rfl⟩ := hE
+  have hr0 : ∀ k, r k ≠ 0 := fun k => (hr k).ne'
   have hbij : Function.Bijective (T ∘ₗ stretchOp g r) := by
-    rw [LinearMap.coe_comp]; exact hT.comp (stretchOp_bijective g r hr)
-  refine ⟨LADR.Section_7E.svdImage (T ∘ₗ stretchOp g r),
-    LADR.Section_7E.singularValues (T ∘ₗ stretchOp g r), ?_⟩
-  rw [← stretchOp_image_ball g r hr, ← Set.image_comp, ← LinearMap.coe_comp]
-  exact image_ball_eq_ellipsoid (T ∘ₗ stretchOp g r) hbij
+    rw [LinearMap.coe_comp]; exact hT.comp (stretchOp_bijective g r hr0)
+  rw [← stretchOp_image_ball g r hr0, ← Set.image_comp, ← LinearMap.coe_comp]
+  exact isEllipsoid_image_ball _ hbij
 
 /-! 7.102 Definition: {lit}`P(v₁, …, vₙ)`, parallelepiped
 
@@ -814,19 +833,18 @@ positive multiples of an orthonormal basis. We express it as
 def box {n : ℕ} (u : V) (r : Fin n → ℝ) (e : OrthonormalBasis (Fin n) 𝕜 V) : Set V :=
   parallelepiped (𝕜 := 𝕜) u (fun i => (r i : 𝕜) • e i)
 
-/-- 7.107 Every invertible operator takes some boxes to boxes: {lit}`T` maps the box
-{lit}`u + P(r₁ e₁, …, rₙ eₙ)` (with {lit}`e = svdBasis T`) onto the box
-{lit}`T u + P(r₁ s₁ f₁, …, rₙ sₙ fₙ)` (with {lit}`fₖ = svdImage T k`). For invertible
-{lit}`T` all {lit}`sₖ > 0`, so the image is a genuine box. -/
-theorem image_box (T : V →ₗ[𝕜] V) (u : V) (r : Fin (finrank 𝕜 V) → ℝ) :
-    T '' box u r (svdBasis T)
-      = parallelepiped (𝕜 := 𝕜) (T u)
-          (fun i => (r i * singularValues T i : 𝕜) • svdImage T i) := by
-  have hedge : (fun i => T ((r i : 𝕜) • svdBasis T i))
-      = fun i => (r i * singularValues T i : 𝕜) • svdImage T i := by
+omit [FiniteDimensional 𝕜 V] in
+/-- 7.107 Every invertible operator takes some boxes to boxes: if
+{lit}`T v = s₁⟨v, e₁⟩f₁ + ⋯ + sₙ⟨v, eₙ⟩fₙ` with orthonormal bases {lit}`e`, {lit}`f` — used
+only through {lit}`T eₖ = sₖ fₖ` ({name}`LADR.Section_7E.IsSVD.apply_left`) — then {lit}`T`
+maps the box {lit}`u + P(r₁e₁, …, rₙeₙ)` onto the box {lit}`Tu + P(r₁s₁f₁, …, rₙsₙfₙ)`. -/
+theorem image_box {n : ℕ} (T : V →ₗ[𝕜] V) (e f : OrthonormalBasis (Fin n) 𝕜 V) (s : Fin n → ℝ)
+    (hT : ∀ k, T (e k) = (s k : 𝕜) • f k) (u : V) (r : Fin n → ℝ) :
+    T '' box u r e = box (T u) (r * s) f := by
+  have hedge : (fun i => T ((r i : 𝕜) • e i)) = fun i => (((r * s) i : ℝ) : 𝕜) • f i := by
     funext i
-    rw [map_smul, svdBasis_image_eq T i, smul_smul, ← RCLike.ofReal_mul]
-  rw [box, image_parallelepiped, hedge]
+    rw [map_smul, hT, smul_smul, Pi.mul_apply, RCLike.ofReal_mul]
+  rw [box, box, image_parallelepiped, hedge]
 
 /-! # Volume via Singular Values -/
 
@@ -867,10 +885,16 @@ here. -/
 theorem exercise_7F_1 (S T : V →ₗ[𝕜] W) : |opNorm S - opNorm T| ≤ opNorm (S - T) := by
   sorry
 
-/-- 7F.2 For self-adjoint (or complex normal) {lit}`T`,
-{lit}`‖T‖ = max{|λ| : λ eigenvalue}`. -/
-theorem exercise_7F_2 (T : V →ₗ[𝕜] V) (hT : LinearMap.IsSymmetric T) :
+/-- 7F.2 For self-adjoint {lit}`T`, {lit}`‖T‖ = max{|λ| : λ eigenvalue of T}`. ({lit}`V ≠ 0`
+so that the maximum exists.) -/
+theorem exercise_7F_2 [Nontrivial V] (T : V →ₗ[𝕜] V) (hT : LinearMap.IsSymmetric T) :
     IsGreatest {r : ℝ | ∃ μ : 𝕜, HasEigenvalue T μ ∧ ‖μ‖ = r} (opNorm T) := by
+  sorry
+
+/-- 7F.2 The same for normal {lit}`T` over {lit}`ℂ`. -/
+theorem exercise_7F_2_normal {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ E]
+    [FiniteDimensional ℂ E] [Nontrivial E] (T : E →ₗ[ℂ] E) (hT : IsStarNormal T) :
+    IsGreatest {r : ℝ | ∃ μ : ℂ, HasEigenvalue T μ ∧ ‖μ‖ = r} (opNorm T) := by
   sorry
 
 /-- 7F.3 {lit}`‖T v‖ = ‖T‖ ‖v‖ ⟺ T* T v = ‖T‖² v`. -/
@@ -1047,14 +1071,20 @@ theorem exercise_7F_26 (T : V →ₗ[𝕜] V) :
       ∃! S : V →ₗ[𝕜] V, S ∈ unitary (V →ₗ[𝕜] V) ∧ T = S ∘ₗ sqrt (T∗ ∘ₗ T) := by
   sorry
 
-/-- 7F.27 The unitary {lit}`S v = ∑ ⟨v, eₖ⟩ fₖ` from an SVD of {lit}`T` is unitary
-and is a closest unitary operator to {lit}`T`. -/
-theorem exercise_7F_27 {n : ℕ} (T : V →ₗ[𝕜] V) (e f : Fin n → V) (s : Fin n → ℝ)
-    (he : Orthonormal 𝕜 e) (hf : Orthonormal 𝕜 f)
-    (hT : ∀ v, T v = ∑ k, (s k : 𝕜) • ⟪e k, v⟫_𝕜 • f k)
+/-- 7F.27(a) Given an SVD {lit}`T v = ∑ sₖ⟨v, eₖ⟩fₖ` over orthonormal bases, the operator
+{lit}`S v = ∑ ⟨v, eₖ⟩fₖ` is unitary and {lit}`‖T − S‖ = max |sₖ − 1|`. -/
+theorem exercise_7F_27a (T : V →ₗ[𝕜] V) (e f : OrthonormalBasis (Fin (finrank 𝕜 V)) 𝕜 V)
+    (hT : ∀ v, T v = ∑ k, (singularValues T k : 𝕜) • ⟪e k, v⟫_𝕜 • f k)
     (S : V →ₗ[𝕜] V) (hS : ∀ v, S v = ∑ k, ⟪e k, v⟫_𝕜 • f k) :
-    S ∈ unitary (V →ₗ[𝕜] V) ∧
-      ∀ E : V →ₗ[𝕜] V, E ∈ unitary (V →ₗ[𝕜] V) → opNorm (T - S) ≤ opNorm (T - E) := by
+    S ∈ unitary (V →ₗ[𝕜] V) ∧ opNorm (T - S) = ⨆ k, |singularValues T k - 1| := by
+  sorry
+
+/-- 7F.27(b) That {lit}`S` is a closest unitary operator to {lit}`T`. -/
+theorem exercise_7F_27b (T : V →ₗ[𝕜] V) (e f : OrthonormalBasis (Fin (finrank 𝕜 V)) 𝕜 V)
+    (hT : ∀ v, T v = ∑ k, (singularValues T k : 𝕜) • ⟪e k, v⟫_𝕜 • f k)
+    (S : V →ₗ[𝕜] V) (hS : ∀ v, S v = ∑ k, ⟪e k, v⟫_𝕜 • f k)
+    (E : V →ₗ[𝕜] V) (hE : E ∈ unitary (V →ₗ[𝕜] V)) :
+    opNorm (T - S) ≤ opNorm (T - E) := by
   sorry
 
 /-- 7F.28 A "right" polar decomposition: {lit}`T = √(T T*) ∘ S` for a unitary
@@ -1072,8 +1102,7 @@ theorem exercise_7F_29a (T : V →ₗ[𝕜] V) :
 
 /-- 7F.29(b) {lit}`T` and {lit}`T*` have the same singular values. -/
 theorem exercise_7F_29b (T : V →ₗ[𝕜] V) :
-    {r : ℝ | ∃ i, LADR.Section_7E.singularValues T i = r} =
-      {r : ℝ | ∃ i, LADR.Section_7E.singularValues T∗ i = r} := by
+    singularValues T∗ = singularValues T := by
   sorry
 
 /-- 7F.30 Uniqueness of the positive factor: if {lit}`S` is unitary, {lit}`R` is
