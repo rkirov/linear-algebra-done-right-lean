@@ -257,16 +257,9 @@ theorem inner_eq_zero_of_upperTriangular {n : ℕ} (T : V →ₗ[𝕜] V)
     exact e.orthonormal.2 (fun h => absurd (h ▸ hlj) (not_le.mpr hji))
   exact (Submodule.mem_orthogonal_singleton_iff_inner_right).mp (hle (hUT j))
 
-/-- The (a) ⟹ (b) argument of 7.29: a self-adjoint operator has a diagonal matrix
-with respect to some orthonormal basis. By 7.27 and 6.37, {lit}`T` has an
-upper-triangular matrix with respect to some orthonormal basis; with respect to that
-basis the matrix of {lit}`T*` is the conjugate transpose of the matrix of {lit}`T`, and
-{lit}`T* = T`, so the entries above the diagonal vanish as well as those below.
-
-Axler states 7.29 for {lit}`𝔽 = ℝ` (over {lit}`ℂ`, self-adjoint operators are normal and
-7.31 applies), but this argument works verbatim over either field, since 7.27 and 6.37
-do. We record it over {lit}`𝕜` so later sections can cite "the spectral theorem" for a
-self-adjoint operator without splitting on {lit}`𝔽`. -/
+/-- 7.29 (a) ⟹ (b), over either field: a self-adjoint operator has a diagonal matrix
+with respect to some orthonormal basis (upper-triangular by 7.27 and 6.37, and
+{lit}`T* = T`). -/
 @[avoiding LinearMap.IsSymmetric.eigenvectorBasis, LinearMap.IsSymmetric.eigenvalues]
 theorem hasDiagonalMatrix_of_isSymmetric (T : V →ₗ[𝕜] V) (hT : T.IsSymmetric) :
     HasDiagonalMatrix T := by
@@ -487,10 +480,7 @@ through Schur's theorem (6.38, from
 is upper-triangular with respect to an orthonormal basis is in fact diagonal. -/
 
 /-- A normal operator that is upper-triangular with respect to an orthonormal
-basis {lit}`e` has a diagonal matrix with respect to {lit}`e`. The proof compares
-{lit}`‖T eₖ‖² = ∑ᵢ ‖⟨eᵢ, T eₖ⟩‖²` (column {lit}`k`) with
-{lit}`‖T* eₖ‖² = ∑ᵢ ‖⟨eₖ, T eᵢ⟩‖²` (row {lit}`k`); equality (7.20) plus an
-induction from the top row forces every strictly-upper entry to vanish. -/
+basis {lit}`e` is diagonal with respect to {lit}`e` (compare {lit}`‖T eₖ‖ = ‖T* eₖ‖`, 7.20). -/
 theorem normal_ut_diagonal {n : ℕ} (T : V →ₗ[𝕜] V) (hN : IsStarNormal T)
     (e : OrthonormalBasis (Fin n) 𝕜 V)
     (hUT : ∀ k, T (e k) ∈ Submodule.span 𝕜 (e '' {i | i ≤ k})) :
@@ -545,13 +535,9 @@ theorem normal_ut_diagonal {n : ℕ} (T : V →ₗ[𝕜] V) (hN : IsStarNormal T
   · exact hQ i j h
   · exact hUTz i j h
 
-/-- 7.31 (complex spectral theorem) The three-way equivalence: for {lit}`𝔽 = ℂ`,
-{lit}`T` is normal iff it has a diagonal matrix with respect to some orthonormal
-basis iff {lit}`V` has an orthonormal basis of eigenvectors of {lit}`T`.
-Following Axler: (a) ⟹ (b) applies Schur's theorem (6.38) and then
-{name}`normal_ut_diagonal`; (b) ⟹ (a) is the observation that a diagonal matrix
-commutes with its conjugate transpose; (b) ⟺ (c) follows from the definitions
-({name}`hasDiagonalMatrix_iff_hasOrthonormalEigenbasis`). -/
+/-- 7.31 (complex spectral theorem) For {lit}`𝔽 = ℂ`: {lit}`T` is normal iff it has a
+diagonal matrix with respect to some orthonormal basis iff {lit}`V` has an orthonormal
+basis of eigenvectors of {lit}`T`. -/
 theorem tfae_complex_spectral {W : Type*} [NormedAddCommGroup W] [InnerProductSpace ℂ W]
     [FiniteDimensional ℂ W] (T : W →ₗ[ℂ] W) :
     [IsStarNormal T, HasDiagonalMatrix T, HasOrthonormalEigenbasis T].TFAE := by
@@ -622,6 +608,51 @@ theorem v_7_33_normSq_a : ⟪v_7_33_a, v_7_33_a⟫_ℂ = 2 := by
 theorem v_7_33_normSq_b : ⟪v_7_33_b, v_7_33_b⟫_ℂ = 2 := by
   rw [PiLp.inner_apply]; simp [v_7_33_b, Fin.sum_univ_two, Complex.ext_iff]; norm_num
 
+/-- The two eigenvectors normalized by {lit}`√2`. -/
+noncomputable def e_7_33 : Fin 2 → EuclideanSpace ℂ (Fin 2) :=
+  ![((Real.sqrt 2 : ℂ))⁻¹ • v_7_33_a, ((Real.sqrt 2 : ℂ))⁻¹ • v_7_33_b]
+
+theorem e_7_33_orthonormal : Orthonormal ℂ e_7_33 := by
+  have s2 : ((Real.sqrt 2 : ℂ))⁻¹ * (((Real.sqrt 2 : ℂ))⁻¹ * 2) = 1 := by
+    rw [← mul_assoc, ← mul_inv, ← Complex.ofReal_mul, Real.mul_self_sqrt (by norm_num)]
+    norm_num
+  have hba : ⟪v_7_33_b, v_7_33_a⟫_ℂ = 0 := by rw [← inner_conj_symm, v_7_33_ortho, map_zero]
+  rw [orthonormal_iff_ite]
+  intro i j
+  fin_cases i <;> fin_cases j <;>
+    simp only [e_7_33, Fin.zero_eta, Fin.mk_one, Matrix.cons_val_zero, Matrix.cons_val_one,
+      Matrix.head_cons, inner_smul_left, inner_smul_right, map_inv₀, Complex.conj_ofReal,
+      v_7_33_ortho, hba, v_7_33_normSq_a, v_7_33_normSq_b] <;>
+    simp [s2]
+
+/-- The orthonormal basis of eigenvectors of Example 7.33. -/
+noncomputable def b_7_33 : OrthonormalBasis (Fin 2) ℂ (EuclideanSpace ℂ (Fin 2)) :=
+  (basisOfOrthonormalOfCardEqFinrank e_7_33_orthonormal (by simp)).toOrthonormalBasis
+    (by rw [coe_basisOfOrthonormalOfCardEqFinrank]; exact e_7_33_orthonormal)
+
+@[simp] theorem b_7_33_apply (i : Fin 2) : b_7_33 i = e_7_33 i := by
+  rw [b_7_33, Module.Basis.coe_toOrthonormalBasis, coe_basisOfOrthonormalOfCardEqFinrank]
+
+theorem b_7_33_eigenvector (i : Fin 2) :
+    Matrix.toEuclideanLin A_7_33 (b_7_33 i) =
+      (![2 + 3 * Complex.I, 2 - 3 * Complex.I] : Fin 2 → ℂ) i • b_7_33 i := by
+  fin_cases i <;> simp only [b_7_33_apply, e_7_33, Fin.zero_eta, Fin.mk_one,
+    Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.head_cons, map_smul]
+  · rw [A_7_33_eigenvalue_add, smul_comm]
+  · rw [A_7_33_eigenvalue_sub, smul_comm]
+
+/-- With respect to this orthonormal basis the matrix of {lit}`T` is
+{lit}`diag(2 + 3i, 2 − 3i)`. -/
+theorem A_7_33_toMatrixOrthonormal :
+    LinearMap.toMatrixOrthonormal b_7_33 (Matrix.toEuclideanLin A_7_33)
+      = Matrix.diagonal ![2 + 3 * Complex.I, 2 - 3 * Complex.I] := by
+  ext i j
+  rw [LinearMap.toMatrixOrthonormal_apply_apply, b_7_33_eigenvector j, inner_smul_right,
+    orthonormal_iff_ite.mp b_7_33.orthonormal i j, Matrix.diagonal_apply]
+  split_ifs with h
+  · subst h; ring
+  · ring
+
 end Example_7_33
 
 /-! # Exercises 7B -/
@@ -640,7 +671,7 @@ theorem exercise_7B_1 {V : Type*} [NormedAddCommGroup V] [InnerProductSpace ℂ 
   · exact fun hT μ hμ => LADR.Section_7A.eigenvalue_real T hT hμ
   · intro hreal
     obtain ⟨n, e, he⟩ := complex_spectral T hN
-    rw [LADR.Section_7A.isSelfAdjoint_iff]
+    rw [LADR.Section_7A.isSymmetric_iff_adjoint_eq]
     refine e.toBasis.ext fun k => ?_
     set μ := ⟪e k, T (e k)⟫_ℂ
     have hμ : HasEigenvalue T μ :=
@@ -1026,8 +1057,9 @@ theorem exercise_7B_11 (T : V →ₗ[𝕜] V) (hT : LinearMap.IsSymmetric T) :
 {lit}`S` commuting with {lit}`T` also commutes with {lit}`T*`. -/
 theorem exercise_7B_12 {V : Type*} [NormedAddCommGroup V] [InnerProductSpace ℂ V]
     [FiniteDimensional ℂ V] (T S : V →ₗ[ℂ] V) (hN : IsStarNormal T)
-    (h : S ∘ₗ T = T ∘ₗ S) :
-    S ∘ₗ T∗ = T∗ ∘ₗ S := by
+    (h : Commute S T) : Commute S T∗ := by
+  change S ∘ₗ T∗ = T∗ ∘ₗ S
+  replace h : S ∘ₗ T = T ∘ₗ S := h
   -- use ex9, that since normal, T∗ = p(T), and that is ST=TS, Sp(T) = p(T)S
   obtain ⟨p, hp⟩ := (exercise_7B_9 T).mp hN
   rw [hp]
@@ -1042,11 +1074,13 @@ theorem exercise_7B_12 {V : Type*} [NormedAddCommGroup V] [InnerProductSpace ℂ
       exact (Algebra.commute_algebraMap_right a S).mul_right (hc.pow_right n)
   exact (hcp p).eq
 
-/-- 7B.13 (Via Schur for two commuting operators) Every normal operator on a
-complex inner product space has an orthonormal basis of eigenvectors. -/
+/-- 7B.13 (Via Schur for two commuting operators) A normal operator on a complex inner
+product space has a diagonal matrix with respect to some orthonormal basis. -/
 theorem exercise_7B_13 {V : Type*} [NormedAddCommGroup V] [InnerProductSpace ℂ V]
     [FiniteDimensional ℂ V] (T : V →ₗ[ℂ] V) (hN : IsStarNormal T) :
-    ∃ (n : ℕ) (e : OrthonormalBasis (Fin n) ℂ V), ∀ k, ∃ μ : ℂ, HasEigenvector T μ (e k) := by
+    HasDiagonalMatrix T := by
+  -- an orthonormal eigenbasis gives a diagonal matrix (7.31 (c) ⟹ (b))
+  refine ((tfae_complex_spectral T).out 3 2).mp ?_
   -- apply the exercise from chapter 5 (orthonormal version: 6B.20) to {T, T*}
   -- since normal means they commute.
   -- then we have a single orthonormal basis is which they are both upper triangular matrix
@@ -1194,20 +1228,20 @@ theorem exercise_7B_16 {V : Type*} [NormedAddCommGroup V] [InnerProductSpace ℂ
     [FiniteDimensional ℂ V] (ℰ : Set (V →ₗ[ℂ] V)) :
     (∃ (n : ℕ) (e : OrthonormalBasis (Fin n) ℂ V),
         ∀ T ∈ ℰ, (LinearMap.toMatrixOrthonormal e T).IsDiag) ↔
-      (∀ S ∈ ℰ, ∀ T ∈ ℰ, IsStarNormal S ∧ IsStarNormal T ∧ S ∘ₗ T = T ∘ₗ S) := by
+      (∀ T ∈ ℰ, IsStarNormal T) ∧ ∀ S ∈ ℰ, ∀ T ∈ ℰ, Commute S T := by
   -- => by spectral theorem, if orthonormal basis exists that diagonalizes S, it is normal
   --    and diagonal matrices commute, so the operators commute as well.
   -- <= by previous theorem, since they all pairwise commute, there is an
   --    orthonormal basis that make them upper-triangular simultaneously.
   --    but since they are normal, upper-triangular implies diagonal.
   constructor
-  · rintro ⟨n, e, hd⟩ S hS T hT
+  · rintro ⟨n, e, hd⟩
     -- diagonal w.r.t. an orthonormal basis ⟹ normal (7.31 (b) ⟹ (a))
-    have hnorm : ∀ X ∈ ℰ, IsStarNormal X := fun X hX => by
-      have hX' : HasDiagonalMatrix X := ⟨n, e, hd X hX⟩
-      exact ((tfae_complex_spectral X).out 2 1).mp hX'
-    refine ⟨hnorm S hS, hnorm T hT, ?_⟩
+    refine ⟨fun X hX => ((tfae_complex_spectral X).out 2 1).mp
+      (show HasDiagonalMatrix X from ⟨n, e, hd X hX⟩),
+      fun S hS T hT => ?_⟩
     -- diagonal matrices commute, and `M` is injective
+    show S * T = T * S
     apply (LinearMap.toMatrixOrthonormal e).injective
     change LinearMap.toMatrixOrthonormal e (S * T) = LinearMap.toMatrixOrthonormal e (T * S)
     rw [map_mul, map_mul, ← (Matrix.isDiag_iff_diagonal_diag _).mp (hd S hS),
@@ -1218,10 +1252,9 @@ theorem exercise_7B_16 {V : Type*} [NormedAddCommGroup V] [InnerProductSpace ℂ
     exact mul_comm _ _
   · intro h
     -- commuting family ⟹ simultaneously upper-triangular w.r.t. one orthonormal basis (6B.20)
-    have hcomm : ∀ S ∈ ℰ, ∀ T ∈ ℰ, Commute S T := fun S hS T hT => (h S hS T hT).2.2
-    obtain ⟨n, e, he, hUT⟩ := LADR.Section_6B.exercise_6B_20 ℰ hcomm
+    obtain ⟨n, e, he, hUT⟩ := LADR.Section_6B.exercise_6B_20 ℰ h.2
     -- normal + upper-triangular w.r.t. an orthonormal basis ⟹ diagonal
-    exact ⟨n, e, fun T hT => normal_ut_diagonal T (h T hT T hT).1 e
+    exact ⟨n, e, fun T hT => normal_ut_diagonal T (h.1 T hT) e
       (((LADR.Section_5C.tfae_upperTriangular he T).out 1 3).mp (hUT T hT))⟩
 
 /-- 7B.17 For {lit}`𝔽 = ℝ` and {lit}`ℰ ⊆ ℒ(V)`, there is an orthonormal basis
@@ -1231,8 +1264,7 @@ theorem exercise_7B_17 {V : Type*} [NormedAddCommGroup V] [InnerProductSpace ℝ
     [FiniteDimensional ℝ V] (ℰ : Set (V →ₗ[ℝ] V)) :
     (∃ (n : ℕ) (e : OrthonormalBasis (Fin n) ℝ V),
         ∀ T ∈ ℰ, (LinearMap.toMatrixOrthonormal e T).IsDiag) ↔
-      (∀ S ∈ ℰ, ∀ T ∈ ℰ,
-        LinearMap.IsSymmetric S ∧ LinearMap.IsSymmetric T ∧ S ∘ₗ T = T ∘ₗ S) := by
+      (∀ T ∈ ℰ, LinearMap.IsSymmetric T) ∧ ∀ S ∈ ℰ, ∀ T ∈ ℰ, Commute S T := by
   -- => in the basis that diagonalizes every element of ℰ,
   --  the matrices are diagonal, so they commute and are self-adjoint (equal to their transpose)
   -- <= exercise 5E2, states that since the pair commute, and are diagonlizable
@@ -1242,13 +1274,13 @@ theorem exercise_7B_17 {V : Type*} [NormedAddCommGroup V] [InnerProductSpace ℝ
   --    now the matrix of each operator in this orthonormal basis is upper-triangular.
   --    but since they are symmetric it has to be diagonal.
   constructor
-  · rintro ⟨n, e, hd⟩ S hS T hT
+  · rintro ⟨n, e, hd⟩
     -- diagonal w.r.t. an orthonormal basis ⟹ self-adjoint (7.29 (b) ⟹ (a))
-    have hsym : ∀ X ∈ ℰ, LinearMap.IsSymmetric X := fun X hX => by
-      have hX' : HasDiagonalMatrix X := ⟨n, e, hd X hX⟩
-      exact ((tfae_real_spectral X).out 2 1).mp hX'
-    refine ⟨hsym S hS, hsym T hT, ?_⟩
+    refine ⟨fun X hX => ((tfae_real_spectral X).out 2 1).mp
+      (show HasDiagonalMatrix X from ⟨n, e, hd X hX⟩),
+      fun S hS T hT => ?_⟩
     -- diagonal matrices commute, and `M` is injective
+    show S * T = T * S
     apply (LinearMap.toMatrixOrthonormal e).injective
     change LinearMap.toMatrixOrthonormal e (S * T) = LinearMap.toMatrixOrthonormal e (T * S)
     rw [map_mul, map_mul, ← (Matrix.isDiag_iff_diagonal_diag _).mp (hd S hS),
@@ -1260,7 +1292,7 @@ theorem exercise_7B_17 {V : Type*} [NormedAddCommGroup V] [InnerProductSpace ℝ
   · intro h
     -- each `T ∈ ℰ` is self-adjoint, hence diagonalizable (7.29)
     have hdiag : ∀ T ∈ ℰ, Section_5D.IsDiagonalizable T := fun T hT => by
-      obtain ⟨n, e, he⟩ := spectral_orthonormal_eigenbasis T (h T hT T hT).1
+      obtain ⟨n, e, he⟩ := spectral_orthonormal_eigenbasis T (h.1 T hT)
       have hb : Section_2B.IsBasis ℝ (⇑e) := ⟨e.orthonormal.linearIndependent, by
         show Submodule.span ℝ (Set.range ⇑e) = ⊤
         simpa using e.toBasis.span_eq⟩
@@ -1268,13 +1300,12 @@ theorem exercise_7B_17 {V : Type*} [NormedAddCommGroup V] [InnerProductSpace ℝ
         obtain ⟨μ, hμ⟩ := he j
         exact ⟨μ, hμ.apply_eq_smul⟩⟩
     -- 5E.2: commuting diagonalizable operators share a diagonalizing basis
-    have hcomm : ∀ S ∈ ℰ, ∀ T ∈ ℰ, Commute S T := fun S hS T hT => (h S hS T hT).2.2
-    obtain ⟨m, v, hv, hall⟩ := (Section_5E.exercise_5E_2 ℰ hdiag).mpr hcomm
+    obtain ⟨m, v, hv, hall⟩ := (Section_5E.exercise_5E_2 ℰ hdiag).mpr h.2
     -- Gram–Schmidt keeps every (diagonal, hence) upper-triangular matrix upper-triangular
     obtain ⟨e, he, hUT⟩ := Section_6B.exists_orthonormal_upperTriangular_of_basis hv
     -- self-adjoint (so normal) + upper-triangular w.r.t. an orthonormal basis ⟹ diagonal
     exact ⟨m, e, fun T hT => normal_ut_diagonal T
-      (Section_7A.symmetric_isStarNormal (h T hT T hT).1) e
+      (Section_7A.symmetric_isStarNormal (h.1 T hT)) e
       (((Section_5C.tfae_upperTriangular he T).out 1 3).mp
         (hUT T fun j k hkj => hall T hT (ne_of_lt hkj).symm))⟩
 
@@ -1333,7 +1364,7 @@ theorem exercise_7B_19a (T : V →ₗ[𝕜] V) (hT : LinearMap.IsSymmetric T)
   -- by ex4 in 7A, Uᗮ is invariant under T*, so for self-adjoint T
   -- Uᗮ is invariant under T itself.
   have h := (Section_7A.exercise_7A_4 T U).mp hU
-  rw [(Section_7A.isSelfAdjoint_iff T).mp hT] at h
+  rw [(Section_7A.isSymmetric_iff_adjoint_eq T).mp hT] at h
   exact h
 
 omit [FiniteDimensional 𝕜 V] in
@@ -1606,11 +1637,10 @@ theorem exercise_7B_23 (T : V →ₗ[𝕜] V) (hT : LinearMap.IsSymmetric T) (μ
 
 /-- 7B.24 (a) For {lit}`𝔽 = ℝ`, {lit}`T` is diagonalizable iff some basis gives a
 matrix equal to its transpose. -/
-theorem exercise_7B_24a {U : Type*} [NormedAddCommGroup U] [InnerProductSpace ℝ U]
+theorem exercise_7B_24a {U : Type*} [AddCommGroup U] [Module ℝ U]
     [FiniteDimensional ℝ U] (T : U →ₗ[ℝ] U) :
     Section_5D.IsDiagonalizable T ↔
-      ∃ b : Module.Basis (Fin (finrank ℝ U)) ℝ U,
-        (LinearMap.toMatrix b b T).transpose = LinearMap.toMatrix b b T := by
+      ∃ b : Module.Basis (Fin (finrank ℝ U)) ℝ U, (LinearMap.toMatrix b b T).IsSymm := by
   -- => If T is diagonalizable in some basis, then in the same basis the matrix transpose
   --    equals itself, because diag transpose is itself.
   -- <= take the basis ei, and defined an inner product in which the basis
@@ -1623,9 +1653,8 @@ theorem exercise_7B_24a {U : Type*} [NormedAddCommGroup U] [InnerProductSpace �
   --    1 - positive definite: ⟪v, v⟫ = ∑ |ai|² ≥ 0 and = 0 iff v = 0
   --    2 - sesquilinear: ⟪v, w⟫ = ∑ ai conj(bi) is linear in the first argument and conjugate linear in the second argument.
   --    3 - conj symmetric ⟪v, w⟫ = conj(⟪w, v⟫) by definition of the inner product as ∑ ai conj(bi)
-  --    (In Lean `U` already carries an inner product, so instead of putting a second one on `U`
-  --    we transport `T` along the coordinate map `ψ : U ≃ ℝⁿ` of the basis; the standard inner
-  --    product on ℝⁿ is exactly "the one that makes the basis orthonormal".)
+  --    (In Lean we transport `T` along the coordinate map `ψ : U ≃ ℝⁿ` of the basis; the
+  --    standard inner product on ℝⁿ is exactly "the one that makes the basis orthonormal".)
   constructor
   · rintro ⟨n', v, hv, hD⟩
     have hcard : n' = finrank ℝ U := Section_2C.isBasis_card_eq_finrank v hv
@@ -1638,6 +1667,7 @@ theorem exercise_7B_24a {U : Type*} [NormedAddCommGroup U] [InnerProductSpace �
     choose c hc using hT'
     -- the diagonal matrix equals its transpose
     refine ⟨b', ?_⟩
+    unfold Matrix.IsSymm
     ext i j
     simp only [Matrix.transpose_apply, LinearMap.toMatrix_apply, hc, map_smul,
       Module.Basis.repr_self, Finsupp.smul_apply, Finsupp.single_apply]
@@ -1670,7 +1700,7 @@ theorem exercise_7B_24a {U : Type*} [NormedAddCommGroup U] [InnerProductSpace �
 
 /-- 7B.24 (b) For {lit}`𝔽 = ℂ`, {lit}`T` is diagonalizable iff some basis gives a
 matrix commuting with its conjugate transpose. -/
-theorem exercise_7B_24b {U : Type*} [NormedAddCommGroup U] [InnerProductSpace ℂ U]
+theorem exercise_7B_24b {U : Type*} [AddCommGroup U] [Module ℂ U]
     [FiniteDimensional ℂ U] (T : U →ₗ[ℂ] U) :
     Section_5D.IsDiagonalizable T ↔
       ∃ b : Module.Basis (Fin (finrank ℂ U)) ℂ U,
