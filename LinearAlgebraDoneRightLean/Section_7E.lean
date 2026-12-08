@@ -1512,71 +1512,373 @@ theorem exercise_7E_5 (T : EuclideanSpace ℂ (Fin 2) →ₗ[ℂ] EuclideanSpace
   simp [List.ofFn_succ, singularValues_7E_5, show Real.sqrt 16 = 4 by
     rw [show (16 : ℝ) = 4 ^ 2 by norm_num, Real.sqrt_sq (by norm_num)]]
 
+/-! 7E.6 is set in {lit}`𝒫₂(ℝ)` with Example 6.34's inner product
+{lit}`⟨p, q⟩ = ∫₋₁¹ pq`. The instance on {lit}`Polynomial.degreeLT ℝ 3` is 7A.14's
+{lit}`∫₀¹ pq` ({name}`LADR.Section_7A.inner_p2`), so we use a type synonym
+{lit}`P2Sym` whose inner product is pulled back from {lit}`C[-1, 1]`. -/
+
+/-- {lit}`𝒫₂(ℝ)` with the inner product {lit}`⟨p, q⟩ = ∫₋₁¹ pq` of Example 6.34. -/
+def P2Sym : Type := Polynomial.degreeLT ℝ 3
+
+namespace P2Sym
+
+noncomputable instance : AddCommGroup P2Sym :=
+  inferInstanceAs (AddCommGroup (Polynomial.degreeLT ℝ 3))
+
+noncomputable instance : Module ℝ P2Sym := inferInstanceAs (Module ℝ (Polynomial.degreeLT ℝ 3))
+
+/-- The underlying polynomial. -/
+noncomputable def toPoly : P2Sym →ₗ[ℝ] Polynomial ℝ := (Polynomial.degreeLT ℝ 3).subtype
+
+theorem toPoly_injective : Function.Injective toPoly := Subtype.val_injective
+
+/-- The inclusion {lit}`𝒫₂(ℝ) → C[-1, 1]`. -/
+noncomputable def toL2 : P2Sym →ₗ[ℝ] L2C (-1) 1 := (Section_6C.polyL2 (-1) 1).comp toPoly
+
+theorem toL2_injective : Function.Injective toL2 := by
+  rw [← LinearMap.ker_eq_bot, LinearMap.ker_eq_bot']
+  intro p hp
+  have hroot : ∀ x ∈ Set.Icc (-1 : ℝ) 1, (toPoly p).IsRoot x := fun x hx =>
+    congrArg (fun f : C(Set.Icc (-1 : ℝ) 1, ℝ) => f ⟨x, hx⟩) hp
+  exact toPoly_injective ((Polynomial.eq_zero_of_infinite_isRoot _
+    ((Set.Icc_infinite (by norm_num : (-1 : ℝ) < 1)).mono hroot)).trans toPoly.map_zero.symm)
+
+noncomputable instance : NormedAddCommGroup P2Sym :=
+  NormedAddCommGroup.induced _ _ toL2 toL2_injective
+
+noncomputable instance : InnerProductSpace ℝ P2Sym := InnerProductSpace.induced toL2
+
+instance : FiniteDimensional ℝ P2Sym :=
+  Module.Finite.equiv (Polynomial.degreeLTEquiv ℝ 3).symm
+
+theorem finrank_eq : finrank ℝ P2Sym = 3 := by
+  rw [show finrank ℝ P2Sym = finrank ℝ (Fin 3 → ℝ) from
+    (Polynomial.degreeLTEquiv ℝ 3).finrank_eq, Module.finrank_fin_fun]
+
+/-- The element of {lit}`𝒫₂(ℝ)` given by a polynomial of degree {lit}`< 3`. -/
+noncomputable def ofPoly (q : Polynomial ℝ) (hq : q.natDegree < 3) : P2Sym :=
+  ⟨q, Polynomial.mem_degreeLT.mpr (Polynomial.degree_le_natDegree.trans_lt
+    (by exact_mod_cast hq))⟩
+
+@[simp] theorem toPoly_ofPoly (q : Polynomial ℝ) (hq : q.natDegree < 3) :
+    toPoly (ofPoly q hq) = q := rfl
+
+end P2Sym
+
 /-- The answer to 7E.6. -/
-noncomputable def singularValues_7E_6 : Fin 3 → ℝ := sorry
+-- othronomal basis from ch6 is
+-- p0 = √1/2, p1 = √3/2x, p2 = √45/8(x^2-1/3)
+-- Then diff operator D looks like (0 √3 0; 0 0 √15; 0 0 0) in this basis
+-- D∗ is (0 0 0; √3 0 0; 0 √15 0) in this basis
+-- do D∗D = (0 0 0; 0 3 0; 0 0 15) in this basis
+-- singular values being the root - √15, √3, 0
+noncomputable def singularValues_7E_6 : Fin 3 → ℝ := ![Real.sqrt 15, Real.sqrt 3, 0]
 
+open Polynomial in
 /-- 7E.6 The singular values of differentiation on {lit}`𝒫₂(ℝ)` with the inner
-product of Example 6.34 ({name}`LADR.Section_7A.inner_p2`). -/
-theorem exercise_7E_6 (D : Polynomial.degreeLT ℝ 3 →ₗ[ℝ] Polynomial.degreeLT ℝ 3)
-    (hD : ∀ p : Polynomial.degreeLT ℝ 3,
-      (D p : Polynomial ℝ) = (p : Polynomial ℝ).derivative) :
+product of Example 6.34, {lit}`⟨p, q⟩ = ∫₋₁¹ pq` ({name}`P2Sym`). -/
+theorem exercise_7E_6 (D : P2Sym →ₗ[ℝ] P2Sym)
+    (hD : ∀ p : P2Sym, P2Sym.toPoly (D p) = (P2Sym.toPoly p).derivative) :
     List.ofFn (singularValues D) = List.ofFn singularValues_7E_6 := by
-  sorry
+  -- othronomal basis from ch6 is p0 = √1/2, p1 = √3/2x, p2 = √45/8(x^2-1/3)
+  let p : Fin 3 → P2Sym := ![
+    P2Sym.ofPoly (C (Real.sqrt 2)⁻¹) (by compute_degree!),
+    P2Sym.ofPoly (C (Real.sqrt (3 / 2)) * X) (by compute_degree!),
+    P2Sym.ofPoly (C (Real.sqrt (45 / 8)) * (X ^ 2 - C (1 / 3))) (by compute_degree!)]
+  have hL2 : P2Sym.toL2 ∘ p = ![(Real.sqrt 2)⁻¹ • Section_6B.legendre0,
+      Real.sqrt (3 / 2) • Section_6B.legendre1, Real.sqrt (45 / 8) • Section_6B.legendre2] := by
+    funext i
+    fin_cases i <;> refine ContinuousMap.ext fun x => ?_ <;>
+      show Polynomial.eval (x : ℝ) _ = ((_ : ℝ) • (_ : C(Set.Icc (-1 : ℝ) 1, ℝ))) x <;>
+      simp [p, Section_6B.legendre0, Section_6B.legendre1, Section_6B.legendre2]
+  have hp : Orthonormal ℝ p := by
+    have h := Section_6B.legendre_orthonormal
+    rw [← hL2] at h
+    exact orthonormal_iff_ite.mpr fun i j => orthonormal_iff_ite.mp h i j
+  -- in decreasing order of the eigenvalues of D∗D: p2, p1, p0
+  have hc : Orthonormal ℝ (p ∘ Fin.rev) := hp.comp _ Fin.rev_injective
+  let c : OrthonormalBasis (Fin 3) ℝ P2Sym :=
+    (basisOfOrthonormalOfCardEqFinrank hc (by rw [Fintype.card_fin, P2Sym.finrank_eq])
+      ).toOrthonormalBasis (by rw [coe_basisOfOrthonormalOfCardEqFinrank]; exact hc)
+  have hcp : ∀ i, c i = p (Fin.rev i) := fun i => by
+    simp [c, coe_basisOfOrthonormalOfCardEqFinrank]
+  -- Then diff operator D looks like (0 √3 0; 0 0 √15; 0 0 0) in this basis
+  have hD0 : D (p 0) = 0 := P2Sym.toPoly_injective (by simp [hD, p])
+  have hD1 : D (p 1) = Real.sqrt 3 • p 0 := P2Sym.toPoly_injective (by
+    rw [hD, map_smul]
+    simp only [p, Matrix.cons_val_zero, Matrix.cons_val_one, P2Sym.toPoly_ofPoly]
+    rw [derivative_C_mul_X, Polynomial.smul_C, smul_eq_mul]
+    congr 1
+    rw [Real.sqrt_div' _ (by norm_num : (0 : ℝ) ≤ 2), div_eq_mul_inv])
+  have hD2 : D (p 2) = Real.sqrt 15 • p 1 := P2Sym.toPoly_injective (by
+    rw [hD, map_smul]
+    show derivative (C (Real.sqrt (45 / 8)) * (X ^ 2 - C (1 / 3)))
+      = Real.sqrt 15 • (C (Real.sqrt (3 / 2)) * X)
+    have e1 : 2 * Real.sqrt (45 / 8) = Real.sqrt (45 / 2) := by
+      rw [show (45 / 2 : ℝ) = 2 ^ 2 * (45 / 8) by norm_num, Real.sqrt_mul (by norm_num),
+        Real.sqrt_sq (by norm_num)]
+    have e2 : Real.sqrt 15 * Real.sqrt (3 / 2) = Real.sqrt (45 / 2) := by
+      rw [← Real.sqrt_mul (by norm_num)]; norm_num
+    rw [Polynomial.smul_eq_C_mul, ← mul_assoc, ← C_mul, e2, ← e1]
+    simp [derivative_mul, map_mul, C_ofNat]
+    ring)
+  -- so the images D p0, D p1, D p2 are orthogonal, with ‖D p₀‖ = 0, ‖D p₁‖ = √3, ‖D p₂‖ = √15
+  have hinner : ∀ i j, ⟪D (p i), D (p j)⟫_ℝ
+      = if i = j then ![(0 : ℝ), 3, 15] i else 0 := by
+    intro i j
+    fin_cases i <;> fin_cases j <;>
+      simp [hD0, hD1, hD2, real_inner_smul_left, real_inner_smul_right,
+        orthonormal_iff_ite.mp hp, norm_smul, hp.1]
+  -- D∗D = (0 0 0; 0 3 0; 0 0 15) in this basis
+  have hDD : ∀ i, (D∗ ∘ₗ D) (c i) = ((![(15 : ℝ), 3, 0] i : ℝ) : ℝ) • c i := by
+    intro i
+    conv_lhs => rw [← c.sum_repr' ((D∗ ∘ₗ D) (c i))]
+    simp_rw [LinearMap.comp_apply, LinearMap.adjoint_inner_right, hcp, hinner,
+      ite_smul, zero_smul, Fin.rev_inj]
+    rw [Finset.sum_ite_eq' Finset.univ i fun x => ![(0 : ℝ), 3, 15] x.rev • p x.rev]
+    simp only [Finset.mem_univ, ↓reduceIte]
+    congr 1
+    fin_cases i <;> rfl
+  -- singular values being the root - √15, √3, 0
+  have hanti : Antitone ![(15 : ℝ), 3, 0] := by
+    intro i j hij
+    fin_cases i <;> fin_cases j <;> simp at hij ⊢
+    norm_num
+  rw [ofFn_singularValues_of_orthonormalBasis _ _ _ hanti hDD]
+  simp [List.ofFn_succ, singularValues_7E_6]
 
-/-- 7E.7(a) For self-adjoint {lit}`T`, the singular values are {lit}`|λ₁|, …, |λₙ|` for the
-eigenvalues {lit}`λₖ` with multiplicity (as multisets: sorting is part of the claim). -/
-theorem exercise_7E_7a (T : V →ₗ[𝕜] V) (hT : LinearMap.IsSymmetric T) :
+/-- The common core of 7E.7(a) and (b): a normal {lit}`T` with an orthonormal eigenbasis
+{lit}`T bᵢ = dᵢ bᵢ`. Then {lit}`T* bᵢ = conj dᵢ bᵢ` (7.21(e)), so {lit}`T* T` is diagonal
+with entries {lit}`|dᵢ|²`, and the {lit}`dᵢ` list each eigenvalue as many times as the
+dimension of its eigenspace. -/
+theorem singularValues_eq_norm_eigenvalues (T : V →ₗ[𝕜] V) (hN : IsStarNormal T) {m n : ℕ}
+    (b : OrthonormalBasis (Fin m) 𝕜 V) (d : Fin m → 𝕜) (hb : ∀ i, T (b i) = d i • b i)
+    (ev : Fin n → 𝕜)
+    (hev : ∀ μ : 𝕜, Fintype.card {i // ev i = μ} = finrank 𝕜 (Module.End.eigenspace T μ)) :
     Multiset.map (singularValues T) Finset.univ.val
-      = (LinearMap.charpoly T).roots.map (fun μ => ‖μ‖) := by
-  sorry
+      = Multiset.map (fun i => ‖ev i‖) Finset.univ.val := by
+  classical
+  -- T∗T is diagonal with |d₁|², …, |dₘ|² on the diagonal
+  have hTT : ∀ i, (T∗ ∘ₗ T) (b i) = ((‖d i‖ ^ 2 : ℝ) : 𝕜) • b i := by
+    intro i
+    rw [LinearMap.comp_apply, hb, map_smul,
+      (LADR.Section_7A.eigenvector_adjoint hN (b i) (d i)).mp (hb i), smul_smul, mul_comm,
+      RCLike.conj_mul, RCLike.ofReal_pow]
+  have hmul := eigenvalues_multiset_eq_of_orthonormalBases (svdBasis T)
+    (fun i => singularValues T i ^ 2) (adjComp_apply_svdBasis T) b (fun i => ‖d i‖ ^ 2) hTT
+  -- taking square roots
+  have hsq := congrArg (Multiset.map Real.sqrt) hmul
+  simp only [Multiset.map_map, Function.comp_def, Real.sqrt_sq (singularValues_nonneg T _),
+    Real.sqrt_sq (norm_nonneg _)] at hsq
+  rw [hsq]
+  -- d and ev list the same eigenvalues with the same multiplicities
+  have hd : Multiset.map d Finset.univ.val = Multiset.map ev Finset.univ.val := by
+    refine Multiset.ext.mpr fun μ => ?_
+    have h := finrank_eigenspace_of_orthonormalBasis b d hb μ
+    rw [← hev μ, Fintype.card_subtype, Fintype.card_subtype, ← Finset.card_val,
+      ← Finset.card_val, Finset.filter_val, Finset.filter_val] at h
+    rw [Multiset.count_map, Multiset.count_map]
+    simpa only [eq_comm] using h
+  have := congrArg (Multiset.map (‖·‖)) hd
+  simpa only [Multiset.map_map, Function.comp_def] using this
+
+/-- 7E.7(a) For self-adjoint {lit}`T`, let {lit}`λ₁, …, λₙ` be the eigenvalues of
+{lit}`T`, each listed as many times as the dimension of its eigenspace. Then the singular
+values of {lit}`T` are {lit}`|λ₁|, …, |λₙ|` sorted into decreasing order; since
+{name}`singularValues` is already decreasing, this is an equality of multisets. -/
+theorem exercise_7E_7a (T : V →ₗ[𝕜] V) (hT : LinearMap.IsSymmetric T) {n : ℕ} (ev : Fin n → 𝕜)
+    (hev : ∀ μ : 𝕜, Fintype.card {i // ev i = μ} = finrank 𝕜 (Module.End.eigenspace T μ)) :
+    Multiset.map (singularValues T) Finset.univ.val
+      = Multiset.map (fun i => ‖ev i‖) Finset.univ.val := by
+  -- using spectral theorem for self-adjoint operators, find diagonalizing orthonormal basis
+  -- then T has a diagonal matrix, so T∗T is a diagonal matrix with |λ₁|², …, |λₙ|² on the diagonal
+  -- where λ₁, …, λₙ are the eigenvalues of T. by taking square roots, we get the singular values |λ₁|, …, |λₙ|.
+  obtain ⟨m, b, μ, hb⟩ := LADR.Section_7B.exists_orthonormalBasis_eigenvectors T hT
+  exact singularValues_eq_norm_eigenvalues T
+    ((LinearMap.isSymmetric_iff_isSelfAdjoint T).mp hT).isStarNormal b _ hb ev hev
 
 /-- 7E.7(b) The same for normal {lit}`T` over {lit}`ℂ`. -/
 theorem exercise_7E_7b {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ E]
-    [FiniteDimensional ℂ E] (T : E →ₗ[ℂ] E) (hT : IsStarNormal T) :
+    [FiniteDimensional ℂ E] (T : E →ₗ[ℂ] E) (hT : IsStarNormal T) {n : ℕ} (ev : Fin n → ℂ)
+    (hev : ∀ μ : ℂ, Fintype.card {i // ev i = μ} = finrank ℂ (Module.End.eigenspace T μ)) :
     Multiset.map (singularValues T) Finset.univ.val
-      = (LinearMap.charpoly T).roots.map (fun μ => ‖μ‖) := by
-  sorry
+      = Multiset.map (fun i => ‖ev i‖) Finset.univ.val := by
+  -- same a) but using the spectral theorem for normal operators over ℂ.
+  obtain ⟨m, b, hb⟩ := LADR.Section_7B.complex_spectral T hT
+  exact singularValues_eq_norm_eigenvalues T hT b _ hb ev hev
 
+/-- The formula behind 7E.8(c)–(d): {lit}`T* T v = ∑ sₖ² ⟨v, eₖ⟩ eₖ`, from 7.77 and the
+SVD formula for {lit}`T`. -/
+theorem IsSVD.adjComp_apply {ι : Type*} [Fintype ι] {T : V →ₗ[𝕜] W} {s : ι → ℝ}
+    {e : ι → V} {f : ι → W} (h : IsSVD T s e f) (v : V) :
+    (T∗ ∘ₗ T) v = ∑ k, ((s k) ^ 2 : 𝕜) • ⟪e k, v⟫_𝕜 • e k := by
+  rw [LinearMap.comp_apply, h.adjoint_apply]
+  refine Finset.sum_congr rfl fun k _ => ?_
+  have hf : ⟪f k, T v⟫_𝕜 = (s k : 𝕜) * ⟪e k, v⟫_𝕜 := by
+    rw [h.apply_eq v]
+    simp_rw [smul_smul]
+    exact h.orthonormal_right.inner_right_fintype _ k
+  rw [hf, smul_smul, ← mul_assoc, sq, smul_smul]
+
+/-- 7E.8(d), the computation: plug {lit}`eₖ` into {name}`IsSVD.adjComp_apply` and use the
+orthonormality of {lit}`e`. -/
+theorem IsSVD.adjComp_apply_left {ι : Type*} [Fintype ι] {T : V →ₗ[𝕜] W} {s : ι → ℝ}
+    {e : ι → V} {f : ι → W} (h : IsSVD T s e f) (k : ι) :
+    (T∗ ∘ₗ T) (e k) = ((s k) ^ 2 : 𝕜) • e k := by
+  classical
+  rw [h.adjComp_apply, Finset.sum_eq_single k
+      (fun i _ hik => by rw [h.orthonormal_left.2 hik, zero_smul, smul_zero])
+      (fun hk => absurd (Finset.mem_univ k) hk),
+    orthonormal_iff_ite.mp h.orthonormal_left k k, ite_eq_left rfl, one_smul]
+
+omit [FiniteDimensional 𝕜 V] [FiniteDimensional 𝕜 W] in
 /-- 7E.8 Suppose {lit}`s₁ ≥ ⋯ ≥ sₘ > 0` and {lit}`T v = ∑ sₖ⟨v, eₖ⟩fₖ` is a singular value
 decomposition. (a) {lit}`f₁, …, fₘ` is an orthonormal basis of {lit}`range T`, i.e. (being
 orthonormal) spans it. -/
 theorem exercise_7E_8a {m : ℕ} {T : V →ₗ[𝕜] W} {s : Fin m → ℝ} {e : Fin m → V} {f : Fin m → W}
-    (hs : Antitone s) (h : IsSVD T s e f) :
+    (_hs : Antitone s) (h : IsSVD T s e f) :
     Submodule.span 𝕜 (Set.range f) = LinearMap.range T := by
-  sorry
+  -- range T ⊆ span 𝕜 (Set.range f) is trivial because T is a linear comb of fi.
+  -- span 𝕜 (Set.range f) ⊆ range T, because if ∑ ai fi is in the span,
+  -- take v = ∑ ai / si ei, then T v = ∑ ai fi, showing that the vector is in the range of T.
+  have hs0 : ∀ k, (s k : 𝕜) ≠ 0 := fun k => RCLike.ofReal_ne_zero.mpr (h.pos k).ne'
+  symm
+  apply le_antisymm
+  · rintro _ ⟨v, rfl⟩
+    rw [h.apply_eq v]
+    exact Submodule.sum_mem _ fun k _ => Submodule.smul_mem _ _
+      (Submodule.smul_mem _ _ (Submodule.subset_span ⟨k, rfl⟩))
+  · intro x hx
+    obtain ⟨a, rfl⟩ := (Submodule.mem_span_range_iff_exists_fun 𝕜).mp hx
+    refine ⟨∑ k, (a k / s k) • e k, ?_⟩
+    rw [map_sum]
+    refine Finset.sum_congr rfl fun k _ => ?_
+    rw [map_smul, h.apply_left, smul_smul, div_mul_cancel₀ _ (hs0 k)]
 
 /-- 7E.8(b) {lit}`e₁, …, eₘ` is an orthonormal basis of {lit}`(null T)⟂`. -/
 theorem exercise_7E_8b {m : ℕ} {T : V →ₗ[𝕜] W} {s : Fin m → ℝ} {e : Fin m → V} {f : Fin m → W}
     (hs : Antitone s) (h : IsSVD T s e f) :
     Submodule.span 𝕜 (Set.range e) = (LinearMap.ker T)ᗮ := by
-  sorry
+  -- we know (ker T)ᗮ is the range of T∗
+  -- and we can show T∗ v = ∑ si ⟪v, fi⟫ ei
+  -- then this is just repeating the argument from a)
+  rw [← LADR.Section_7A.range_adjoint]
+  exact exercise_7E_8a hs
+    ⟨h.pos, h.orthonormal_right, h.orthonormal_left, h.adjoint_apply⟩
 
 /-- 7E.8(c) {lit}`s₁, …, sₘ` are the positive singular values of {lit}`T` (with
 multiplicity). -/
 theorem exercise_7E_8c {m : ℕ} {T : V →ₗ[𝕜] W} {s : Fin m → ℝ} {e : Fin m → V} {f : Fin m → W}
-    (hs : Antitone s) (h : IsSVD T s e f) :
+    (_hs : Antitone s) (h : IsSVD T s e f) :
     Multiset.filter (fun r => 0 < r) (Multiset.map (singularValues T) Finset.univ.val)
       = Multiset.map s Finset.univ.val := by
-  sorry
+  -- T∗Tv = ∑ i, (s i) ^ 2 ⟪ei, v⟫ ei , so clearly the eigenvalues are si^2 for
+  -- eigenvectors ei.
+  -- to show those are all extend ei to an orthonormal basis of V
+  -- and note that the remaining eigenvalues are 0, and eigenvector dim
+  -- is dim V - m.
+  classical
+  set n := finrank 𝕜 V
+  have hmn : m ≤ n := by
+    simpa using h.orthonormal_left.linearIndependent.fintype_card_le_finrank
+  -- extend e to an orthonormal basis b of V, with b i = e i for i < m
+  let v : Fin n → V := fun i => if hi : (i : ℕ) < m then e ⟨i, hi⟩ else 0
+  have hv : Orthonormal 𝕜 (Set.domRestrict {i : Fin n | (i : ℕ) < m} v) := by
+    have hφ : Function.Injective
+        (fun x : {i : Fin n | (i : ℕ) < m} => (⟨x.1, x.2⟩ : Fin m)) := fun x y hxy =>
+      Subtype.ext (Fin.ext (Fin.mk.inj_iff.mp hxy))
+    convert h.orthonormal_left.comp _ hφ using 1
+    funext x
+    exact dite_eq_left x.2
+  obtain ⟨b, hb⟩ := hv.exists_orthonormalBasis_extension_of_card_eq (by simp [n])
+  have hbe : ∀ (i : Fin n) (hi : (i : ℕ) < m), b i = e ⟨i, hi⟩ := fun i hi =>
+    (hb i hi).trans (dite_eq_left hi)
+  -- the remaining vectors are in null T
+  have hb0 : ∀ i : Fin n, m ≤ (i : ℕ) → T (b i) = 0 := by
+    intro i hi
+    rw [h.apply_eq]
+    refine Finset.sum_eq_zero fun k _ => ?_
+    have hne : (⟨k, k.2.trans_le hmn⟩ : Fin n) ≠ i := fun hk => by
+      have := congrArg Fin.val hk; simp at this; omega
+    rw [← hbe ⟨k, k.2.trans_le hmn⟩ k.2, b.orthonormal.2 hne, zero_smul, smul_zero]
+  -- so T∗T is diagonal in b with entries s₁², …, sₘ², 0, …, 0
+  let d : Fin n → ℝ := fun i => if hi : (i : ℕ) < m then s ⟨i, hi⟩ ^ 2 else 0
+  have hd : ∀ i, (T∗ ∘ₗ T) (b i) = ((d i : ℝ) : 𝕜) • b i := by
+    intro i
+    by_cases hi : (i : ℕ) < m
+    · rw [hbe i hi, h.adjComp_apply_left]
+      simp [d, hi]
+    · rw [LinearMap.comp_apply, hb0 i (not_lt.mp hi), map_zero]
+      simp [d, hi]
+  have hmul := eigenvalues_multiset_eq_of_orthonormalBases (svdBasis T)
+    (fun i => singularValues T i ^ 2) (adjComp_apply_svdBasis T) b d hd
+  -- taking square roots, the singular values are s₁, …, sₘ, 0, …, 0
+  have hsq := congrArg (Multiset.map Real.sqrt) hmul
+  simp only [Multiset.map_map, Function.comp_def, Real.sqrt_sq (singularValues_nonneg T _)] at hsq
+  rw [hsq, Multiset.filter_map]
+  have hg : ∀ k : Fin m, Real.sqrt (d (Fin.castLE hmn k)) = s k := fun k => by
+    simp only [d, Fin.val_castLE, dite_eq_left k.2]
+    exact Real.sqrt_sq (h.pos k).le
+  -- and the positive ones are those with i < m
+  have hfilt : Multiset.filter ((fun r => 0 < r) ∘ fun i => Real.sqrt (d i)) Finset.univ.val
+      = (Finset.univ.map (Fin.castLEEmb hmn)).val := by
+    rw [← Finset.filter_val]
+    congr 1
+    ext i
+    simp only [Finset.mem_filter, Finset.mem_univ, true_and, Function.comp_apply]
+    constructor
+    · intro hi
+      by_cases him : (i : ℕ) < m
+      · exact Finset.mem_map.mpr ⟨⟨i, him⟩, Finset.mem_univ _, Fin.ext rfl⟩
+      · simp [d, him] at hi
+    · intro hi
+      obtain ⟨k, -, rfl⟩ := Finset.mem_map.mp hi
+      rw [Fin.castLEEmb_apply, hg]
+      exact h.pos k
+  rw [hfilt, Finset.map_val, Multiset.map_map]
+  exact Multiset.map_congr rfl fun k _ => hg k
 
 /-- 7E.8(d) {lit}`eₖ` is an eigenvector of {lit}`T* T` with eigenvalue {lit}`sₖ²`. -/
 theorem exercise_7E_8d {m : ℕ} {T : V →ₗ[𝕜] W} {s : Fin m → ℝ} {e : Fin m → V} {f : Fin m → W}
-    (hs : Antitone s) (h : IsSVD T s e f) (k : Fin m) :
+    (_hs : Antitone s) (h : IsSVD T s e f) (k : Fin m) :
     (T∗ ∘ₗ T) (e k) = ((s k) ^ 2 : 𝕜) • e k := by
-  sorry
+  -- plug into formula above and use orthonormality of e.
+  exact h.adjComp_apply_left k
 
 /-- 7E.8(e) {lit}`T T* w = s₁²⟨w, f₁⟩f₁ + ⋯ + sₘ²⟨w, fₘ⟩fₘ`. -/
 theorem exercise_7E_8e {m : ℕ} {T : V →ₗ[𝕜] W} {s : Fin m → ℝ} {e : Fin m → V} {f : Fin m → W}
-    (hs : Antitone s) (h : IsSVD T s e f) (w : W) :
+    (_hs : Antitone s) (h : IsSVD T s e f) (w : W) :
     T (T∗ w) = ∑ i, ((s i) ^ 2 : 𝕜) • ⟪f i, w⟫_𝕜 • f i := by
-  sorry
+  -- plug in T∗ formula and use orthonormality of f.
+  rw [h.adjoint_apply, map_sum]
+  refine Finset.sum_congr rfl fun i _ => ?_
+  rw [map_smul, map_smul, h.apply_left, smul_comm (⟪f i, w⟫_𝕜), smul_smul, smul_smul, smul_smul, sq]
 
 /-- 7E.9 {lit}`T` and {lit}`T*` have the same positive singular values. -/
 theorem exercise_7E_9 (T : V →ₗ[𝕜] W) :
     Multiset.filter (fun r => 0 < r) (Multiset.map (singularValues T) Finset.univ.val)
       = Multiset.filter (fun r => 0 < r)
           (Multiset.map (singularValues T∗) Finset.univ.val) := by
-  sorry
+  -- take SVD of T
+  -- signular values of T∗ are the nonzero singular values of TT*
+  -- we cna use explicit SVD formulas to plug in and get
+  -- TT∗ = ∑ sₖ² ⟪·, fₖ⟫ fₖ  -- so eigenvalues are sₖ² for eigenvectors fₖ
+  -- thus non-singular values of T∗ are the same
+  have h := isSVD_svd T
+  have hs : Antitone fun k : Fin (finrank 𝕜 (LinearMap.range T)) =>
+      singularValues T (Fin.castLE (LinearMap.finrank_range_le T) k) :=
+    fun _ _ hab => singularValues_antitone T (Fin.le_def.mpr (Fin.le_def.mp hab))
+  rw [exercise_7E_8c hs h,
+    exercise_7E_8c hs ⟨h.pos, h.orthonormal_right, h.orthonormal_left, h.adjoint_apply⟩]
+
+/-- For injective {lit}`T` every singular value is positive (7.68(a)). -/
+theorem filter_pos_singularValues_of_injective (T : V →ₗ[𝕜] W) (hT : Function.Injective T) :
+    Multiset.filter (fun r => 0 < r) (Multiset.map (singularValues T) Finset.univ.val)
+      = Multiset.map (singularValues T) Finset.univ.val := by
+  refine Multiset.filter_eq_self.mpr fun r hr => ?_
+  obtain ⟨i, -, rfl⟩ := Multiset.mem_map.mp hr
+  exact lt_of_le_of_ne (singularValues_nonneg T i)
+    (Ne.symm ((injective_iff_singularValues_ne_zero T).mp hT i))
 
 /-- 7E.10 If {lit}`T` is invertible with singular values {lit}`s₁, …, sₙ`, then {lit}`T⁻¹`
 has singular values {lit}`1/sₙ, …, 1/s₁` (compared as multisets, which absorbs the
@@ -1584,38 +1886,224 @@ reordering). -/
 theorem exercise_7E_10 (T : V ≃ₗ[𝕜] W) :
     Multiset.map (singularValues (T.symm : W →ₗ[𝕜] V)) Finset.univ.val
       = Multiset.map (fun i => (singularValues (T : V →ₗ[𝕜] W) i)⁻¹) Finset.univ.val := by
-  sorry
+  -- if T is invertible, T⁻¹ matches T†, we have formula for T† and by ex8c
+  -- the singular values are 1/sₖ for the singular values sₖ of T
+  have h := isSVD_svd (T : V →ₗ[𝕜] W)
+  set s := fun k : Fin (finrank 𝕜 (LinearMap.range (T : V →ₗ[𝕜] W))) =>
+    singularValues (T : V →ₗ[𝕜] W) (Fin.castLE (LinearMap.finrank_range_le _) k)
+  have hs : Antitone s :=
+    fun _ _ hab => singularValues_antitone _ (Fin.le_def.mpr (Fin.le_def.mp hab))
+  -- T⁻¹ = T† has the SVD T⁻¹ w = ∑ sₖ⁻¹ ⟨w, fₖ⟩ eₖ (7.78), listed in reverse to be decreasing
+  have hinv : IsSVD (T.symm : W →ₗ[𝕜] V) (fun k => (s k)⁻¹)
+      (fun k => svdImage (T : V →ₗ[𝕜] W) (Fin.castLE (LinearMap.finrank_range_le _) k))
+      (fun k => svdBasis (T : V →ₗ[𝕜] W) (Fin.castLE (LinearMap.finrank_range_le _) k)) :=
+    ⟨fun k => inv_pos.mpr (h.pos k), h.orthonormal_right, h.orthonormal_left, fun w => by
+      rw [← LADR.Section_6C.pinv_eq_symm, h.pinv_apply]
+      simp only [RCLike.ofReal_inv]⟩
+  have hrev := hinv.reindex Fin.revPerm
+  have hsrev : Antitone ((fun k => (s k)⁻¹) ∘ Fin.revPerm) := fun a b hab =>
+    inv_anti₀ (h.pos _) (hs (Fin.rev_le_rev.mpr hab))
+  -- all singular values of T and T⁻¹ are positive, since both are injective (7.68(a))
+  rw [← filter_pos_singularValues_of_injective _ T.symm.injective, exercise_7E_8c hsrev hrev,
+    ← Multiset.map_map, show Multiset.map (⇑Fin.revPerm) Finset.univ.val = Finset.univ.val from
+      congrArg Finset.val (Finset.map_univ_equiv Fin.revPerm)]
+  have hT := exercise_7E_8c hs h
+  rw [filter_pos_singularValues_of_injective _ T.injective] at hT
+  have := congrArg (Multiset.map fun r : ℝ => r⁻¹) hT
+  simpa only [Multiset.map_map, Function.comp_def] using this.symm
 
 /-- 7E.11(a) For any orthonormal basis {lit}`c` of {lit}`V`,
 {lit}`∑ ‖T cⱼ‖² = ∑ sⱼ²` (the sum of squared singular values is basis
 independent). -/
 theorem exercise_7E_11a (T : V →ₗ[𝕜] W) (c : OrthonormalBasis (Fin (finrank 𝕜 V)) 𝕜 V) :
     ∑ j, ‖T (c j)‖ ^ 2 = ∑ i, (singularValues T i) ^ 2 := by
-  sorry
+  -- by previous exercise this quantity is same for all othronormal basis
+  -- switch from c to ei from the SVD
+  -- then ∑ j ‖T ej‖² = ∑ j ‖s_j f_j‖² = ∑ j |s_j|² = ∑ j sj^2 (since real)
+  rw [LADR.Section_7A.exercise_7A_5 T c (stdOrthonormalBasis 𝕜 W),
+    ← LADR.Section_7A.exercise_7A_5 T (svdBasis T) (stdOrthonormalBasis 𝕜 W)]
+  simp_rw [norm_image_svdBasis]
+
+/-- For positive {lit}`T`, the singular values of {lit}`√T` are the square roots of those of
+{lit}`T`, stated with squares. Both sides are read off an orthonormal eigenbasis
+{lit}`T bᵢ = λᵢ bᵢ`: {lit}`(√T)* √T = T`, so the {lit}`s(√T)²` are the {lit}`λᵢ`; and by
+7E.7(a) the {lit}`s(T)` are the {lit}`|λᵢ| = λᵢ`. -/
+theorem singularValues_sqrt_sq (T : V →ₗ[𝕜] V) (hT : T.IsPositive) :
+    Multiset.map (fun i => singularValues (LADR.Section_7C.sqrt T) i ^ 2) Finset.univ.val
+      = Multiset.map (singularValues T) Finset.univ.val := by
+  classical
+  obtain ⟨m, b, μ, hb⟩ := LADR.Section_7B.exists_orthonormalBasis_eigenvectors T hT.isSymmetric
+  have hS := LADR.Section_7C.sqrt_isPositive hT
+  have hadj : (LADR.Section_7C.sqrt T)∗ ∘ₗ LADR.Section_7C.sqrt T = T := by
+    rw [hS.isSymmetric.adjoint_eq, LADR.Section_7C.sqrt_comp_sqrt hT]
+  have h1 := eigenvalues_multiset_eq_of_orthonormalBases (S := T)
+    (svdBasis (LADR.Section_7C.sqrt T)) (fun i => singularValues (LADR.Section_7C.sqrt T) i ^ 2)
+    (fun i => hadj ▸ adjComp_apply_svdBasis _ i) b μ hb
+  have h2 := singularValues_eq_norm_eigenvalues T
+    ((LinearMap.isSymmetric_iff_isSelfAdjoint T).mp hT.isSymmetric).isStarNormal b _ hb
+    (fun i => (μ i : 𝕜)) fun ν => (finrank_eigenspace_of_orthonormalBasis b _ hb ν).symm
+  rw [h1, h2]
+  refine Multiset.map_congr rfl fun i _ => ?_
+  have hμ : 0 ≤ μ i := RCLike.ofReal_nonneg.mp (LADR.Section_7C.eigenvalue_nonneg hT
+    (Module.End.hasEigenvalue_of_hasEigenvector
+      (LADR.Section_7B.hasEigenvector_of_orthonormalBasis _ (hb i))))
+  rw [RCLike.norm_ofReal, abs_of_nonneg hμ]
 
 /-- 7E.11(b) If {lit}`W = V` and {lit}`T` is positive, then
 {lit}`∑ ⟨T vⱼ, vⱼ⟩ = ∑ sⱼ`. -/
 theorem exercise_7E_11b (T : V →ₗ[𝕜] V) (hT : T.IsPositive)
     (c : OrthonormalBasis (Fin (finrank 𝕜 V)) 𝕜 V) :
     ∑ j, ⟪c j, T (c j)⟫_𝕜 = ((∑ i, singularValues T i : ℝ) : 𝕜) := by
-  sorry
+  -- since T is positive, T = √T * √T
+  -- and ⟪T v, v⟫ = ⟪√T * √T v, v⟫ = ⟪√T v, √T v⟫ = ‖√T v‖²
+  -- apply a), to get that the quantiy is sum of squares of the singular values of √T
+  -- show in lemma that sqrt T has singular values which are the square roots of those of T
+  have hS := LADR.Section_7C.sqrt_isPositive hT
+  have h : ∀ j, ⟪c j, T (c j)⟫_𝕜 = ((‖LADR.Section_7C.sqrt T (c j)‖ ^ 2 : ℝ) : 𝕜) := by
+    intro j
+    rw [show T (c j) = LADR.Section_7C.sqrt T (LADR.Section_7C.sqrt T (c j)) from
+      (LinearMap.congr_fun (LADR.Section_7C.sqrt_comp_sqrt hT) (c j)).symm, ← hS.isSymmetric,
+      inner_self_eq_norm_sq_to_K, RCLike.ofReal_pow]
+  simp_rw [h]
+  rw [← RCLike.ofReal_sum, exercise_7E_11a, Finset.sum_eq_multiset_sum,
+    Finset.sum_eq_multiset_sum, singularValues_sqrt_sq T hT]
 
 /-- The answer to 7E.12(a). -/
-noncomputable def T_7E_12a : EuclideanSpace 𝕜 (Fin 2) →ₗ[𝕜] EuclideanSpace 𝕜 (Fin 2) := sorry
+-- T = (0 1; 0 0), T∗ = (0 0; 1 0), so T∗T = (0 0; 0 1) and T has singular values 1 and 0
+-- but T² = (0 0; 0 0) has singular values 0 and 0, which are not the squares of 1 and 0
+noncomputable def T_7E_12a : EuclideanSpace 𝕜 (Fin 2) →ₗ[𝕜] EuclideanSpace 𝕜 (Fin 2) :=
+  Matrix.toEuclideanLin !![0, 1; 0, 0]
 
 /-- 7E.12(a) An operator whose {lit}`T²` has singular values other than the squares of
 those of {lit}`T`. -/
 theorem exercise_7E_12a :
     Multiset.map (singularValues (T_7E_12a (𝕜 := 𝕜) ∘ₗ T_7E_12a)) Finset.univ.val ≠
       Multiset.map (fun i => singularValues (T_7E_12a (𝕜 := 𝕜)) i ^ 2) Finset.univ.val := by
-  sorry
+  -- T² = 0, so all its singular values are 0 (7E.1)
+  have hT2 : T_7E_12a (𝕜 := 𝕜) ∘ₗ T_7E_12a = 0 := by
+    ext z i
+    fin_cases i <;> simp [T_7E_12a, Matrix.toLpLin_apply, dotProduct]
+  have h0 := (exercise_7E_1 (T_7E_12a (𝕜 := 𝕜) ∘ₗ T_7E_12a)).mp hT2
+  -- T∗T = (0 0; 0 1) is diagonal in the basis e₂, e₁ with entries 1, 0
+  have hb : ∀ i, ((T_7E_12a (𝕜 := 𝕜))∗ ∘ₗ T_7E_12a)
+      (((EuclideanSpace.basisFun (Fin 2) 𝕜).reindex (Equiv.swap 0 1)) i)
+      = ((![(1 : ℝ), 0] i : ℝ) : 𝕜) •
+        ((EuclideanSpace.basisFun (Fin 2) 𝕜).reindex (Equiv.swap 0 1)) i := by
+    intro i
+    rw [T_7E_12a, adjComp_toEuclideanLin]
+    ext k
+    fin_cases i <;> fin_cases k <;>
+      simp [Matrix.toLpLin_apply, Matrix.mulVec, dotProduct, Fin.sum_univ_two]
+  have hanti : Antitone ![(1 : ℝ), 0] := by
+    intro i j hij
+    fin_cases i <;> fin_cases j <;> simp at hij ⊢
+  have hT := ofFn_singularValues_of_orthonormalBasis _ _ _ hanti hb
+  -- so 1 is a singular value of T, and 1² = 1 is not a singular value of T²
+  obtain ⟨i, hi⟩ : ∃ i, singularValues (T_7E_12a (𝕜 := 𝕜)) i = 1 := by
+    have h1 : (1 : ℝ) ∈ List.ofFn (singularValues (T_7E_12a (𝕜 := 𝕜))) := by
+      rw [hT]; simp [List.ofFn_succ]
+    exact List.mem_ofFn.mp h1
+  intro h
+  have hmem : (1 : ℝ) ∈ Multiset.map (fun i => singularValues (T_7E_12a (𝕜 := 𝕜)) i ^ 2)
+      Finset.univ.val := Multiset.mem_map.mpr ⟨i, Finset.mem_univ_val _, by rw [hi, one_pow]⟩
+  rw [← h] at hmem
+  obtain ⟨j, -, hj⟩ := Multiset.mem_map.mp hmem
+  rw [h0 j] at hj
+  exact zero_ne_one hj
 
 /-- 7E.12(b) For normal {lit}`T`, the singular values of {lit}`T²` are the squares of
 those of {lit}`T`. -/
 theorem exercise_7E_12b (T : V →ₗ[𝕜] V) (hN : IsStarNormal T) :
     Multiset.map (singularValues (T ∘ₗ T)) Finset.univ.val
       = Multiset.map (fun i => singularValues T i ^ 2) Finset.univ.val := by
-  sorry
+  -- the singular values of T² are the square roots of the eigenvalues of (T²)∗T²
+  -- since T is normal, (T²)∗T² = T∗T∗TT = T∗(TT∗)T = (T∗T)²
+  -- T∗T is self-adjoint, so by the spectral theorem it has an orthonormal eigenbasis
+  -- e₁, …, eₙ with T∗T eᵢ = sᵢ² eᵢ (sᵢ the singular values of T)
+  -- in the same basis (T∗T)² eᵢ = sᵢ⁴ eᵢ, so the singular values of T² are √(sᵢ⁴) = sᵢ²
+  have hsq : (T ∘ₗ T)∗ ∘ₗ (T ∘ₗ T) = (T∗ ∘ₗ T) ∘ₗ (T∗ ∘ₗ T) := by
+    rw [LinearMap.adjoint_comp, LinearMap.comp_assoc, ← LinearMap.comp_assoc T T]
+    conv_lhs => rw [(LADR.Section_7A.normal_iff_comp T).mp hN]
+    simp only [LinearMap.comp_assoc]
+  have hb : ∀ i, ((T ∘ₗ T)∗ ∘ₗ (T ∘ₗ T)) (svdBasis T i)
+      = (((singularValues T i ^ 2) ^ 2 : ℝ) : 𝕜) • svdBasis T i := by
+    intro i
+    rw [hsq, LinearMap.comp_apply, adjComp_apply_svdBasis, map_smul, adjComp_apply_svdBasis,
+      smul_smul, ← RCLike.ofReal_mul, ← sq]
+  have hanti : Antitone fun i => (singularValues T i ^ 2) ^ 2 := fun i j hij =>
+    pow_le_pow_left₀ (sq_nonneg _)
+      (pow_le_pow_left₀ (singularValues_nonneg T j) (singularValues_antitone T hij) 2) 2
+  have h := ofFn_singularValues_of_orthonormalBasis (T ∘ₗ T) (svdBasis T) _ hanti hb
+  rw [Fin.univ_val_map, Fin.univ_val_map, h]
+  simp only [Real.sqrt_sq (sq_nonneg _)]
+
+/-- Two decreasing lists with the same entries are equal: equal singular-value multisets
+mean equal singular values, index by index. -/
+theorem singularValues_eq_of_multiset_eq {T₁ T₂ : V →ₗ[𝕜] W}
+    (h : Multiset.map (singularValues T₁) Finset.univ.val
+      = Multiset.map (singularValues T₂) Finset.univ.val) :
+    singularValues T₁ = singularValues T₂ := by
+  rw [Fin.univ_val_map, Fin.univ_val_map, Multiset.coe_eq_coe] at h
+  exact List.ofFn_injective (List.Perm.eq_of_pairwise' (r := (· ≥ ·))
+    (List.pairwise_ofFn.mpr fun _ _ hij => singularValues_antitone T₁ hij.le)
+    (List.pairwise_ofFn.mpr fun _ _ hij => singularValues_antitone T₂ hij.le) h)
+
+/-- Nonnegative lists of the same length with the same positive entries agree: the rest are
+zeros, and there are equally many of them. -/
+theorem multiset_eq_of_filter_pos_eq {n : ℕ} {g₁ g₂ : Fin n → ℝ} (h₁ : ∀ i, 0 ≤ g₁ i)
+    (h₂ : ∀ i, 0 ≤ g₂ i)
+    (h : Multiset.filter (fun r => 0 < r) (Multiset.map g₁ Finset.univ.val)
+      = Multiset.filter (fun r => 0 < r) (Multiset.map g₂ Finset.univ.val)) :
+    Multiset.map g₁ Finset.univ.val = Multiset.map g₂ Finset.univ.val := by
+  have hZ : ∀ g : Fin n → ℝ, (∀ i, 0 ≤ g i) →
+      Multiset.filter (fun r => ¬ 0 < r) (Multiset.map g Finset.univ.val)
+        = Multiset.replicate
+          (n - Multiset.card (Multiset.filter (fun r => 0 < r) (Multiset.map g Finset.univ.val)))
+          0 := by
+    intro g hg
+    refine Multiset.eq_replicate.mpr ⟨?_, fun b hb => ?_⟩
+    · have := Multiset.filter_add_not (fun r : ℝ => 0 < r) (Multiset.map g Finset.univ.val)
+      have hc := congrArg Multiset.card this
+      rw [Multiset.card_add, Multiset.card_map, Finset.card_val, Finset.card_univ,
+        Fintype.card_fin] at hc
+      omega
+    · obtain ⟨hb, hb0⟩ := Multiset.mem_filter.mp hb
+      obtain ⟨i, -, rfl⟩ := Multiset.mem_map.mp hb
+      exact le_antisymm (not_lt.mp hb0) (hg i)
+  rw [← Multiset.filter_add_not (fun r : ℝ => 0 < r) (Multiset.map g₁ Finset.univ.val),
+    ← Multiset.filter_add_not (fun r : ℝ => 0 < r) (Multiset.map g₂ Finset.univ.val),
+    hZ g₁ h₁, hZ g₂ h₂, h]
+
+/-- A unitary operator preserves inner products. -/
+theorem inner_map_map_of_unitary {U : V →ₗ[𝕜] V} (hU : U ∈ unitary (V →ₗ[𝕜] V)) (x y : V) :
+    ⟪U x, U y⟫_𝕜 = ⟪x, y⟫_𝕜 := by
+  rw [← LinearMap.adjoint_inner_right, ← LinearMap.comp_apply,
+    ((LADR.Section_7D.mem_unitary_iff_adjoint U).mp hU).1, Module.End.one_apply]
+
+theorem orthonormal_comp_unitary {ι : Type*} {v : ι → V} (hv : Orthonormal 𝕜 v)
+    {U : V →ₗ[𝕜] V} (hU : U ∈ unitary (V →ₗ[𝕜] V)) : Orthonormal 𝕜 (U ∘ v) := by
+  classical
+  exact orthonormal_iff_ite.mpr fun i j => by
+    rw [Function.comp_apply, Function.comp_apply, inner_map_map_of_unitary hU,
+      orthonormal_iff_ite.mp hv]
+
+/-- The unitary operator sending one orthonormal basis to another. -/
+theorem exists_unitary_map_basis {n : ℕ} (b b' : OrthonormalBasis (Fin n) 𝕜 V) :
+    ∃ S : V →ₗ[𝕜] V, S ∈ unitary (V →ₗ[𝕜] V) ∧ ∀ i, S (b i) = b' i :=
+  ⟨(b.repr.trans b'.repr.symm).toLinearIsometry.toLinearMap,
+    (LADR.Section_7D.mem_unitary_iff_isometry _).mpr (b.repr.trans b'.repr.symm).isometry,
+    fun i => by simp⟩
+
+/-- Extending the normalized images {lit}`fᵢ = T eᵢ / sᵢ` ({lit}`sᵢ ≠ 0`) to an orthonormal
+basis of {lit}`V`, using any index set {lit}`A` on which the {lit}`sᵢ` are nonzero. -/
+theorem exists_orthonormalBasis_extending_svdImage (T : V →ₗ[𝕜] V)
+    (A : Set (Fin (finrank 𝕜 V))) (hA : ∀ i ∈ A, singularValues T i ≠ 0) :
+    ∃ b : OrthonormalBasis (Fin (finrank 𝕜 V)) 𝕜 V, ∀ i ∈ A, b i = svdImage T i := by
+  have hφ : Function.Injective (fun x : A => (⟨x.1, hA x.1 x.2⟩ : svdIndex T)) :=
+    fun x y hxy => Subtype.ext (Subtype.mk.inj hxy)
+  have hon : Orthonormal 𝕜 (A.domRestrict (svdImage T)) :=
+    (svdImage_orthonormal T).comp _ hφ
+  exact hon.exists_orthonormalBasis_extension_of_card_eq (by simp)
 
 /-- 7E.13 {lit}`T₁, T₂` have the same singular values iff {lit}`T₁ = S₁ T₂ S₂` for
 unitary {lit}`S₁, S₂`. -/
@@ -1624,14 +2112,72 @@ theorem exercise_7E_13 (T₁ T₂ : V →ₗ[𝕜] V) :
         = Multiset.map (singularValues T₂) Finset.univ.val) ↔
       ∃ S₁ S₂ : V →ₗ[𝕜] V, S₁ ∈ unitary (V →ₗ[𝕜] V) ∧ S₂ ∈ unitary (V →ₗ[𝕜] V) ∧
         T₁ = S₁ ∘ₗ T₂ ∘ₗ S₂ := by
-  sorry
+  -- => do SVD for both and extend to full V and W orthonormal basis
+  --    then T₁ = U S V for some unitary U, V and T₂ = U' S V' for some unitary U', V'
+  --    so T₁ = U U'⁻¹ T₂ V'⁻¹ V, giving the desired decomposition with S₁ = U U'⁻¹ and S₂ = V'⁻¹ V
+  --    since composition of unitary are unitary and inverses of unitary are unitary, S₁ and S₂ are unitary.
+  -- <= Take SVD for T₂ = U S V (extending to full V and W orthonormal basis)
+  --    plug into T₁ = S₁ T₂ S₂ = S₁ (U S V) S₂ = (S₁ U) S (V S₂)
+  --    which is an SVD of T₁ with the same singular values as T₂, showing the existence of unitary S₁ and S₂.
+  constructor
+  · intro hm
+    have hs := singularValues_eq_of_multiset_eq hm
+    -- S₂ sends the SVD basis e¹ of T₁ to the SVD basis e² of T₂
+    obtain ⟨S₂, hS₂, hS₂e⟩ := exists_unitary_map_basis (svdBasis T₁) (svdBasis T₂)
+    -- extend the f's (sᵢ ≠ 0) to orthonormal bases, and let S₁ send one to the other
+    set A := {i | singularValues T₂ i ≠ 0}
+    obtain ⟨b₁, hb₁⟩ := exists_orthonormalBasis_extending_svdImage T₁ A
+      (fun i hi => by rw [hs]; exact hi)
+    obtain ⟨b₂, hb₂⟩ := exists_orthonormalBasis_extending_svdImage T₂ A fun i hi => hi
+    obtain ⟨S₁, hS₁, hS₁b⟩ := exists_unitary_map_basis b₂ b₁
+    refine ⟨S₁, S₂, hS₁, hS₂, (svdBasis T₁).toBasis.ext fun i => ?_⟩
+    rw [OrthonormalBasis.coe_toBasis, LinearMap.comp_apply, LinearMap.comp_apply, hS₂e,
+      svdBasis_image_eq, svdBasis_image_eq, map_smul, hs]
+    by_cases hi : singularValues T₂ i = 0
+    · rw [hi, RCLike.ofReal_zero, zero_smul, zero_smul]
+    · rw [← hb₂ i hi, hS₁b, hb₁ i hi]
+  · rintro ⟨S₁, S₂, hS₁, hS₂, rfl⟩
+    -- an SVD of T₂ gives one of S₁ T₂ S₂ with the same numbers; compare with 7E.8(c)
+    have h := isSVD_svd T₂
+    have hanti : Antitone fun k : Fin (finrank 𝕜 (LinearMap.range T₂)) =>
+        singularValues T₂ (Fin.castLE (LinearMap.finrank_range_le T₂) k) :=
+      fun _ _ hab => singularValues_antitone T₂ (Fin.le_def.mpr (Fin.le_def.mp hab))
+    have hS₂' : S₂∗ ∈ unitary (V →ₗ[𝕜] V) := by
+      rw [← LinearMap.star_eq_adjoint]; exact Unitary.star_mem hS₂
+    have h' : IsSVD (S₁ ∘ₗ T₂ ∘ₗ S₂) _ (S₂∗ ∘ fun k => svdBasis T₂
+        (Fin.castLE (LinearMap.finrank_range_le T₂) k)) (S₁ ∘ fun k => svdImage T₂
+        (Fin.castLE (LinearMap.finrank_range_le T₂) k)) :=
+      ⟨h.pos, orthonormal_comp_unitary h.orthonormal_left hS₂',
+        orthonormal_comp_unitary h.orthonormal_right hS₁,
+        fun v => by
+          rw [LinearMap.comp_apply, LinearMap.comp_apply, h.apply_eq, map_sum]
+          refine Finset.sum_congr rfl fun k _ => ?_
+          rw [map_smul, map_smul, Function.comp_apply, Function.comp_apply,
+            LinearMap.adjoint_inner_left]⟩
+    exact multiset_eq_of_filter_pos_eq (singularValues_nonneg _) (singularValues_nonneg _)
+      ((exercise_7E_8c hanti h').trans (exercise_7E_8c hanti h).symm)
 
 /-- 7E.14 With {lit}`sₙ` the smallest singular value, {lit}`sₙ ‖v‖ ≤ ‖Tv‖` for all
 {lit}`v`. -/
 theorem exercise_7E_14 (T : V →ₗ[𝕜] W) (sₙ : ℝ)
     (hn : IsLeast (Set.range (singularValues T)) sₙ) (v : V) :
     sₙ * ‖v‖ ≤ ‖T v‖ := by
-  sorry
+  -- normalize v to norm 1, and apply ex4.
+  rcases eq_or_ne v 0 with rfl | hv
+  · simp
+  obtain ⟨i, -⟩ := hn.1
+  have hpos : 0 < finrank 𝕜 V := Fin.pos i
+  -- 7E.4 also needs the largest singular value, which is s at index 0
+  have h1 : IsGreatest (Set.range (singularValues T)) (singularValues T ⟨0, hpos⟩) :=
+    ⟨⟨_, rfl⟩, by rintro _ ⟨j, rfl⟩; exact singularValues_antitone T (Fin.le_def.mpr (Nat.zero_le _))⟩
+  have hv' : 0 < ‖v‖ := norm_pos_iff.mpr hv
+  have hu : ‖T (((‖v‖⁻¹ : ℝ) : 𝕜) • v)‖ ∈ {r : ℝ | ∃ u : V, ‖u‖ = 1 ∧ ‖T u‖ = r} :=
+    ⟨_, by rw [norm_smul, RCLike.norm_ofReal, abs_of_pos (inv_pos.mpr hv'),
+      inv_mul_cancel₀ hv'.ne'], rfl⟩
+  rw [exercise_7E_4 T _ sₙ h1 hn] at hu
+  rw [map_smul, norm_smul, RCLike.norm_ofReal, abs_of_pos (inv_pos.mpr hv')] at hu
+  have h := (le_inv_mul_iff₀ hv').mp hu.1
+  linarith
 
 /-- 7E.15 If {lit}`λ` is an eigenvalue of {lit}`T` then
 {lit}`s₁ ≥ |λ| ≥ sₙ` (largest and smallest singular values). -/
@@ -1639,16 +2185,46 @@ theorem exercise_7E_15 (T : V →ₗ[𝕜] V) (s₁ sₙ : ℝ)
     (h1 : IsGreatest (Set.range (singularValues T)) s₁)
     (hn : IsLeast (Set.range (singularValues T)) sₙ)
     (μ : 𝕜) (hμ : HasEigenvalue T μ) : ‖μ‖ ≤ s₁ ∧ sₙ ≤ ‖μ‖ := by
-  sorry
+  -- Tv = μv, normalize v and apply ex.4, to get s₁ ≥ |μ| ≥ sₙ
+  obtain ⟨v, hv⟩ := hμ.exists_hasEigenvector
+  have hv' : 0 < ‖v‖ := norm_pos_iff.mpr hv.2
+  set u := ((‖v‖⁻¹ : ℝ) : 𝕜) • v
+  have hu : ‖u‖ = 1 := by
+    rw [norm_smul, RCLike.norm_ofReal, abs_of_pos (inv_pos.mpr hv'), inv_mul_cancel₀ hv'.ne']
+  have hTu : ‖T u‖ = ‖μ‖ := by
+    rw [map_smul, hv.apply_eq_smul, smul_comm, norm_smul, hu, mul_one]
+  have hmem : ‖T u‖ ∈ {r : ℝ | ∃ u : V, ‖u‖ = 1 ∧ ‖T u‖ = r} := ⟨u, hu, rfl⟩
+  rw [exercise_7E_4 T s₁ sₙ h1 hn, hTu] at hmem
+  exact ⟨hmem.2, hmem.1⟩
 
 /-- 7E.16 {lit}`(T*)† = T†*`. -/
 theorem exercise_7E_16 (T : V →ₗ[𝕜] W) :
     T∗† = T†∗ := by
-  sorry
+  -- apply 7.75 twice and observe that both equal ∑_i 1/si ⟪_, ei⟫fi
+  have h := isSVD_svd T
+  -- T∗ w = ∑ sᵢ ⟨w, fᵢ⟩ eᵢ is an SVD of T∗, so (T∗)† v = ∑ sᵢ⁻¹ ⟨v, eᵢ⟩ fᵢ
+  have hadj : IsSVD T∗ _ _ _ :=
+    ⟨h.pos, h.orthonormal_right, h.orthonormal_left, h.adjoint_apply⟩
+  -- T† w = ∑ sᵢ⁻¹ ⟨w, fᵢ⟩ eᵢ is an SVD of T†, so (T†)∗ v = ∑ sᵢ⁻¹ ⟨v, eᵢ⟩ fᵢ
+  have hpinv : IsSVD T† (fun k => (singularValues T
+      (Fin.castLE (LinearMap.finrank_range_le T) k))⁻¹) _ _ :=
+    ⟨fun k => inv_pos.mpr (h.pos k), h.orthonormal_right, h.orthonormal_left, fun w => by
+      rw [h.pinv_apply]; simp only [RCLike.ofReal_inv]⟩
+  ext v
+  rw [hadj.pinv_apply, hpinv.adjoint_apply]
+  simp only [RCLike.ofReal_inv]
 
 /-- 7E.17 {lit}`T` is self-adjoint iff {lit}`T†` is self-adjoint. -/
 theorem exercise_7E_17 (T : V →ₗ[𝕜] V) :
     LinearMap.IsSymmetric T ↔ LinearMap.IsSymmetric T† := by
-  sorry
+  -- use ex16, => T∗ = T => T† = T∗† = T†∗, so T† is also self-adjoint.
+  -- <= apply to T†, since T†† = T
+  have key : ∀ S : V →ₗ[𝕜] V, LinearMap.IsSymmetric S → LinearMap.IsSymmetric S† := by
+    intro S hS
+    rw [LinearMap.isSymmetric_iff_isSelfAdjoint, IsSelfAdjoint, LinearMap.star_eq_adjoint,
+      ← exercise_7E_16, hS.adjoint_eq]
+  refine ⟨key T, fun h => ?_⟩
+  have := key _ h
+  rwa [LADR.Section_6C.exercise_6C_23] at this
 
 end LADR.Section_7E
