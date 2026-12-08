@@ -1312,29 +1312,73 @@ theorem exercise_7E_5 (T : EuclideanSpace ℂ (Fin 2) →ₗ[ℂ] EuclideanSpace
     List.ofFn (singularValues T) = List.ofFn singularValues_7E_5 := by
   sorry
 
+/-! 7E.6 is set in {lit}`𝒫₂(ℝ)` with Example 6.34's inner product
+{lit}`⟨p, q⟩ = ∫₋₁¹ pq`. The instance on {lit}`Polynomial.degreeLT ℝ 3` is 7A.14's
+{lit}`∫₀¹ pq` ({name}`LADR.Section_7A.inner_p2`), so we use a type synonym
+{lit}`P2Sym` whose inner product is pulled back from {lit}`C[-1, 1]`. -/
+
+/-- {lit}`𝒫₂(ℝ)` with the inner product {lit}`⟨p, q⟩ = ∫₋₁¹ pq` of Example 6.34. -/
+def P2Sym : Type := Polynomial.degreeLT ℝ 3
+
+namespace P2Sym
+
+noncomputable instance : AddCommGroup P2Sym :=
+  inferInstanceAs (AddCommGroup (Polynomial.degreeLT ℝ 3))
+
+noncomputable instance : Module ℝ P2Sym := inferInstanceAs (Module ℝ (Polynomial.degreeLT ℝ 3))
+
+/-- The underlying polynomial. -/
+noncomputable def toPoly : P2Sym →ₗ[ℝ] Polynomial ℝ := (Polynomial.degreeLT ℝ 3).subtype
+
+theorem toPoly_injective : Function.Injective toPoly := Subtype.val_injective
+
+/-- The inclusion {lit}`𝒫₂(ℝ) → C[-1, 1]`. -/
+noncomputable def toL2 : P2Sym →ₗ[ℝ] L2C (-1) 1 := (Section_6C.polyL2 (-1) 1).comp toPoly
+
+theorem toL2_injective : Function.Injective toL2 := by
+  rw [← LinearMap.ker_eq_bot, LinearMap.ker_eq_bot']
+  intro p hp
+  have hroot : ∀ x ∈ Set.Icc (-1 : ℝ) 1, (toPoly p).IsRoot x := fun x hx =>
+    congrArg (fun f : C(Set.Icc (-1 : ℝ) 1, ℝ) => f ⟨x, hx⟩) hp
+  exact toPoly_injective ((Polynomial.eq_zero_of_infinite_isRoot _
+    ((Set.Icc_infinite (by norm_num : (-1 : ℝ) < 1)).mono hroot)).trans toPoly.map_zero.symm)
+
+noncomputable instance : NormedAddCommGroup P2Sym :=
+  NormedAddCommGroup.induced _ _ toL2 toL2_injective
+
+noncomputable instance : InnerProductSpace ℝ P2Sym := InnerProductSpace.induced toL2
+
+instance : FiniteDimensional ℝ P2Sym :=
+  Module.Finite.equiv (Polynomial.degreeLTEquiv ℝ 3).symm
+
+end P2Sym
+
 /-- The answer to 7E.6. -/
 noncomputable def singularValues_7E_6 : Fin 3 → ℝ := sorry
 
 /-- 7E.6 The singular values of differentiation on {lit}`𝒫₂(ℝ)` with the inner
-product of Example 6.34 ({name}`LADR.Section_7A.inner_p2`). -/
-theorem exercise_7E_6 (D : Polynomial.degreeLT ℝ 3 →ₗ[ℝ] Polynomial.degreeLT ℝ 3)
-    (hD : ∀ p : Polynomial.degreeLT ℝ 3,
-      (D p : Polynomial ℝ) = (p : Polynomial ℝ).derivative) :
+product of Example 6.34, {lit}`⟨p, q⟩ = ∫₋₁¹ pq` ({name}`P2Sym`). -/
+theorem exercise_7E_6 (D : P2Sym →ₗ[ℝ] P2Sym)
+    (hD : ∀ p : P2Sym, P2Sym.toPoly (D p) = (P2Sym.toPoly p).derivative) :
     List.ofFn (singularValues D) = List.ofFn singularValues_7E_6 := by
   sorry
 
-/-- 7E.7(a) For self-adjoint {lit}`T`, the singular values are {lit}`|λ₁|, …, |λₙ|` for the
-eigenvalues {lit}`λₖ` with multiplicity (as multisets: sorting is part of the claim). -/
-theorem exercise_7E_7a (T : V →ₗ[𝕜] V) (hT : LinearMap.IsSymmetric T) :
+/-- 7E.7(a) For self-adjoint {lit}`T`, let {lit}`λ₁, …, λₙ` be the eigenvalues of
+{lit}`T`, each listed as many times as the dimension of its eigenspace. Then the singular
+values of {lit}`T` are {lit}`|λ₁|, …, |λₙ|` sorted into decreasing order; since
+{name}`singularValues` is already decreasing, this is an equality of multisets. -/
+theorem exercise_7E_7a (T : V →ₗ[𝕜] V) (hT : LinearMap.IsSymmetric T) {n : ℕ} (ev : Fin n → 𝕜)
+    (hev : ∀ μ : 𝕜, Fintype.card {i // ev i = μ} = finrank 𝕜 (Module.End.eigenspace T μ)) :
     Multiset.map (singularValues T) Finset.univ.val
-      = (LinearMap.charpoly T).roots.map (fun μ => ‖μ‖) := by
+      = Multiset.map (fun i => ‖ev i‖) Finset.univ.val := by
   sorry
 
 /-- 7E.7(b) The same for normal {lit}`T` over {lit}`ℂ`. -/
 theorem exercise_7E_7b {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ E]
-    [FiniteDimensional ℂ E] (T : E →ₗ[ℂ] E) (hT : IsStarNormal T) :
+    [FiniteDimensional ℂ E] (T : E →ₗ[ℂ] E) (hT : IsStarNormal T) {n : ℕ} (ev : Fin n → ℂ)
+    (hev : ∀ μ : ℂ, Fintype.card {i // ev i = μ} = finrank ℂ (Module.End.eigenspace T μ)) :
     Multiset.map (singularValues T) Finset.univ.val
-      = (LinearMap.charpoly T).roots.map (fun μ => ‖μ‖) := by
+      = Multiset.map (fun i => ‖ev i‖) Finset.univ.val := by
   sorry
 
 /-- 7E.8 Suppose {lit}`s₁ ≥ ⋯ ≥ sₘ > 0` and {lit}`T v = ∑ sₖ⟨v, eₖ⟩fₖ` is a singular value
