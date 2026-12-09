@@ -17,18 +17,10 @@ public import CompanionHelper
 /-!
 # Axler, *Linear Algebra Done Right* (4e) — Section 7F: Consequences of Singular Value Decomposition
 
-This section develops three families of consequences of the singular value
-decomposition (Section 7E):
-
-* the *norm of a linear map* and its basic properties (7.86–7.91);
-* the *polar decomposition* (7.93), the flagship algebraic result: every operator
-  factors as an isometry composed with the positive square root of {lit}`T* T`;
-* the geometry of *ellipsoids*, *parallelepipeds*, *boxes*, and *volume* (7.95–7.111).
-
-The norm and polar-decomposition results are proved in full, as is the headline
-volume theorem 7.111 (proved measure-theoretically in 9C). Only Axler's
-deliberately informal box/volume *definitions* 7.108–7.110 and a few set-geometry
-image results remain in prose with reasons, as flagged below.
+Norms of linear maps (7.82–7.91), best approximation by maps of lower rank (7.92), the
+polar decomposition (7.93), and ellipsoids, parallelepipeds and boxes (7.95–7.107) are
+formalized. Of the volume subsection, Axler's informal definitions 7.108–7.110 stay in
+prose; 7.111 is proved measure-theoretically in 9C.
 -/
 
 @[expose] public section
@@ -140,11 +132,6 @@ the same number, but we work from Axler's definition.) -/
 noncomputable def opNorm (T : V →ₗ[𝕜] W) : ℝ :=
   sSup ((fun v => ‖T v‖) '' Metric.closedBall (0 : V) 1)
 
-omit [FiniteDimensional 𝕜 V] [FiniteDimensional 𝕜 W] in
-/-- {lit}`opNorm T` is Axler's definition 7.86. -/
-theorem opNorm_eq_sSup_closedBall (T : V →ₗ[𝕜] W) :
-    opNorm T = sSup ((fun v => ‖T v‖) '' Metric.closedBall (0 : V) 1) := rfl
-
 /-- The maximum in 7.86 is attained (7.85). -/
 theorem opNorm_isGreatest (T : V →ₗ[𝕜] W) :
     IsGreatest ((fun v => ‖T v‖) '' Metric.closedBall (0 : V) 1) (opNorm T) := by
@@ -247,17 +234,11 @@ theorem exists_norm_eq_one (𝕜 : Type*) {V : Type*} [RCLike 𝕜] [NormedAddCo
 
 /-- 7.88(b) {lit}`‖T‖ = max{‖T v‖ : ‖v‖ = 1}`. Axler's proof: for {lit}`0 < ‖v‖ ≤ 1`, the unit
 vector {lit}`u = v/‖v‖` has {lit}`‖T u‖ = ‖T v‖/‖v‖ ≥ ‖T v‖`, so the maximum over the ball is
-attained on the sphere. (When {lit}`V = 0` the sphere is empty and both sides are {lit}`0`.) -/
+attained on the sphere. ({lit}`V ≠ 0`, so that the sphere is nonempty.) -/
 @[avoiding ContinuousLinearMap.sSup_sphere_eq_norm]
-theorem opNorm_eq_sSup_sphere (T : V →ₗ[𝕜] W) :
-    opNorm T = sSup ((fun v => ‖T v‖) '' Metric.sphere (0 : V) 1) := by
-  rcases subsingleton_or_nontrivial V with hV | hV
-  · have hT : T = 0 := LinearMap.ext fun v => by rw [Subsingleton.elim v 0, map_zero]; rfl
-    have hs : Metric.sphere (0 : V) 1 = ∅ := by
-      ext v; simp [Subsingleton.elim v 0]
-    rw [hs, Set.image_empty, Real.sSup_empty, opNorm_eq_zero]
-    exact hT
-  refine ((IsGreatest.csSup_eq ⟨?_, ?_⟩).symm)
+theorem opNorm_isGreatest_sphere [Nontrivial V] (T : V →ₗ[𝕜] W) :
+    IsGreatest ((fun v => ‖T v‖) '' Metric.sphere (0 : V) 1) (opNorm T) := by
+  refine ⟨?_, ?_⟩
   · obtain ⟨v, hv, hTv⟩ := exists_norm_apply_eq_opNorm T
     rcases eq_or_ne v 0 with rfl | hv0
     · -- the maximum is 0; any unit vector attains it
@@ -364,44 +345,38 @@ theorem opNorm_adjoint_le (T : V →ₗ[𝕜] W) : opNorm T∗ ≤ opNorm T := b
 theorem opNorm_adjoint (T : V →ₗ[𝕜] W) : opNorm T∗ = opNorm T :=
   le_antisymm (opNorm_adjoint_le T) (by simpa using opNorm_adjoint_le T∗)
 
-/-! # 7.92 Best approximation by a linear map whose range has dimension {lit}`≤ k` -/
+/-! # 7.92 Best approximation by a linear map whose range has dimension {lit}`≤ k`
 
-theorem svd_apply' (T : V →ₗ[𝕜] W) (v : V) :
-    T v = ∑ j, ((singularValues T j : 𝕜) * ⟪svdBasis T j, v⟫_𝕜) • svdImage T j := by
-  simp only [svd_apply T v, smul_smul]
+Lists are 0-indexed, so Axler's {lit}`s_{k+1}` is {lit}`s k`; we also allow {lit}`k = 0`. -/
 
 /-- 7.92 {lit}`Tₖ v = s₁⟨v, e₁⟩f₁ + ⋯ + sₖ⟨v, eₖ⟩fₖ`. -/
-noncomputable def truncSVD (T : V →ₗ[𝕜] W) (k : ℕ) : V →ₗ[𝕜] W :=
-  ∑ j ∈ Finset.univ.filter (fun j : Fin (finrank 𝕜 V) => (j : ℕ) < k),
-    (singularValues T j : 𝕜) •
-      LinearMap.smulRight (innerₛₗ 𝕜 (svdBasis T j))
-        (svdImage T j)
+noncomputable def truncSVD {m : ℕ} (s : Fin m → ℝ) (e : Fin m → V) (f : Fin m → W) (k : ℕ) :
+    V →ₗ[𝕜] W :=
+  ∑ j ∈ Finset.univ.filter (fun j : Fin m => (j : ℕ) < k),
+    (s j : 𝕜) • LinearMap.smulRight (innerₛₗ 𝕜 (e j)) (f j)
 
-theorem truncSVD_apply (T : V →ₗ[𝕜] W) (k : ℕ) (v : V) :
-    truncSVD T k v = ∑ j ∈ Finset.univ.filter (fun j : Fin (finrank 𝕜 V) => (j : ℕ) < k),
-      ((singularValues T j : 𝕜) * ⟪svdBasis T j, v⟫_𝕜) •
-        svdImage T j := by
+omit [FiniteDimensional 𝕜 V] [FiniteDimensional 𝕜 W] in
+theorem truncSVD_apply {m : ℕ} (s : Fin m → ℝ) (e : Fin m → V) (f : Fin m → W) (k : ℕ)
+    (v : V) : truncSVD (𝕜 := 𝕜) s e f k v =
+      ∑ j ∈ Finset.univ.filter (fun j : Fin m => (j : ℕ) < k), ((s j : 𝕜) * ⟪e j, v⟫_𝕜) • f j := by
   rw [truncSVD, LinearMap.sum_apply]
   refine Finset.sum_congr rfl fun j _ => ?_
   rw [LinearMap.smul_apply, LinearMap.smulRight_apply, innerₛₗ_apply_apply, smul_smul]
 
-theorem finrank_range_truncSVD_le (T : V →ₗ[𝕜] W) (k : ℕ) :
-    finrank 𝕜 (LinearMap.range (truncSVD T k)) ≤ k := by
+omit [FiniteDimensional 𝕜 V] [FiniteDimensional 𝕜 W] in
+theorem finrank_range_truncSVD_le {m : ℕ} (s : Fin m → ℝ) (e : Fin m → V) (f : Fin m → W)
+    (k : ℕ) : finrank 𝕜 (LinearMap.range (truncSVD (𝕜 := 𝕜) s e f k)) ≤ k := by
   classical
-  have hsub : LinearMap.range (truncSVD T k) ≤
-      Submodule.span 𝕜 ↑((Finset.univ.filter (fun j : Fin (finrank 𝕜 V) => (j : ℕ) < k)).image
-        (fun j => svdImage T j)) := by
+  have hsub : LinearMap.range (truncSVD (𝕜 := 𝕜) s e f k) ≤
+      Submodule.span 𝕜 ↑((Finset.univ.filter (fun j : Fin m => (j : ℕ) < k)).image f) := by
     rintro _ ⟨v, rfl⟩
-    rw [truncSVD, LinearMap.sum_apply]
-    refine Submodule.sum_mem _ fun j hj => ?_
-    rw [LinearMap.smul_apply, LinearMap.smulRight_apply]
-    refine Submodule.smul_mem _ _ (Submodule.smul_mem _ _ ?_)
-    exact Submodule.subset_span (Finset.mem_coe.mpr
-      (Finset.mem_image_of_mem (fun j => svdImage T j) hj))
+    rw [truncSVD_apply]
+    exact Submodule.sum_mem _ fun j hj => Submodule.smul_mem _ _
+      (Submodule.subset_span (Finset.mem_coe.mpr (Finset.mem_image_of_mem f hj)))
   refine le_trans (le_trans (Submodule.finrank_mono hsub) (finrank_span_finset_le_card _))
     (le_trans Finset.card_image_le ?_)
   have h := Finset.card_le_card_of_injOn
-    (s := Finset.univ.filter (fun j : Fin (finrank 𝕜 V) => (j : ℕ) < k))
+    (s := Finset.univ.filter (fun j : Fin m => (j : ℕ) < k))
     (t := Finset.range k) Fin.val
     (fun j hj => by
       simp only [Finset.mem_coe, Finset.mem_filter] at hj
@@ -409,226 +384,163 @@ theorem finrank_range_truncSVD_le (T : V →ₗ[𝕜] W) (k : ℕ) :
     Fin.val_injective.injOn
   rwa [Finset.card_range] at h
 
-/-- The squared norm of a partial SVD sum: {lit}`‖∑ⱼ [P j] sⱼ⟨eⱼ,v⟩ fⱼ‖² = ∑ⱼ [P j] sⱼ²‖⟨eⱼ,v⟩‖²`. -/
-theorem partialSVD_normSq (T : V →ₗ[𝕜] W) (v : V) (P : Fin (finrank 𝕜 V) → Prop)
-    [DecidablePred P] :
-    ‖∑ j, (if P j then (singularValues T j : 𝕜) *
-        ⟪svdBasis T j, v⟫_𝕜 else 0) • svdImage T j‖ ^ 2
-      = ∑ j, if P j then (singularValues T j) ^ 2 *
-          ‖⟪svdBasis T j, v⟫_𝕜‖ ^ 2 else 0 := by
-  rw [norm_sum_smul_sq_subtype (svdImage_orthonormal T)
-    (a := fun j => if P j then (singularValues T j : 𝕜) *
-      ⟪svdBasis T j, v⟫_𝕜 else 0)
-    (fun j hj => by simp only [ne_eq, not_not] at hj; simp [hj])]
-  refine Finset.sum_congr rfl fun j _ => ?_
-  split_ifs with hP
-  · rw [norm_mul, mul_pow, RCLike.norm_ofReal, sq_abs]
-  · simp
-
-/-- The operator-norm upper bound from a pointwise bound. -/
-theorem opNorm_le_of_forall {T : V →ₗ[𝕜] W} {c : ℝ} (hc : 0 ≤ c)
-    (h : ∀ v, ‖T v‖ ≤ c * ‖v‖) : opNorm T ≤ c := by
-  exact (opNorm_le_iff hc).mpr h
-
-/-- `(T − Tₖ) v = ∑ⱼ [k ≤ j] sⱼ ⟨eⱼ,v⟩ fⱼ` (the tail of the SVD). -/
-theorem sub_truncSVD_apply (T : V →ₗ[𝕜] W) (k : ℕ) (v : V) :
-    (T - truncSVD T k) v = ∑ j : Fin (finrank 𝕜 V),
-      (if k ≤ (j : ℕ) then (singularValues T j : 𝕜) *
-        ⟪svdBasis T j, v⟫_𝕜 else 0) • svdImage T j := by
-  rw [LinearMap.sub_apply, svd_apply', truncSVD_apply, Finset.sum_filter,
+omit [FiniteDimensional 𝕜 V] [FiniteDimensional 𝕜 W] in
+/-- {lit}`(T − Tₖ) v = s_{k+1}⟨v, e_{k+1}⟩f_{k+1} + ⋯ + sₘ⟨v, eₘ⟩fₘ`. -/
+theorem sub_truncSVD_apply {m : ℕ} {T : V →ₗ[𝕜] W} {s : Fin m → ℝ} {e : Fin m → V}
+    {f : Fin m → W} (h : IsSVD T s e f) (k : ℕ) (v : V) :
+    (T - truncSVD s e f k : V →ₗ[𝕜] W) v =
+      ∑ j : Fin m, (if k ≤ (j : ℕ) then (s j : 𝕜) * ⟪e j, v⟫_𝕜 else 0) • f j := by
+  rw [LinearMap.sub_apply, h.apply_eq, truncSVD_apply, Finset.sum_filter,
     ← Finset.sum_sub_distrib]
   refine Finset.sum_congr rfl fun j _ => ?_
-  by_cases h : (j : ℕ) < k
-  · rw [ite_eq_left h, ite_eq_right (not_le.mpr h), sub_self, zero_smul]
-  · rw [ite_eq_right h, ite_eq_left (not_lt.mp h), sub_zero]
+  rw [smul_smul]
+  split_ifs with h1 h2 <;> first | omega | simp
 
-/-- `‖T v‖² = ∑ⱼ sⱼ² ‖⟨eⱼ,v⟩‖²`. -/
-theorem normSq_apply (T : V →ₗ[𝕜] W) (v : V) :
-    ‖T v‖ ^ 2 = ∑ j, (singularValues T j) ^ 2 *
-      ‖⟪svdBasis T j, v⟫_𝕜‖ ^ 2 := by
-  rw [svd_apply', norm_sum_smul_sq_subtype (svdImage_orthonormal T)
-    (a := fun j => (singularValues T j : 𝕜) * ⟪svdBasis T j, v⟫_𝕜)
-    (fun j hj => by simp only [ne_eq, not_not] at hj; simp [hj])]
-  refine Finset.sum_congr rfl fun j _ => ?_
-  rw [norm_mul, mul_pow, RCLike.norm_ofReal, sq_abs]
+/-- 7.92, first half of the proof: {lit}`‖T − Tₖ‖ ≤ s_{k+1}`. -/
+theorem opNorm_sub_truncSVD_le {m : ℕ} {T : V →ₗ[𝕜] W} {s : Fin m → ℝ} {e : Fin m → V}
+    {f : Fin m → W} (hs : Antitone s) (h : IsSVD T s e f) {k : ℕ} (hk : k < m) :
+    opNorm (T - truncSVD s e f k) ≤ s ⟨k, hk⟩ := by
+  refine (opNorm_le_iff (h.pos _).le).mpr fun v => ?_
+  -- `‖(T − Tₖ)v‖² = s_{k+1}²|⟨v, e_{k+1}⟩|² + ⋯ ≤ s_{k+1}²(|⟨v, e_{k+1}⟩|² + ⋯) ≤ s_{k+1}²‖v‖²`
+  have key : ‖(T - truncSVD s e f k : V →ₗ[𝕜] W) v‖ ^ 2 ≤ (s ⟨k, hk⟩ * ‖v‖) ^ 2 := by
+    rw [sub_truncSVD_apply h, norm_sum_smul_sq h.orthonormal_right, mul_pow]
+    calc ∑ j : Fin m, ‖if k ≤ (j : ℕ) then (s j : 𝕜) * ⟪e j, v⟫_𝕜 else 0‖ ^ 2
+        ≤ ∑ j : Fin m, s ⟨k, hk⟩ ^ 2 * ‖⟪e j, v⟫_𝕜‖ ^ 2 := Finset.sum_le_sum fun j _ => by
+          split_ifs with hj
+          · rw [norm_mul, mul_pow, RCLike.norm_ofReal, sq_abs]
+            exact mul_le_mul_of_nonneg_right (pow_le_pow_left₀ (h.pos _).le
+              (hs (show (⟨k, hk⟩ : Fin m) ≤ j from hj)) 2) (sq_nonneg _)
+          · rw [norm_zero, zero_pow two_ne_zero]; positivity
+      _ = s ⟨k, hk⟩ ^ 2 * ∑ j, ‖⟪e j, v⟫_𝕜‖ ^ 2 := (Finset.mul_sum _ _ _).symm
+      _ ≤ s ⟨k, hk⟩ ^ 2 * ‖v‖ ^ 2 := mul_le_mul_of_nonneg_left
+          (LADR.Section_6B.bessel h.orthonormal_left v _) (sq_nonneg _)
+  exact (pow_le_pow_iff_left₀ (norm_nonneg _) (mul_nonneg (h.pos _).le (norm_nonneg _))
+    two_ne_zero).mp key
 
-/-- Upper bound: `opNorm (T − truncSVD T k) ≤ s_{k+1}`. -/
-theorem opNorm_sub_truncSVD_le (T : V →ₗ[𝕜] W) {k : ℕ} (hk : k < finrank 𝕜 V) :
-    opNorm (T - truncSVD T k) ≤ singularValues T ⟨k, hk⟩ := by
-  classical
-  refine opNorm_le_of_forall (singularValues_nonneg T _) fun v => ?_
-  have key : ‖(T - truncSVD T k) v‖ ^ 2
-      ≤ (singularValues T ⟨k, hk⟩) ^ 2 * ‖v‖ ^ 2 := by
-    rw [sub_truncSVD_apply, partialSVD_normSq]
-    calc ∑ j : Fin (finrank 𝕜 V), (if k ≤ (j : ℕ) then (singularValues T j) ^ 2 *
-            ‖⟪svdBasis T j, v⟫_𝕜‖ ^ 2 else 0)
-        ≤ ∑ j, (singularValues T ⟨k, hk⟩) ^ 2 *
-            ‖⟪svdBasis T j, v⟫_𝕜‖ ^ 2 := by
-          refine Finset.sum_le_sum fun j _ => ?_
-          split_ifs with h
-          · refine mul_le_mul_of_nonneg_right ?_ (sq_nonneg _)
-            nlinarith [singularValues_nonneg T j,
-              singularValues_nonneg T ⟨k, hk⟩,
-              singularValues_antitone T
-                (show (⟨k, hk⟩ : Fin (finrank 𝕜 V)) ≤ j from h)]
-          · positivity
-      _ = (singularValues T ⟨k, hk⟩) ^ 2 *
-            ∑ j, ‖⟪svdBasis T j, v⟫_𝕜‖ ^ 2 := (Finset.mul_sum _ _ _).symm
-      _ = (singularValues T ⟨k, hk⟩) ^ 2 * ‖v‖ ^ 2 := by
-          rw [(svdBasis T).sum_sq_norm_inner_right]
-  have hb := Real.sqrt_le_sqrt key
-  rwa [Real.sqrt_sq (norm_nonneg _), Real.sqrt_mul (sq_nonneg _),
-    Real.sqrt_sq (singularValues_nonneg T _), Real.sqrt_sq (norm_nonneg _)] at hb
+omit [FiniteDimensional 𝕜 V] [FiniteDimensional 𝕜 W] in
+/-- {lit}`(T − Tₖ) e_{k+1} = s_{k+1} f_{k+1}`. -/
+theorem sub_truncSVD_apply_left {m : ℕ} {T : V →ₗ[𝕜] W} {s : Fin m → ℝ} {e : Fin m → V}
+    {f : Fin m → W} (h : IsSVD T s e f) {k : ℕ} (hk : k < m) :
+    (T - truncSVD s e f k : V →ₗ[𝕜] W) (e ⟨k, hk⟩) = (s ⟨k, hk⟩ : 𝕜) • f ⟨k, hk⟩ := by
+  rw [LinearMap.sub_apply, h.apply_left, truncSVD_apply, Finset.sum_eq_zero, sub_zero]
+  intro j hj
+  have hne : j ≠ ⟨k, hk⟩ := fun hjk => by
+    subst hjk; simp at hj
+  rw [orthonormal_iff_ite.mp h.orthonormal_left, ite_eq_right hne, mul_zero, zero_smul]
 
-/-- Lower bound (achieved): `s_{k+1} ≤ opNorm (T − truncSVD T k)`, witnessed by {lit}`eₖ`. -/
-theorem le_opNorm_sub_truncSVD (T : V →ₗ[𝕜] W) {k : ℕ} (hk : k < finrank 𝕜 V) :
-    singularValues T ⟨k, hk⟩ ≤ opNorm (T - truncSVD T k) := by
-  classical
-  have hnorm : ‖(T - truncSVD T k) (svdBasis T ⟨k, hk⟩)‖
-      = singularValues T ⟨k, hk⟩ := by
-    rw [sub_truncSVD_apply, Finset.sum_eq_single (⟨k, hk⟩ : Fin (finrank 𝕜 V))]
-    · rw [ite_eq_left (le_refl k), orthonormal_iff_ite.mp (svdBasis T).orthonormal, ite_eq_left rfl,
-        mul_one, ← svdBasis_image_eq, norm_image_svdBasis]
-    · intro j _ hj
-      rw [orthonormal_iff_ite.mp (svdBasis T).orthonormal,
-        ite_eq_right (fun hh => hj hh), mul_zero, ite_self, zero_smul]
-    · intro h; exact absurd (Finset.mem_univ _) h
-  have happ := opNorm_apply_le (T - truncSVD T k) (svdBasis T ⟨k, hk⟩)
-  rw [hnorm, (svdBasis T).orthonormal.1 ⟨k, hk⟩, mul_one] at happ
-  exact happ
+/-- 7.92, the equality {lit}`‖T − Tₖ‖ = s_{k+1}` is attained at {lit}`e_{k+1}`. -/
+theorem le_opNorm_sub_truncSVD {m : ℕ} {T : V →ₗ[𝕜] W} {s : Fin m → ℝ} {e : Fin m → V}
+    {f : Fin m → W} (h : IsSVD T s e f) {k : ℕ} (hk : k < m) :
+    s ⟨k, hk⟩ ≤ opNorm (T - truncSVD s e f k) := by
+  have happ := opNorm_apply_le (T - truncSVD s e f k) (e ⟨k, hk⟩)
+  rwa [sub_truncSVD_apply_left h hk, norm_smul, RCLike.norm_ofReal, abs_of_pos (h.pos _),
+    h.orthonormal_right.1, h.orthonormal_left.1, mul_one, mul_one] at happ
 
-/-- Lower bound: any {lit}`S` with {lit}`dim range S ≤ k` has `opNorm (T − S) ≥ s_{k+1}`.
-Following Axler, {lit}`S e₁, …, S e_{k+1}` is linearly dependent, which gives a nonzero
-{lit}`v = a₁e₁ + ⋯ + a_{k+1}e_{k+1}` with {lit}`S v = 0`; then `(T − S) v = T v` and
-{lit}`‖T v‖ ≥ s_{k+1} ‖v‖`. -/
-theorem le_opNorm_sub_of_rank_le (T : V →ₗ[𝕜] W) {k : ℕ} (hk : k < finrank 𝕜 V)
+/-- 7.92, second half of the proof: if {lit}`dim range S ≤ k` then
+{lit}`‖T − S‖ ≥ s_{k+1}`. Axler: {lit}`S e₁, …, S e_{k+1}` is linearly dependent, giving a
+nonzero {lit}`v = a₁e₁ + ⋯ + a_{k+1}e_{k+1}` with {lit}`S v = 0`, and
+{lit}`‖(T − S) v‖² = ‖T v‖² = s₁²|a₁|² + ⋯ + s_{k+1}²|a_{k+1}|² ≥ s_{k+1}²‖v‖²`. -/
+theorem le_opNorm_sub_of_rank_le {m : ℕ} {T : V →ₗ[𝕜] W} {s : Fin m → ℝ} {e : Fin m → V}
+    {f : Fin m → W} (hs : Antitone s) (h : IsSVD T s e f) {k : ℕ} (hk : k < m)
     (S : V →ₗ[𝕜] W) (hrank : finrank 𝕜 (LinearMap.range S) ≤ k) :
-    singularValues T ⟨k, hk⟩ ≤ opNorm (T - S) := by
+    s ⟨k, hk⟩ ≤ opNorm (T - S) := by
   classical
-  have hle : k + 1 ≤ finrank 𝕜 V := hk
-  set family := fun i : Fin (k + 1) => svdBasis T (Fin.castLE hle i) with hfam
-  set W := Submodule.span 𝕜 (Set.range family) with hWdef
-  have hli : LinearIndependent 𝕜 family :=
-    (svdBasis T).orthonormal.linearIndependent.comp _
-      (Fin.castLE_injective hle)
-  -- Axler: `S e₁, …, S e_{k+1}` is a list of length `k + 1` in `range S`, which has dimension
-  -- `≤ k`, so it is linearly dependent (2.22): `a₁ S e₁ + ⋯ + a_{k+1} S e_{k+1} = 0` with the
-  -- `aᵢ` not all `0`.
-  have hdep : ¬ LinearIndependent 𝕜
-      (fun i => (⟨S (family i), LinearMap.mem_range_self S _⟩ : LinearMap.range S)) := by
-    intro h
-    have := h.fintype_card_le_finrank
+  have hle : k + 1 ≤ m := hk
+  have heo : Orthonormal 𝕜 (fun i : Fin (k + 1) => e (Fin.castLE hle i)) :=
+    h.orthonormal_left.comp _ (Fin.castLE_injective hle)
+  have hfo : Orthonormal 𝕜 (fun i : Fin (k + 1) => f (Fin.castLE hle i)) :=
+    h.orthonormal_right.comp _ (Fin.castLE_injective hle)
+  -- `S e₁, …, S e_{k+1}` is a list of length `k + 1` in `range S`, which has dimension `≤ k`
+  have hdep : ¬ LinearIndependent 𝕜 (fun i : Fin (k + 1) =>
+      (⟨S (e (Fin.castLE hle i)), LinearMap.mem_range_self S _⟩ : LinearMap.range S)) := by
+    intro hli
+    have := hli.fintype_card_le_finrank
     rw [Fintype.card_fin] at this
     omega
   obtain ⟨a, ha, i0, hi0⟩ := Fintype.not_linearIndependent_iff.mp hdep
-  -- `v = a₁ e₁ + ⋯ + a_{k+1} e_{k+1}` is nonzero, lies in `W`, and `S v = 0`
-  set v := ∑ i, a i • family i with hv
-  have hvne : v ≠ 0 := fun h0 => hi0 (Fintype.linearIndependent_iff.mp hli a h0 i0)
+  -- `v = a₁ e₁ + ⋯ + a_{k+1} e_{k+1}` is nonzero and `S v = 0`
+  set v := ∑ i, a i • e (Fin.castLE hle i) with hv
+  have hvne : v ≠ 0 := fun h0 =>
+    hi0 (Fintype.linearIndependent_iff.mp heo.linearIndependent a h0 i0)
   have hSv : S v = 0 := by
     have := congrArg Subtype.val ha
     simpa [hv, map_sum, map_smul] using this
-  have hvW : v ∈ W := Submodule.sum_mem _ fun i _ =>
-    Submodule.smul_mem _ _ (Submodule.subset_span ⟨i, rfl⟩)
-  have hperp : ∀ j : Fin (finrank 𝕜 V), k + 1 ≤ (j : ℕ) →
-      ⟪svdBasis T j, v⟫_𝕜 = 0 := by
+  have hTv : T v = ∑ i, (a i * s (Fin.castLE hle i)) • f (Fin.castLE hle i) := by
+    rw [hv, map_sum]
+    refine Finset.sum_congr rfl fun i _ => ?_
+    rw [map_smul, h.apply_left, smul_smul]
+  have key : (s ⟨k, hk⟩ * ‖v‖) ^ 2 ≤ ‖T v‖ ^ 2 := by
+    rw [hTv, norm_sum_smul_sq hfo, mul_pow, hv, norm_sum_smul_sq heo, Finset.mul_sum]
+    refine Finset.sum_le_sum fun i _ => ?_
+    rw [norm_mul, mul_pow, RCLike.norm_ofReal, sq_abs, mul_comm (‖a i‖ ^ 2)]
+    exact mul_le_mul_of_nonneg_right (pow_le_pow_left₀ (h.pos _).le
+      (hs (show Fin.castLE hle i ≤ ⟨k, hk⟩ from Nat.lt_succ_iff.mp i.2)) 2) (sq_nonneg _)
+  have h1 : s ⟨k, hk⟩ * ‖v‖ ≤ ‖(T - S) v‖ := by
+    rw [LinearMap.sub_apply, hSv, sub_zero]
+    exact (pow_le_pow_iff_left₀ (mul_nonneg (h.pos _).le (norm_nonneg _)) (norm_nonneg _)
+      two_ne_zero).mp key
+  exact le_of_mul_le_mul_right (h1.trans (opNorm_apply_le _ v)) (norm_pos_iff.mpr hvne)
+
+omit [FiniteDimensional 𝕜 W] in
+/-- 7.92 {lit}`dim range Tₖ = k`: {lit}`Tₖ eⱼ = sⱼ fⱼ` for {lit}`j ≤ k`, so the orthonormal
+{lit}`f₁, …, fₖ` lie in {lit}`range Tₖ`. -/
+theorem finrank_range_truncSVD {m : ℕ} {T : V →ₗ[𝕜] W} {s : Fin m → ℝ} {e : Fin m → V}
+    {f : Fin m → W} (h : IsSVD T s e f) {k : ℕ} (hk : k ≤ m) :
+    finrank 𝕜 (LinearMap.range (truncSVD (𝕜 := 𝕜) s e f k)) = k := by
+  classical
+  refine le_antisymm (finrank_range_truncSVD_le s e f k) ?_
+  have happ : ∀ j : Fin m, (j : ℕ) < k → truncSVD (𝕜 := 𝕜) s e f k (e j) = (s j : 𝕜) • f j := by
     intro j hj
-    refine Submodule.span_induction (p := fun w _ => ⟪svdBasis T j, w⟫_𝕜 = 0)
-      ?_ ?_ ?_ ?_ hvW
-    · rintro _ ⟨i, rfl⟩
-      rw [hfam, orthonormal_iff_ite.mp (svdBasis T).orthonormal]
-      refine ite_eq_right (fun h => ?_)
-      have hji := h
-      have hi := i.isLt
-      rw [hji] at hj
-      simp only [Fin.val_castLE] at hj
-      omega
-    · exact inner_zero_right _
-    · intro x y _ _ hx hy; rw [inner_add_right, hx, hy, add_zero]
-    · intro c x _ hx; rw [inner_smul_right, hx, mul_zero]
-  have hTvSq : (singularValues T ⟨k, hk⟩) ^ 2 * ‖v‖ ^ 2 ≤ ‖T v‖ ^ 2 := by
-    rw [normSq_apply, ← (svdBasis T).sum_sq_norm_inner_right v, Finset.mul_sum]
-    refine Finset.sum_le_sum fun j _ => ?_
-    by_cases hjk : (j : ℕ) < k + 1
-    · refine mul_le_mul_of_nonneg_right ?_ (sq_nonneg _)
-      nlinarith [singularValues_nonneg T ⟨k, hk⟩,
-        singularValues_nonneg T j,
-        singularValues_antitone T
-          (show (j : Fin (finrank 𝕜 V)) ≤ ⟨k, hk⟩ from Nat.lt_succ_iff.mp hjk)]
-    · rw [hperp j (not_lt.mp hjk), norm_zero]; simp
-  have hTSv : ‖(T - S) v‖ = ‖T v‖ := by rw [LinearMap.sub_apply, hSv, sub_zero]
-  have hvpos : 0 < ‖v‖ := norm_pos_iff.mpr hvne
-  have h1 : singularValues T ⟨k, hk⟩ * ‖v‖ ≤ ‖T v‖ := by
-    rw [← Real.sqrt_sq (mul_nonneg (singularValues_nonneg T _) (norm_nonneg v)),
-      ← Real.sqrt_sq (norm_nonneg (T v))]
-    apply Real.sqrt_le_sqrt
-    rw [mul_pow]; exact hTvSq
-  have h2 := opNorm_apply_le (T - S) v
-  rw [hTSv] at h2
-  exact le_of_mul_le_mul_right (le_trans h1 h2) hvpos
-
-theorem truncSVD_apply_svdBasis (T : V →ₗ[𝕜] W) (k : ℕ) {j : Fin (finrank 𝕜 V)}
-    (hj : (j : ℕ) < k) : truncSVD T k (svdBasis T j) = (singularValues T j : 𝕜) • svdImage T j := by
-  rw [truncSVD_apply, Finset.sum_eq_single j]
-  · rw [orthonormal_iff_ite.mp (svdBasis T).orthonormal, ite_eq_left rfl, mul_one]
-  · intro i _ hi
-    rw [orthonormal_iff_ite.mp (svdBasis T).orthonormal, ite_eq_right hi, mul_zero, zero_smul]
-  · intro h; exact absurd (Finset.mem_filter.mpr ⟨Finset.mem_univ j, hj⟩) h
-
-/-- 7.92 {lit}`dim range Tₖ = k` when {lit}`k ≤ dim range T`. -/
-theorem finrank_range_truncSVD (T : V →ₗ[𝕜] W) {k : ℕ}
-    (hk : k ≤ finrank 𝕜 (LinearMap.range T)) :
-    finrank 𝕜 (LinearMap.range (truncSVD T k)) = k := by
-  refine le_antisymm (finrank_range_truncSVD_le T k) ?_
-  have hkV := hk.trans (LinearMap.finrank_range_le T)
-  have hne : ∀ i : Fin k, singularValues T (Fin.castLE hkV i) ≠ 0 := fun i =>
-    (singularValues_ne_zero_iff T _).mpr (lt_of_lt_of_le i.2 hk)
-  -- each `fⱼ = sⱼ⁻¹ Tₖ eⱼ` (`j < k`) lies in `range Tₖ`, and they are orthonormal
-  have hmem : ∀ i : Fin k, svdImage T (Fin.castLE hkV i) ∈ LinearMap.range (truncSVD T k) :=
-    fun i => ⟨(singularValues T (Fin.castLE hkV i) : 𝕜)⁻¹ • svdBasis T (Fin.castLE hkV i), by
-      rw [map_smul, truncSVD_apply_svdBasis T k i.2, smul_smul,
-        inv_mul_cancel₀ (RCLike.ofReal_ne_zero.mpr (hne i)), one_smul]⟩
+    rw [truncSVD_apply, Finset.sum_eq_single j]
+    · rw [orthonormal_iff_ite.mp h.orthonormal_left, ite_eq_left rfl, mul_one]
+    · intro i _ hi
+      rw [orthonormal_iff_ite.mp h.orthonormal_left, ite_eq_right hi, mul_zero, zero_smul]
+    · intro hj'; exact absurd (Finset.mem_filter.mpr ⟨Finset.mem_univ j, hj⟩) hj'
+  have hmem : ∀ i : Fin k, f (Fin.castLE hk i) ∈ LinearMap.range (truncSVD (𝕜 := 𝕜) s e f k) :=
+    fun i => ⟨(s (Fin.castLE hk i) : 𝕜)⁻¹ • e (Fin.castLE hk i), by
+      rw [map_smul, happ _ i.2, smul_smul,
+        inv_mul_cancel₀ (RCLike.ofReal_ne_zero.mpr (h.pos _).ne'), one_smul]⟩
   have hli : LinearIndependent 𝕜 (fun i : Fin k =>
-      (⟨_, hmem i⟩ : LinearMap.range (truncSVD T k))) := by
-    apply LinearIndependent.of_comp (LinearMap.range (truncSVD T k)).subtype
-    exact (svdImage_orthonormal T).linearIndependent.comp (fun i => ⟨Fin.castLE hkV i, hne i⟩)
-      (fun _ _ h => Fin.castLE_injective hkV (congrArg Subtype.val h))
+      (⟨_, hmem i⟩ : LinearMap.range (truncSVD (𝕜 := 𝕜) s e f k))) := by
+    apply LinearIndependent.of_comp (LinearMap.range (truncSVD (𝕜 := 𝕜) s e f k)).subtype
+    exact h.orthonormal_right.linearIndependent.comp _ (Fin.castLE_injective hk)
   simpa using hli.fintype_card_le_finrank
 
-/-- 7.92 Best approximation by a linear map whose range has dimension {lit}`≤ k`: for
-{lit}`k < dim range T`, the minimum of {lit}`‖T − S‖` over {lit}`dim range S ≤ k` is
-{lit}`s_{k+1}` (index {lit}`k` from {lit}`0`), and {lit}`Tₖ` has {lit}`dim range Tₖ = k`
+/-- 7.92 Best approximation by a linear map whose range has dimension {lit}`≤ k`: if
+{lit}`T v = s₁⟨v, e₁⟩f₁ + ⋯ + sₘ⟨v, eₘ⟩fₘ` is an SVD with {lit}`s₁ ≥ ⋯ ≥ sₘ` and
+{lit}`k < m`, then {lit}`min{‖T − S‖ : dim range S ≤ k} = s_{k+1}`, {lit}`dim range Tₖ = k`
 and {lit}`‖T − Tₖ‖ = s_{k+1}`. -/
+theorem isLeast_opNorm_sub_of_isSVD {m : ℕ} {T : V →ₗ[𝕜] W} {s : Fin m → ℝ} {e : Fin m → V}
+    {f : Fin m → W} (hs : Antitone s) (h : IsSVD T s e f) {k : ℕ} (hk : k < m) :
+    IsLeast {r : ℝ | ∃ S : V →ₗ[𝕜] W, finrank 𝕜 (LinearMap.range S) ≤ k ∧ opNorm (T - S) = r}
+        (s ⟨k, hk⟩) ∧
+      finrank 𝕜 (LinearMap.range (truncSVD (𝕜 := 𝕜) s e f k)) = k ∧
+      opNorm (T - truncSVD s e f k) = s ⟨k, hk⟩ := by
+  have hnorm := le_antisymm (opNorm_sub_truncSVD_le hs h hk) (le_opNorm_sub_truncSVD h hk)
+  have hrank := finrank_range_truncSVD h hk.le
+  refine ⟨⟨⟨truncSVD s e f k, hrank.le, hnorm⟩, ?_⟩, hrank, hnorm⟩
+  rintro r ⟨S, hS, rfl⟩
+  exact le_opNorm_sub_of_rank_le hs h hk S hS
+
+/-- 7.92 with {lit}`s₁ ≥ ⋯ ≥ sₘ` the positive singular values of {lit}`T`:
+{lit}`min{‖T − S‖ : dim range S ≤ k} = s_{k+1}` for {lit}`k < m`. -/
 theorem isLeast_opNorm_sub (T : V →ₗ[𝕜] W) {k : ℕ} (hk : k < finrank 𝕜 (LinearMap.range T)) :
     IsLeast {r : ℝ | ∃ S : V →ₗ[𝕜] W, finrank 𝕜 (LinearMap.range S) ≤ k ∧ opNorm (T - S) = r}
-        (singularValues T ⟨k, hk.trans_le (LinearMap.finrank_range_le T)⟩) ∧
-      finrank 𝕜 (LinearMap.range (truncSVD T k)) = k ∧
-      opNorm (T - truncSVD T k) = singularValues T ⟨k, hk.trans_le (LinearMap.finrank_range_le T)⟩ := by
-  have hkV := hk.trans_le (LinearMap.finrank_range_le T)
-  have hnorm := le_antisymm (opNorm_sub_truncSVD_le T hkV) (le_opNorm_sub_truncSVD T hkV)
-  refine ⟨⟨⟨truncSVD T k, finrank_range_truncSVD_le T k, hnorm⟩, ?_⟩,
-    finrank_range_truncSVD T hk.le, hnorm⟩
-  rintro r ⟨S, hrank, rfl⟩
-  exact le_opNorm_sub_of_rank_le T hkV S hrank
+      (singularValues T ⟨k, hk.trans_le (LinearMap.finrank_range_le T)⟩) :=
+  (isLeast_opNorm_sub_of_isSVD (fun a b hab => singularValues_antitone T
+    (show Fin.castLE (LinearMap.finrank_range_le T) a ≤ Fin.castLE _ b from hab))
+    (isSVD_svd T) hk).1
 
 /-! # Polar Decomposition -/
 
 /-! 7.93 Polar decomposition
 
-Suppose {lit}`T ∈ ℒ(V)`. Then there is an isometry (unitary operator) {lit}`S` and
-the positive operator {lit}`R = √(T* T)` (with {lit}`R ∘ R = T* T`) such that
-{lit}`T = S ∘ R`.
-
-*Construction* (Axler's). Let {lit}`e = svdBasis T` and let {lit}`fₖ = svdImage T k` be the
-orthonormal image frame (7E). The operator {lit}`R v = s₁⟨v, e₁⟩e₁ + ⋯ + sₙ⟨v, eₙ⟩eₙ` is
-positive (its matrix in {lit}`e` is diagonal with nonnegative entries, 7.38) and
-{lit}`R² = T* T` (both send {lit}`eₖ` to {lit}`sₖ² eₖ`), so it is {lit}`√(T* T)` (7.39), and
-{lit}`(S ∘ R) eₖ = sₖ S eₖ`. Extending the orthonormal list
-{lit}`{fₖ : sₖ ≠ 0}` to a full orthonormal basis {lit}`fFull` of {lit}`V`
-({name}`Orthonormal.exists_orthonormalBasis_extension_of_card_eq`) and defining
-{lit}`S eₖ = fFull k` makes {lit}`S` an isometry (it maps an orthonormal basis to
-an orthonormal basis) with {lit}`(S ∘ R) eₖ = sₖ fₖ = T eₖ`. -/
+For {lit}`T ∈ ℒ(V)` there is a unitary {lit}`S` with {lit}`T = S √(T* T)`. Axler's proof:
+{lit}`R v = s₁⟨v, e₁⟩e₁ + ⋯ + sₙ⟨v, eₙ⟩eₙ` is positive with {lit}`R² = T* T`, so
+{lit}`R = √(T* T)` (7.39); extend the {lit}`fₖ` with {lit}`sₖ ≠ 0` to an orthonormal basis
+and set {lit}`S eₖ = fₖ`. -/
 theorem polarDecomposition (T : V →ₗ[𝕜] V) :
-    ∃ S : V →ₗ[𝕜] V, Isometry S ∧ T = S ∘ₗ sqrt (T∗ ∘ₗ T) := by
+    ∃ S : V →ₗ[𝕜] V, S ∈ unitary (V →ₗ[𝕜] V) ∧ T = S ∘ₗ sqrt (T∗ ∘ₗ T) := by
   -- Axler's `√(T* T)`: the operator `R v = s₁⟨v, e₁⟩e₁ + ⋯`, i.e. `R eₖ = sₖ eₖ`.
   set R := (svdBasis T).toBasis.constr 𝕜
     (fun i => (singularValues T i : 𝕜) • svdBasis T i) with hRdef
@@ -663,7 +575,7 @@ theorem polarDecomposition (T : V →ₗ[𝕜] V) :
     exact fFull.orthonormal
   -- by 7.39, `R` is `√(T* T)`
   rw [← eq_sqrt (adjoint_comp_self_isPositive T) hRpos hRR]
-  refine ⟨S, hSiso, ?_⟩
+  refine ⟨S, (mem_unitary_iff_isometry S).mpr hSiso, ?_⟩
   apply (svdBasis T).toBasis.ext
   intro i
   simp only [OrthonormalBasis.coe_toBasis, LinearMap.comp_apply]
@@ -676,19 +588,15 @@ theorem polarDecomposition (T : V →ₗ[𝕜] V) :
   · rw [hfFull i h]
     exact svdBasis_image_eq T i
 
-/-- 7.93 packaged with the unitary predicate: for {lit}`T ∈ ℒ(V)` there is a
-unitary {lit}`S` with {lit}`T = S √(T* T)`. -/
-theorem polarDecomposition_unitary (T : V →ₗ[𝕜] V) :
-    ∃ S : V →ₗ[𝕜] V, S ∈ unitary (V →ₗ[𝕜] V) ∧ T = S ∘ₗ sqrt (T∗ ∘ₗ T) := by
-  obtain ⟨S, hS, hT⟩ := polarDecomposition T
-  exact ⟨S, (mem_unitary_iff_isometry S).mpr hS, hT⟩
-
 /-! # Operators Applied to Ellipsoids and Parallelepipeds -/
 
 /-! 7.95 Definition: ball, {lit}`B`
 
 The ball {lit}`B` in {lit}`V` of radius {lit}`1` centered at {lit}`0`. -/
 def ball : Set V := {v : V | ‖v‖ < 1}
+
+theorem ball_eq_metric_ball : (ball : Set V) = Metric.ball 0 1 := by
+  ext v; simp [ball]
 
 /-! 7.96 Definition: ellipsoid, {lit}`E(s₁ f₁, …, sₙ fₙ)`, principal axes
 
@@ -712,82 +620,53 @@ The examples 7.97 ({lit}`E(2f₁, f₂)` in {lit}`ℝ²`, {lit}`E(4f₁, 3f₂, 
 image of {lit}`Ω ⊆ V` under {lit}`T` is mathlib's set image {lit}`T '' Ω`; in
 particular {lit}`T(V) = range T`. We use {lit}`T '' Ω` directly below. -/
 
-/-! 7.99 Invertible operator takes the ball to an ellipsoid.
+omit [FiniteDimensional 𝕜 V] in
+/-- {lit}`E(f₁, …, fₙ) = B` for every orthonormal basis {lit}`f` (Parseval, 6.30(b)). -/
+theorem ellipsoid_one {n : ℕ} (f : OrthonormalBasis (Fin n) 𝕜 V) :
+    ellipsoid (𝕜 := 𝕜) (f ·) (fun _ => 1) = ball := by
+  ext v
+  show (∑ i, ‖⟪f i, v⟫_𝕜‖ ^ 2 / 1 ^ 2 < 1) ↔ ‖v‖ < 1
+  simp only [one_pow, div_one]
+  rw [← LADR.Section_6B.parseval f v]
+  exact sq_lt_one_iff₀ (norm_nonneg v)
 
-For invertible {lit}`T` with SVD {lit}`T v = ∑ sₖ ⟨v, eₖ⟩ fₖ`,
-{lit}`T(B) = E(s₁ f₁, …, sₙ fₙ)`. The proof rests on the coordinate identity
-{lit}`∑ ‖⟨T v, fₖ⟩‖² / sₖ² = ∑ ‖⟨v, eₖ⟩‖² = ‖v‖²` (from {name}`LADR.Section_7E.svd_apply`,
-{lit}`⟪fₖ, T v⟫ = sₖ ⟪eₖ, v⟫`, and Parseval), so {lit}`T v` lies in the ellipsoid
-exactly when {lit}`‖v‖ < 1`. -/
-theorem image_ball_eq_ellipsoid (T : V →ₗ[𝕜] V) (hT : Function.Bijective T) :
-    T '' ball = ellipsoid (𝕜 := 𝕜) (LADR.Section_7E.svdImage T) (LADR.Section_7E.singularValues T) := by
-  set e := LADR.Section_7E.svdBasis T
-  set s := LADR.Section_7E.singularValues T with hs
-  set f := LADR.Section_7E.svdImage T with hf
-  -- every singular value is nonzero (`T` injective)
-  have hspos : ∀ k, s k ≠ 0 := by
-    intro k
-    rw [hs, ← LADR.Section_7E.norm_image_svdBasis T k, ne_eq, norm_eq_zero]
-    intro h
-    exact LADR.Section_7E.svdBasis_ne_zero T k (hT.injective (by rw [h, map_zero]))
-  -- the `fₖ` are orthonormal (all indices are positive-singular-value indices)
-  have hON : ∀ j k, ⟪f j, f k⟫_𝕜 = if j = k then 1 else 0 := by
-    intro j k
-    have h := orthonormal_iff_ite.mp (LADR.Section_7E.svdImage_orthonormal T)
-      ⟨j, hspos j⟩ ⟨k, hspos k⟩
-    simpa using h
-  -- `⟪fₖ, T v⟫ = sₖ ⟪eₖ, v⟫`
-  have hinner : ∀ (v : V) (k), ⟪f k, T v⟫_𝕜 = (s k : 𝕜) * ⟪e k, v⟫_𝕜 := by
-    intro v k
-    rw [LADR.Section_7E.svd_apply T v, inner_sum, Finset.sum_eq_single k]
-    · rw [inner_smul_right, inner_smul_right, hON k k, ite_eq_left rfl, mul_one]
-    · intro j _ hjk
-      rw [inner_smul_right, inner_smul_right, hON k j, ite_eq_right (Ne.symm hjk), mul_zero, mul_zero]
-    · intro h; exact absurd (Finset.mem_univ k) h
-  -- the coordinate identity `∑ ‖⟪fₖ, T v⟫‖²/sₖ² = ‖v‖²`
-  have hkey : ∀ v : V, ∑ k, ‖⟪f k, T v⟫_𝕜‖ ^ 2 / (s k) ^ 2 = ‖v‖ ^ 2 := by
-    intro v
-    rw [← (e).sum_sq_norm_inner_right v]
-    refine Finset.sum_congr rfl fun k _ => ?_
-    rw [hinner v k, div_eq_iff (pow_ne_zero 2 (hspos k)), norm_mul, mul_pow,
-      RCLike.norm_ofReal, sq_abs, mul_comm]
-  ext w
-  simp only [ball, ellipsoid, Set.mem_image, Set.mem_ofPred_eq]
-  constructor
-  · rintro ⟨v, hv, rfl⟩
-    rw [hkey v]
-    exact pow_lt_one₀ (norm_nonneg v) hv two_ne_zero
-  · intro hw
-    obtain ⟨v, rfl⟩ := hT.surjective w
-    rw [hkey v] at hw
-    exact ⟨v, by nlinarith [norm_nonneg v], rfl⟩
+omit [FiniteDimensional 𝕜 V] [FiniteDimensional 𝕜 W] in
+/-- In an SVD, {lit}`⟨T v, fₖ⟩ = sₖ⟨v, eₖ⟩`. -/
+theorem inner_apply_of_isSVD {ι : Type*} [Fintype ι] {T : V →ₗ[𝕜] W} {s : ι → ℝ}
+    {e : ι → V} {f : ι → W} (h : IsSVD T s e f) (v : V) (k : ι) :
+    ⟪f k, T v⟫_𝕜 = (s k : 𝕜) * ⟪e k, v⟫_𝕜 := by
+  classical
+  rw [h.apply_eq v, inner_sum, Finset.sum_eq_single k]
+  · rw [inner_smul_right, inner_smul_right, orthonormal_iff_ite.mp h.orthonormal_right k k,
+      ite_eq_left rfl, mul_one]
+  · intro j _ hjk
+    rw [inner_smul_right, inner_smul_right, orthonormal_iff_ite.mp h.orthonormal_right k j,
+      ite_eq_right (Ne.symm hjk), mul_zero, mul_zero]
+  · intro hk; exact absurd (Finset.mem_univ k) hk
 
-/-- 7.99 An invertible operator maps the ball {lit}`B` onto an ellipsoid. -/
-theorem isEllipsoid_image_ball (T : V →ₗ[𝕜] V) (hT : Function.Bijective T) :
-    IsEllipsoid 𝕜 (T '' ball) := by
+/-- An invertible {lit}`T ∈ ℒ(V)` has an SVD {lit}`T v = s₁⟨v, e₁⟩f₁ + ⋯ + sₙ⟨v, eₙ⟩fₙ` over
+orthonormal bases {lit}`e`, {lit}`f` of {lit}`V` (7.100). -/
+theorem exists_isSVD_orthonormalBasis (T : V →ₗ[𝕜] V) (hT : Function.Bijective T) :
+    ∃ e f : OrthonormalBasis (Fin (finrank 𝕜 V)) 𝕜 V, IsSVD T (singularValues T) e f := by
   have hne := (injective_iff_singularValues_ne_zero T).mp hT.injective
-  have hon : Orthonormal 𝕜 (svdImage T) :=
-    (svdImage_orthonormal T).comp (fun k => ⟨k, hne k⟩) fun _ _ h => congrArg Subtype.val h
-  let f := OrthonormalBasis.mk hon
-    (hon.linearIndependent.span_eq_top_of_card_eq_finrank' (Fintype.card_fin _)).ge
-  refine ⟨f, singularValues T, fun k => lt_of_le_of_ne (singularValues_nonneg T k)
-    (Ne.symm (hne k)), ?_⟩
-  rw [image_ball_eq_ellipsoid T hT]
-  congr 1
-  funext k
-  simp [f]
+  have h : IsSVD T (singularValues T) (svdBasis T) (svdImage T) :=
+    (isSVD_svdIndex T).reindex (Equiv.subtypeUnivEquiv hne).symm
+  refine ⟨svdBasis T, OrthonormalBasis.mk h.orthonormal_right
+    (h.orthonormal_right.linearIndependent.span_eq_top_of_card_eq_finrank'
+      (Fintype.card_fin _)).ge, ?_⟩
+  rwa [OrthonormalBasis.coe_mk]
 
 omit [FiniteDimensional 𝕜 V] in
-/-- General principle behind 7.99/7.101: an invertible {lit}`S` acting diagonally on an
-orthonormal basis ({lit}`⟨g k, S v⟩ = r k ⟨g k, v⟩`, all {lit}`r k ≠ 0`) carries the ball
-onto the ellipsoid `E(r₁ g₁, …, rₙ gₙ)`. -/
-theorem image_ball_eq_ellipsoid_of_diag {n : ℕ} (S : V →ₗ[𝕜] V) (hS : Function.Bijective S)
-    (g : OrthonormalBasis (Fin n) 𝕜 V) (r : Fin n → ℝ) (hr : ∀ k, r k ≠ 0)
-    (hSg : ∀ (v : V) (k), ⟪g k, S v⟫_𝕜 = (r k : 𝕜) * ⟪g k, v⟫_𝕜) :
+/-- General principle behind 7.99/7.101: an invertible {lit}`S` with
+{lit}`⟨S v, gₖ⟩ = rₖ⟨v, eₖ⟩` for orthonormal bases {lit}`e`, {lit}`g` and all {lit}`rₖ ≠ 0`
+maps the ball onto the ellipsoid {lit}`E(r₁g₁, …, rₙgₙ)`. -/
+theorem image_ball_eq_ellipsoid_of_inner {n : ℕ} (S : V →ₗ[𝕜] V) (hS : Function.Bijective S)
+    (e g : OrthonormalBasis (Fin n) 𝕜 V) (r : Fin n → ℝ) (hr : ∀ k, r k ≠ 0)
+    (hSg : ∀ (v : V) (k), ⟪g k, S v⟫_𝕜 = (r k : 𝕜) * ⟪e k, v⟫_𝕜) :
     S '' ball = ellipsoid (𝕜 := 𝕜) (g ·) r := by
   have hkey : ∀ v : V, ∑ k, ‖⟪g k, S v⟫_𝕜‖ ^ 2 / (r k) ^ 2 = ‖v‖ ^ 2 := by
     intro v
-    rw [← g.sum_sq_norm_inner_right v]
+    rw [← e.sum_sq_norm_inner_right v]
     refine Finset.sum_congr rfl fun k _ => ?_
     rw [hSg v k, div_eq_iff (pow_ne_zero 2 (hr k)), norm_mul, mul_pow,
       RCLike.norm_ofReal, sq_abs, mul_comm]
@@ -800,6 +679,22 @@ theorem image_ball_eq_ellipsoid_of_diag {n : ℕ} (S : V →ₗ[𝕜] V) (hS : F
     obtain ⟨v, rfl⟩ := hS.surjective w
     rw [hkey v] at hw
     exact ⟨v, by nlinarith [norm_nonneg v], rfl⟩
+
+/-! 7.99 Invertible operator takes ball to ellipsoid -/
+
+omit [FiniteDimensional 𝕜 V] in
+/-- 7.99, Axler's proof: if {lit}`T v = s₁⟨v, e₁⟩f₁ + ⋯ + sₙ⟨v, eₙ⟩fₙ` is an SVD over
+orthonormal bases of {lit}`V`, then {lit}`T(B) = E(s₁f₁, …, sₙfₙ)`. -/
+theorem image_ball_eq_ellipsoid (T : V →ₗ[𝕜] V) (hT : Function.Bijective T) {n : ℕ}
+    {s : Fin n → ℝ} (e f : OrthonormalBasis (Fin n) 𝕜 V) (h : IsSVD T s e f) :
+    T '' ball = ellipsoid (𝕜 := 𝕜) (f ·) s :=
+  image_ball_eq_ellipsoid_of_inner T hT e f s (fun k => (h.pos k).ne') (inner_apply_of_isSVD h)
+
+/-- 7.99 An invertible operator maps the ball {lit}`B` onto an ellipsoid. -/
+theorem isEllipsoid_image_ball (T : V →ₗ[𝕜] V) (hT : Function.Bijective T) :
+    IsEllipsoid 𝕜 (T '' ball) := by
+  obtain ⟨e, f, h⟩ := exists_isSVD_orthonormalBasis T hT
+  exact ⟨f, singularValues T, h.pos, image_ball_eq_ellipsoid T hT e f h⟩
 
 /-- The diagonal stretch with {lit}`S gₖ = rₖ gₖ`, i.e. `S v = ∑ₖ rₖ ⟨v, gₖ⟩ gₖ`. -/
 noncomputable def stretchOp {n : ℕ} (g : OrthonormalBasis (Fin n) 𝕜 V) (r : Fin n → ℝ) :
@@ -836,8 +731,8 @@ theorem stretchOp_bijective {n : ℕ} (g : OrthonormalBasis (Fin n) 𝕜 V) (r :
 
 theorem stretchOp_image_ball {n : ℕ} (g : OrthonormalBasis (Fin n) 𝕜 V) (r : Fin n → ℝ)
     (hr : ∀ k, r k ≠ 0) : stretchOp g r '' ball = ellipsoid (𝕜 := 𝕜) (g ·) r :=
-  image_ball_eq_ellipsoid_of_diag (stretchOp g r) (stretchOp_bijective g r hr) g r hr
-    (fun v k => stretchOp_inner g r v k)
+  image_ball_eq_ellipsoid_of_inner (stretchOp g r) (stretchOp_bijective g r hr) g g r hr
+    (stretchOp_inner g r)
 
 /-- 7.101 An invertible operator maps every ellipsoid to an ellipsoid. Axler's argument:
 {lit}`E(r₁g₁, …, rₙgₙ)` is the image of the ball under the stretch {lit}`S gₖ = rₖ gₖ`,
@@ -862,11 +757,14 @@ def parallelepiped {n : ℕ} (u : V) (v : Fin n → V) : Set V :=
 
 /-! 7.103 Example: parallelepipeds — pictures illustrating 7.102, omitted. -/
 
+variable (𝕜) in
+/-- {lit}`Ω` is a *parallelepiped* in {lit}`V` (7.102): {lit}`Ω = u + P(v₁, …, vₙ)` for some
+{lit}`u ∈ V` and basis {lit}`v₁, …, vₙ` of {lit}`V`. -/
+def IsParallelepiped (Ω : Set V) : Prop :=
+  ∃ (u : V) (v : Module.Basis (Fin (finrank 𝕜 V)) 𝕜 V), Ω = parallelepiped (𝕜 := 𝕜) u v
+
 omit [FiniteDimensional 𝕜 V] in
-/-- 7.104 An invertible operator takes parallelepipeds to parallelepipeds:
-{lit}`T(u + P(v₁, …, vₙ)) = T u + P(T v₁, …, T vₙ)`. (The set equality is pure
-linearity; invertibility of {lit}`T` is what makes {lit}`T v₁, …, T vₙ` a basis, so
-the image is again a genuine parallelepiped.) -/
+/-- 7.104 {lit}`T(u + P(v₁, …, vₙ)) = T u + P(T v₁, …, T vₙ)` (by linearity). -/
 theorem image_parallelepiped {n : ℕ} (T : V →ₗ[𝕜] V) (u : V) (v : Fin n → V) :
     T '' parallelepiped (𝕜 := 𝕜) u v = parallelepiped (𝕜 := 𝕜) (T u) (fun i => T (v i)) := by
   ext y
@@ -879,6 +777,16 @@ theorem image_parallelepiped {n : ℕ} (T : V →ₗ[𝕜] V) (u : V) (v : Fin n
     refine ⟨u + ∑ i, (a i : 𝕜) • v i, ⟨a, ha, rfl⟩, ?_⟩
     rw [map_add, map_sum]; simp only [map_smul]
 
+omit [FiniteDimensional 𝕜 V] in
+/-- 7.104 An invertible operator takes parallelepipeds to parallelepipeds: because
+{lit}`T` is invertible, {lit}`T v₁, …, T vₙ` is a basis of {lit}`V`. -/
+theorem IsParallelepiped.image {Ω : Set V} (hΩ : IsParallelepiped 𝕜 Ω) (T : V →ₗ[𝕜] V)
+    (hT : Function.Bijective T) : IsParallelepiped 𝕜 (T '' Ω) := by
+  obtain ⟨u, v, rfl⟩ := hΩ
+  refine ⟨T u, v.map (LinearEquiv.ofBijective T hT), ?_⟩
+  rw [image_parallelepiped]
+  congr 1
+
 /-! 7.105 Definition: box
 
 A *box* {lit}`u + P(r₁ e₁, …, rₙ eₙ)` is a parallelepiped whose defining edges are
@@ -886,6 +794,13 @@ positive multiples of an orthonormal basis. We express it as
 {lit}`parallelepiped u (fun k => (rₖ : 𝕜) • e k)`. (7.106 gives pictures, omitted.) -/
 def box {n : ℕ} (u : V) (r : Fin n → ℝ) (e : OrthonormalBasis (Fin n) 𝕜 V) : Set V :=
   parallelepiped (𝕜 := 𝕜) u (fun i => (r i : 𝕜) • e i)
+
+variable (𝕜) in
+/-- {lit}`Ω` is a *box* in {lit}`V` (7.105): {lit}`Ω = u + P(r₁e₁, …, rₙeₙ)` for some
+{lit}`u ∈ V`, positive {lit}`r₁, …, rₙ` and orthonormal basis {lit}`e₁, …, eₙ` of {lit}`V`. -/
+def IsBox (Ω : Set V) : Prop :=
+  ∃ (u : V) (r : Fin (finrank 𝕜 V) → ℝ) (e : OrthonormalBasis (Fin (finrank 𝕜 V)) 𝕜 V),
+    (∀ i, 0 < r i) ∧ Ω = box u r e
 
 omit [FiniteDimensional 𝕜 V] in
 /-- 7.107 Every invertible operator takes some boxes to boxes: if
@@ -900,27 +815,23 @@ theorem image_box {n : ℕ} (T : V →ₗ[𝕜] V) (e f : OrthonormalBasis (Fin 
     rw [map_smul, hT, smul_smul, Pi.mul_apply, RCLike.ofReal_mul]
   rw [box, box, image_parallelepiped, hedge]
 
+/-- 7.107 Every invertible operator takes some boxes to boxes: with {lit}`e` from an SVD of
+{lit}`T`, every box {lit}`u + P(r₁e₁, …, rₙeₙ)` is mapped onto a box. -/
+theorem exists_isBox_image (T : V →ₗ[𝕜] V) (hT : Function.Bijective T) :
+    ∃ e : OrthonormalBasis (Fin (finrank 𝕜 V)) 𝕜 V, ∀ (u : V) (r : Fin (finrank 𝕜 V) → ℝ),
+      (∀ i, 0 < r i) → IsBox 𝕜 (T '' box u r e) := by
+  obtain ⟨e, f, h⟩ := exists_isSVD_orthonormalBasis T hT
+  exact ⟨e, fun u r hr => ⟨T u, r * singularValues T, f, fun i => mul_pos (hr i) (h.pos i),
+    image_box T e f _ h.apply_left u r⟩⟩
+
 /-! # Volume via Singular Values -/
 
-/-! 7.108 Definition: volume of a box, 7.109 Definition: volume, 7.110 Example, and
-7.111 volume changes by a factor of the product of the singular values.
+/-! 7.108 Definition: volume of a box, 7.109 Definition: volume, 7.110 Example, 7.111
 
-Axler takes {lit}`𝐅 = 𝐑` and an intuitive (non-rigorous) notion of volume:
-{lit}`volume(u + P(r₁ e₁, …, rₙ eₙ)) = r₁ ⋯ rₙ` (7.108), extended to arbitrary
-subsets by approximation with disjoint boxes (7.109). The headline result 7.111
-states that for invertible {lit}`T ∈ ℒ(V)` and {lit}`Ω ⊆ V`,
-{lit}`volume T(Ω) = (s₁ ⋯ sₙ)(volume Ω)`, where {lit}`s₁ ⋯ sₙ = |det T|` (9.60/9.61).
-
-The definitions 7.108/7.109 (volume of a box, and volume of a general set by box
-approximation) and the example 7.110 stay in prose: Axler himself notes these
-belong to analysis rather than linear algebra and works only with an intuitive
-notion of volume. But the **headline theorem 7.111 is proved**, using measure
-theory for {lit}`volume`: on {lit}`ℝⁿ` the additive Haar measure satisfies
-{lit}`volume T(Ω) = (s₁ ⋯ sₙ) · volume Ω`, formalized as
-{lit}`LADR.Section_9C.volume_image_eq_prod_singularValues` (the Haar
-change-of-variables {name}`MeasureTheory.Measure.addHaar_image_linearMap`, 9.61,
-with Jacobian {lit}`|det T|` rewritten as {lit}`∏ sᵢ` by 9.60). The linear-algebra
-input 7.107 (boxes to boxes) is proved above as {lit}`image_box`. -/
+Axler's volume (7.108–7.109) is deliberately informal (approximation by boxes), so
+7.108–7.110 stay in prose. 7.111, {lit}`volume T(Ω) = (s₁ ⋯ sₙ)(volume Ω)` for invertible
+{lit}`T` on a real space, is proved with Haar measure in 9C as
+{lit}`LADR.Section_9C.volume_image_eq_prod_singularValues`. -/
 
 /-! # Properties of an Operator as Determined by Its Eigenvalues
 
@@ -970,10 +881,16 @@ theorem exercise_7F_5 {U : Type*} [NormedAddCommGroup U] [InnerProductSpace 𝕜
     opNorm (S ∘ₗ T) ≤ opNorm S * opNorm T := by
   sorry
 
+variable (𝕜) in
+/-- The operator {lit}`S` of the answer to 7F.6. -/
+noncomputable def S_7F_6 : EuclideanSpace 𝕜 (Fin 2) →ₗ[𝕜] EuclideanSpace 𝕜 (Fin 2) := sorry
+
+variable (𝕜) in
+/-- The operator {lit}`T` of the answer to 7F.6. -/
+noncomputable def T_7F_6 : EuclideanSpace 𝕜 (Fin 2) →ₗ[𝕜] EuclideanSpace 𝕜 (Fin 2) := sorry
+
 /-- 7F.6 Counterexample: {lit}`‖ST‖ = ‖TS‖` can fail. -/
-theorem exercise_7F_6 :
-    ¬ ∀ (E : Type) [NormedAddCommGroup E] [InnerProductSpace 𝕜 E] [FiniteDimensional 𝕜 E]
-      (S T : E →ₗ[𝕜] E), opNorm (S ∘ₗ T) = opNorm (T ∘ₗ S) := by
+theorem exercise_7F_6 : opNorm (S_7F_6 𝕜 ∘ₗ T_7F_6 𝕜) ≠ opNorm (T_7F_6 𝕜 ∘ₗ S_7F_6 𝕜) := by
   sorry
 
 /-- 7F.7 {lit}`d(S, T) = ‖S − T‖` is a metric on {lit}`ℒ(V, W)`. -/
@@ -1011,9 +928,7 @@ theorem exercise_7F_10 (h : 1 < finrank 𝕜 V) (T : V →ₗ[𝕜] V)
 /-- 7F.11 Over {lit}`ℂ`, every operator is a limit of diagonalizable operators. -/
 theorem exercise_7F_11 {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ E]
     [FiniteDimensional ℂ E] (T : E →ₗ[ℂ] E) (ε : ℝ) (hε : 0 < ε) :
-    ∃ S : E →ₗ[ℂ] E,
-      (∃ b : Module.Basis (Fin (finrank ℂ E)) ℂ E, ∀ i, ∃ μ : ℂ, S (b i) = μ • b i) ∧
-        0 < opNorm (T - S) ∧ opNorm (T - S) < ε := by
+    ∃ S : E →ₗ[ℂ] E, Section_5D.IsDiagonalizable S ∧ 0 < opNorm (T - S) ∧ opNorm (T - S) < ε := by
   sorry
 
 /-- 7F.12 For a positive operator {lit}`T`, {lit}`‖√T‖ = √‖T‖`. -/
@@ -1076,16 +991,15 @@ theorem exercise_7F_19 (T : V →ₗ[𝕜] W) :
   sorry
 
 /-- 7F.20 For a normal operator {lit}`T` and {lit}`k ≥ 1`, {lit}`‖Tᵏ‖ = ‖T‖ᵏ`. -/
-theorem exercise_7F_20 {T : V →ₗ[𝕜] V}
-    (hT : T∗ ∘ₗ T = T ∘ₗ T∗) (k : ℕ) (hk : 0 < k) :
+theorem exercise_7F_20 {T : V →ₗ[𝕜] V} (hT : IsStarNormal T) (k : ℕ) (hk : 0 < k) :
     opNorm (T ^ k) = opNorm T ^ k := by
   sorry
 
 /-- 7F.21 If {lit}`dim V, dim W > 1`, the operator norm on {lit}`ℒ(V, W)` does not
 come from an inner product. -/
 theorem exercise_7F_21 (hV : 1 < finrank 𝕜 V) (hW : 1 < finrank 𝕜 W) :
-    ¬ ∃ core : InnerProductSpace.Core 𝕜 (V →ₗ[𝕜] W),
-      ∀ T : V →ₗ[𝕜] W, opNorm T = Real.sqrt (RCLike.re (core.inner T T)) := by
+    ¬ ∃ g : (V →ₗ[𝕜] W) → (V →ₗ[𝕜] W) → 𝕜, Section_6A.IsInnerProductForm g ∧
+      ∀ T : V →ₗ[𝕜] W, opNorm T = Real.sqrt (RCLike.re (g T T)) := by
   sorry
 
 /-- 7F.22 With {lit}`s₁ ≥ ⋯ ≥ sₙ` the singular values of {lit}`T` and {lit}`1 ≤ k ≤ n`,
@@ -1110,7 +1024,7 @@ theorem exercise_7F_24 (T : V ≃ₗ[𝕜] V) :
 {lit}`√(T*T) v = (‖x‖/‖u‖) ⟨v, u⟩ u`. -/
 theorem exercise_7F_25 (u x : V) (hu : u ≠ 0) (T : V →ₗ[𝕜] V)
     (hT : ∀ v, T v = ⟪u, v⟫_𝕜 • x) (v : V) :
-    sqrt (T∗ ∘ₗ T) v =((((‖x‖ / ‖u‖ : ℝ) : 𝕜)) * ⟪u, v⟫_𝕜) • u := by
+    sqrt (T∗ ∘ₗ T) v = (((‖x‖ / ‖u‖ : ℝ) : 𝕜) * ⟪u, v⟫_𝕜) • u := by
   sorry
 
 /-- 7F.26 {lit}`T` is invertible iff there is a unique unitary {lit}`S` with
@@ -1164,20 +1078,18 @@ theorem exercise_7F_30 {T S R : V →ₗ[𝕜] V} (hS : S ∈ unitary (V →ₗ[
 where {lit}`S` and {lit}`R = √(T*T)` are simultaneously diagonalizable. -/
 theorem exercise_7F_31 {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ E]
     [FiniteDimensional ℂ E] (T : E →ₗ[ℂ] E) (hN : IsStarNormal T) :
-    ∃ (S : E →ₗ[ℂ] E) (m : ℕ) (b : OrthonormalBasis (Fin m) ℂ E),
+    ∃ (S : E →ₗ[ℂ] E) (b : OrthonormalBasis (Fin (finrank ℂ E)) ℂ E),
       S ∈ unitary (E →ₗ[ℂ] E) ∧ T = S ∘ₗ sqrt (T∗ ∘ₗ T) ∧
-        (∀ i, ∃ μ : ℂ, S (b i) = μ • b i) ∧
-        (∀ i, ∃ ν : ℂ, sqrt (T∗ ∘ₗ T) (b i) = ν • b i) := by
+        (LinearMap.toMatrixOrthonormal b S).IsDiag ∧
+        (LinearMap.toMatrixOrthonormal b (sqrt (T∗ ∘ₗ T))).IsDiag := by
   sorry
 
-/-- 7F.32 For {lit}`T ≠ 0` with positive singular values {lit}`s₁, …, sₘ`
-({lit}`m = dim range T`), there is an orthonormal basis {lit}`e₁, …, eₘ` of {lit}`(null T)⟂`
-(orthonormal, and {lit}`m = dim (null T)⟂`) for which {lit}`T(E(e₁/s₁, …, eₘ/sₘ))` is the
-unit ball of {lit}`range T`. -/
+/-- 7F.32 For {lit}`T ≠ 0` with positive singular values {lit}`s₁, …, sₘ`, there is an
+orthonormal basis {lit}`e₁, …, eₘ` of {lit}`(null T)⟂` for which {lit}`T(E(e₁/s₁, …, eₘ/sₘ))`
+is the unit ball of {lit}`range T`. -/
 theorem exercise_7F_32 (T : V →ₗ[𝕜] W) (hT : T ≠ 0) :
-    ∃ e : Fin (finrank 𝕜 (LinearMap.range T)) → ((LinearMap.ker T)ᗮ : Submodule 𝕜 V),
-      Orthonormal 𝕜 e ∧
-      (T ∘ₗ (LinearMap.ker T)ᗮ.subtype) '' ellipsoid (𝕜 := 𝕜) e
+    ∃ e : OrthonormalBasis (Fin (finrank 𝕜 (LinearMap.range T))) 𝕜 (LinearMap.ker T)ᗮ,
+      (T ∘ₗ (LinearMap.ker T)ᗮ.subtype) '' ellipsoid (𝕜 := 𝕜) (e ·)
           (fun k => 1 / singularValues T (Fin.castLE (LinearMap.finrank_range_le T) k)) =
         {w : W | w ∈ LinearMap.range T ∧ ‖w‖ < 1} := by
   sorry
