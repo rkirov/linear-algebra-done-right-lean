@@ -174,7 +174,8 @@ Derived from the review-pass commits: 0777fe5 (5D), cf54f39 (5E),
   existence theorem as `∃ …, IsSVD …` with a named instance (`isSVD_svd`), state the
   consumers on the hypothesis (`IsSVD.adjoint_apply`), and keep the construction as a
   one-line corollary. When a proof only uses a consequence (`T eₖ = sₖ fₖ`), take that.
-- **Example:** 7.70/7.75/7.79/7E.8 on `IsSVD`; 7.107 `image_box` for any `e`, `f`.
+- **Example:** 7.70/7.75/7.79/7E.8 on `IsSVD`; 7.107 `image_box` for any `e`, `f`; 7.92 `truncSVD s e f`
+  and 7.99 `image_ball_eq_ellipsoid` stated for any SVD.
 
 ## P13 — Degenerate cases make the statement false, or the conclusion vacuous
 
@@ -186,7 +187,8 @@ Derived from the review-pass commits: 0777fe5 (5D), cf54f39 (5E),
   check that the book's side conditions (orthonormal basis, positive numbers) are stated.
 - **Fix:** add `[Nontrivial V]` or tie lists to `OrthonormalBasis (Fin (finrank 𝕜 V))`;
   name the property (`IsEllipsoid`) and conclude it; compare sorted lists or multisets.
-- **Example:** 7F.2, 7F.27, 7F.29b, 7.99/7.101.
+- **Example:** 7F.2, 7F.27, 7F.29b, 7.99/7.101; 7.104/7.107 conclude `IsParallelepiped`/`IsBox`;
+  7.88(b) "max" as `IsGreatest` (not `sSup`); 7F.32 `OrthonormalBasis` instead of `Orthonormal` + count.
 
 ## P14 — Docstrings that argue instead of state
 
