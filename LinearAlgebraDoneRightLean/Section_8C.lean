@@ -34,6 +34,8 @@ open LinearMap (ker range)
 open Module (Finite finrank)
 open Polynomial (aeval X C derivative)
 
+universe u
+
 variable {F : Type*} [Field F]
   {V : Type*} [AddCommGroup V] [Module F V]
 
@@ -162,7 +164,7 @@ one has `T = λₖ(I + Nₖ/λₖ)` with {lit}`Nₖ` nilpotent (`λₖ ≠ 0` si
 so `√λₖ · √(I + Nₖ/λₖ)` (the scalar root exists over {lit}`ℂ`, the operator root by 8.39)
 squares to the restriction; gluing these along the direct sum gives a square root
 of {lit}`T`. -/
-theorem exists_sqComp_of_bijective {V : Type*} [AddCommGroup V] [Module ℂ V]
+theorem exists_sqComp_of_bijective {V : Type u} [AddCommGroup V] [Module ℂ V]
     [FiniteDimensional ℂ V] (T : V →ₗ[ℂ] V) (hT : Function.Bijective T) :
     ∃ R : V →ₗ[ℂ] V, R ∘ₗ R = T := by
   classical
@@ -186,26 +188,25 @@ theorem exists_sqComp_of_bijective {V : Type*} [AddCommGroup V] [Module ℂ V]
         have hTk : Function.Injective ⇑((T : Module.End ℂ V) ^ k) := by
           rw [Module.End.coe_pow]; exact hT.injective.iterate k
         exact hTk (by rw [hk, map_zero])
-      set hN := Module.End.mapsTo_maxGenEigenspace_of_comm
-        (Algebra.mul_sub_algebraMap_commutes (T : Module.End ℂ V) μ) μ with hNmaps
       set N : (maxGenEigenspace T μ) →ₗ[ℂ] (maxGenEigenspace T μ) :=
-        ((T : Module.End ℂ V) - algebraMap ℂ (Module.End ℂ V) μ).restrict hN with hNval
-      have hNnil : IsNilpotent N := LADR.Section_8B.isNilpotent_restrict_sub_algebraMap T μ
+        (LADR.Section_8B.invariantUnder_sub_smul T μ).restrict with hNval
+      have hNnil : IsNilpotent N := LADR.Section_8B.isNilpotent_restrict_sub_smul T μ
       obtain ⟨S, hS⟩ := isSquare_one_add_of_isNilpotent_End (μ⁻¹ • N)
         (isUnit_iff_ne_zero.mpr two_ne_zero) (hNnil.smul μ⁻¹)
       obtain ⟨z, hz⟩ := IsAlgClosed.exists_pow_nat_eq μ (n := 2) (by norm_num)
       have hSc : S ∘ₗ S = 1 + μ⁻¹ • N := by rw [← Module.End.mul_eq_comp, ← pow_two]; exact hS
       have hTres : T.restrict (hmaps μ) = μ • 1 + N := by
         ext y
-        show T (y : V) = μ • (y : V) + (T (y : V) - algebraMap ℂ (Module.End ℂ V) μ (y : V))
-        rw [Module.algebraMap_end_apply]
+        show T (y : V) = μ • (y : V) + (T - μ • (1 : Module.End ℂ V)) (y : V)
+        rw [LinearMap.sub_apply, LinearMap.smul_apply, Module.End.one_apply]
         abel
       refine ⟨z • S, ?_⟩
       rw [hTres, LinearMap.smul_comp, LinearMap.comp_smul, smul_smul, ← pow_two, hz, hSc,
         smul_add, smul_smul, mul_inv_cancel₀ hμ, one_smul]
   choose f hf using hper
-  refine exists_sqComp_of_forall_restrict (fun μ : ℂ => maxGenEigenspace T μ)
-    (LADR.Section_8B.isInternal_maxGenEigenspace T) T f (fun μ x => ?_)
+  refine exists_sqComp_of_forall_restrict (fun μ : LADR.Section_8B.eigenvalues T =>
+    maxGenEigenspace T μ) (LADR.Section_8B.isInternal_maxGenEigenspace T) T (fun μ => f μ)
+    (fun μ x => ?_)
   rw [← LinearMap.comp_apply, hf μ]
   rfl
 
@@ -256,7 +257,6 @@ theorem cyclic_list_linearIndependent {W : Type*} [AddCommGroup W] [Module ℂ W
 
 section JordanBasis
 
-universe u
 
 variable {V : Type u} [AddCommGroup V] [Module ℂ V] [FiniteDimensional ℂ V]
 
@@ -533,7 +533,7 @@ set_option maxHeartbeats 800000 in
 /-- **8.46** Every operator on a finite-dimensional complex vector space has a
 Jordan basis. Axler's proof applies the nilpotent case 8.45 to each
 {lit}`(T − λ)|_{G(λ,T)}` (nilpotent by
-{name}`LADR.Section_8B.isNilpotent_restrict_sub_algebraMap`) and assembles the
+{name}`LADR.Section_8B.isNilpotent_restrict_sub_smul`) and assembles the
 per-eigenspace bases along the generalized eigenspace decomposition
 ({name}`LADR.Section_8B.isInternal_maxGenEigenspace`), via
 {name}`DirectSum.IsInternal.collectedBasis`; {name}`LADR.Section_8C.coe_restrict_pow`
@@ -541,15 +541,12 @@ turns each nilpotent chain into a genuine {lit}`λ`-eigenvalue Jordan chain. -/
 theorem hasJordanBasis (T : V →ₗ[ℂ] V) : HasJordanBasis T := by
   classical
   have hInt := LADR.Section_8B.isInternal_maxGenEigenspace T
-  set A : ℂ → Submodule ℂ V := fun μ => maxGenEigenspace T μ with hA
-  have hmaps : ∀ μ : ℂ,
-      Set.MapsTo ((T : Module.End ℂ V) - algebraMap ℂ (Module.End ℂ V) μ) (A μ) (A μ) :=
-    fun μ => Module.End.mapsTo_maxGenEigenspace_of_comm
-      (Algebra.mul_sub_algebraMap_commutes T μ) μ
-  set N : ∀ μ : ℂ, ↥(A μ) →ₗ[ℂ] ↥(A μ) :=
-    fun μ => ((T : Module.End ℂ V) - algebraMap ℂ (Module.End ℂ V) μ).restrict (hmaps μ) with hNdef
+  set A : LADR.Section_8B.eigenvalues T → Submodule ℂ V :=
+    fun μ => maxGenEigenspace T μ with hA
+  set N : ∀ μ, ↥(A μ) →ₗ[ℂ] ↥(A μ) :=
+    fun μ => (LADR.Section_8B.invariantUnder_sub_smul T μ).restrict with hNdef
   have hNnil : ∀ μ, IsNilpotent (N μ) :=
-    fun μ => LADR.Section_8B.isNilpotent_restrict_sub_algebraMap T μ
+    fun μ => LADR.Section_8B.isNilpotent_restrict_sub_smul T μ
   have hJB : ∀ μ, ∃ (ιμ : Type) (_ : Fintype ιμ) (Mμ : ιμ → ℕ) (vμ : ιμ → ↥(A μ)),
       (∀ i, 0 < Mμ i) ∧ (∀ i, (N μ ^ Mμ i) (vμ i) = 0) ∧
       LinearIndependent ℂ (fun p : Σ i, Fin (Mμ i) => (N μ ^ (p.2 : ℕ)) (vμ p.1)) ∧
@@ -561,29 +558,24 @@ theorem hasJordanBasis (T : V →ₗ[ℂ] V) : HasJordanBasis T := by
   set bμ : ∀ μ, Module.Basis (Σ i : ιμ μ, Fin (Mμ μ i)) ℂ ↥(A μ) :=
     fun μ => Module.Basis.mk (hLIμ μ) (hspanμ μ).ge with hbμ
   set B := hInt.collectedBasis bμ with hB
-  set e := Equiv.sigmaAssoc (fun (μ : ℂ) (i : ιμ μ) => Fin (Mμ μ i)) with he
-  have hFin : Fintype ((μ : ℂ) × (i : ιμ μ) × Fin (Mμ μ i)) :=
-    FiniteDimensional.fintypeBasisIndex B
-  have : Fintype (Σ μ : ℂ, ιμ μ) :=
-    Fintype.ofSurjective (fun p : (μ : ℂ) × (i : ιμ μ) × Fin (Mμ μ i) => (⟨p.1, p.2.1⟩ : Σ μ, ιμ μ))
-      (by rintro ⟨μ, i⟩; exact ⟨⟨μ, i, ⟨0, hposμ μ i⟩⟩, rfl⟩)
-  have hbridge : ∀ (μ : ℂ) (i : ιμ μ) (j : ℕ),
-      ((T - μ • 1) ^ j) (↑(vμ μ i) : V) = ↑((N μ ^ j) (vμ μ i)) := by
-    intro μ i j
-    rw [hNdef, ← Algebra.algebraMap_eq_smul_one]
-    exact (coe_restrict_pow _ (hmaps μ) j _).symm
-  have hFeq : (fun p : Σ a : Σ μ : ℂ, ιμ μ, Fin (Mμ a.1 a.2) =>
-      ((T - p.1.1 • 1) ^ (p.2 : ℕ)) (↑(vμ p.1.1 p.1.2) : V))
+  set e := Equiv.sigmaAssoc
+    (fun (μ : LADR.Section_8B.eigenvalues T) (i : ιμ μ) => Fin (Mμ μ i)) with he
+  have hbridge : ∀ (μ : LADR.Section_8B.eigenvalues T) (i : ιμ μ) (j : ℕ),
+      ((T - (μ : ℂ) • 1) ^ j) (↑(vμ μ i) : V) = ↑((N μ ^ j) (vμ μ i)) := fun μ i j =>
+    (LADR.Section_5B.restrict_pow_coe _ j _).symm
+  have hFeq : (fun p : Σ a : Σ μ : LADR.Section_8B.eigenvalues T, ιμ μ, Fin (Mμ a.1 a.2) =>
+      ((T - (p.1.1 : ℂ) • 1) ^ (p.2 : ℕ)) (↑(vμ p.1.1 p.1.2) : V))
       = ⇑B ∘ e := by
     funext p; obtain ⟨⟨μ, i⟩, j⟩ := p
     rw [hB, DirectSum.IsInternal.collectedBasis_coe]
-    show ((T - μ • 1) ^ (j : ℕ)) (↑(vμ μ i) : V) = ↑(bμ μ ⟨i, j⟩)
+    show ((T - (μ : ℂ) • 1) ^ (j : ℕ)) (↑(vμ μ i) : V) = ↑(bμ μ ⟨i, j⟩)
     rw [hbμ, Module.Basis.mk_apply, hbridge]
-  refine ⟨Σ μ : ℂ, ιμ μ, inferInstance, fun a => Mμ a.1 a.2, fun a => a.1,
+  refine ⟨Σ μ : LADR.Section_8B.eigenvalues T, ιμ μ, inferInstance, fun a => Mμ a.1 a.2,
+    fun a => (a.1 : ℂ),
     fun a => (↑(vμ a.1 a.2) : V), ?_, ?_, ?_, ?_⟩
   · rintro ⟨μ, i⟩; exact hposμ μ i
   · rintro ⟨μ, i⟩
-    show ((T - μ • 1) ^ (Mμ μ i)) (↑(vμ μ i) : V) = 0
+    show ((T - (μ : ℂ) • 1) ^ (Mμ μ i)) (↑(vμ μ i) : V) = 0
     rw [hbridge, hkillμ μ i, Submodule.coe_zero]
   · rw [hFeq]; exact B.linearIndependent.comp e e.injective
   · have hre : Set.range (⇑B ∘ ⇑e) = Set.range ⇑B := by
