@@ -881,16 +881,11 @@ theorem exercise_7F_5 {U : Type*} [NormedAddCommGroup U] [InnerProductSpace 𝕜
     opNorm (S ∘ₗ T) ≤ opNorm S * opNorm T := by
   sorry
 
-variable (𝕜) in
-/-- The operator {lit}`S` of the answer to 7F.6. -/
-noncomputable def S_7F_6 : EuclideanSpace 𝕜 (Fin 2) →ₗ[𝕜] EuclideanSpace 𝕜 (Fin 2) := sorry
-
-variable (𝕜) in
-/-- The operator {lit}`T` of the answer to 7F.6. -/
-noncomputable def T_7F_6 : EuclideanSpace 𝕜 (Fin 2) →ₗ[𝕜] EuclideanSpace 𝕜 (Fin 2) := sorry
-
-/-- 7F.6 Counterexample: {lit}`‖ST‖ = ‖TS‖` can fail. -/
-theorem exercise_7F_6 : opNorm (S_7F_6 𝕜 ∘ₗ T_7F_6 𝕜) ≠ opNorm (T_7F_6 𝕜 ∘ₗ S_7F_6 𝕜) := by
+universe u in
+/-- 7F.6 Prove or give a counterexample: if {lit}`S, T ∈ ℒ(V)`, then {lit}`‖ST‖ = ‖TS‖`. -/
+def exercise_7F_6 (𝕜 : Type u) [RCLike 𝕜] :
+    Decidable (∀ (V : Type u) [NormedAddCommGroup V] [InnerProductSpace 𝕜 V]
+      [FiniteDimensional 𝕜 V] (S T : V →ₗ[𝕜] V), opNorm (S ∘ₗ T) = opNorm (T ∘ₗ S)) := by
   sorry
 
 /-- 7F.7 {lit}`d(S, T) = ‖S − T‖` is a metric on {lit}`ℒ(V, W)`. -/
@@ -914,7 +909,7 @@ theorem exercise_7F_8b (S : V ≃ₗ[𝕜] V) (T : V →ₗ[𝕜] V)
 
 /-- 7F.9 Every operator is a limit of invertible operators: for every {lit}`ε > 0`
 there is an invertible {lit}`S` with {lit}`0 < ‖T − S‖ < ε`. -/
-theorem exercise_7F_9 (T : V →ₗ[𝕜] V) (ε : ℝ) (hε : 0 < ε) :
+theorem exercise_7F_9 [Nontrivial V] (T : V →ₗ[𝕜] V) (ε : ℝ) (hε : 0 < ε) :
     ∃ S : V →ₗ[𝕜] V, Function.Bijective S ∧ 0 < opNorm (T - S) ∧ opNorm (T - S) < ε := by
   sorry
 
@@ -927,7 +922,7 @@ theorem exercise_7F_10 (h : 1 < finrank 𝕜 V) (T : V →ₗ[𝕜] V)
 
 /-- 7F.11 Over {lit}`ℂ`, every operator is a limit of diagonalizable operators. -/
 theorem exercise_7F_11 {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ E]
-    [FiniteDimensional ℂ E] (T : E →ₗ[ℂ] E) (ε : ℝ) (hε : 0 < ε) :
+    [FiniteDimensional ℂ E] [Nontrivial E] (T : E →ₗ[ℂ] E) (ε : ℝ) (hε : 0 < ε) :
     ∃ S : E →ₗ[ℂ] E, Section_5D.IsDiagonalizable S ∧ 0 < opNorm (T - S) ∧ opNorm (T - S) < ε := by
   sorry
 
@@ -975,7 +970,7 @@ theorem exercise_7F_17 (u : V) : opNorm (innerₛₗ 𝕜 u) = ‖u‖ := by
 /-- 7F.18(a) For an orthonormal basis {lit}`e`,
 {lit}`max ‖Teₖ‖ ≤ ‖T‖ ≤ (∑ ‖Teₖ‖²)^(1/2)`. -/
 theorem exercise_7F_18a (T : V →ₗ[𝕜] W) (e : OrthonormalBasis (Fin (finrank 𝕜 V)) 𝕜 V) :
-    (∀ k, ‖T (e k)‖ ≤ opNorm T) ∧ opNorm T ≤ Real.sqrt (∑ k, ‖T (e k)‖ ^ 2) := by
+    (⨆ k, ‖T (e k)‖) ≤ opNorm T ∧ opNorm T ≤ Real.sqrt (∑ k, ‖T (e k)‖ ^ 2) := by
   sorry
 
 /-- 7F.18(b) {lit}`‖T‖ = (∑ ‖Teₖ‖²)^(1/2)` iff {lit}`dim range T ≤ 1`. -/
@@ -1087,7 +1082,7 @@ theorem exercise_7F_31 {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ
 /-- 7F.32 For {lit}`T ≠ 0` with positive singular values {lit}`s₁, …, sₘ`, there is an
 orthonormal basis {lit}`e₁, …, eₘ` of {lit}`(null T)⟂` for which {lit}`T(E(e₁/s₁, …, eₘ/sₘ))`
 is the unit ball of {lit}`range T`. -/
-theorem exercise_7F_32 (T : V →ₗ[𝕜] W) (hT : T ≠ 0) :
+theorem exercise_7F_32 (T : V →ₗ[𝕜] W) :
     ∃ e : OrthonormalBasis (Fin (finrank 𝕜 (LinearMap.range T))) 𝕜 (LinearMap.ker T)ᗮ,
       (T ∘ₗ (LinearMap.ker T)ᗮ.subtype) '' ellipsoid (𝕜 := 𝕜) (e ·)
           (fun k => 1 / singularValues T (Fin.castLE (LinearMap.finrank_range_le T) k)) =
