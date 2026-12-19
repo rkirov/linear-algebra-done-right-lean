@@ -1286,7 +1286,7 @@ theorem exercise_7D_6
 -- to prove no unitary S with T₁ = S*T₂S exists
 -- prove a lemma that for any T and unitary S
 -- E(T, λ) ≅ E(S∗TS, λ) (direct iso constructed through S and S* as inverse)
--- then simply observe dim E(T₁,2) =2 and dim E(T₂,2) = 1
+-- then simply observe dim E(T₁,2) = 2 and dim E(T₂,2) = 1
 noncomputable def exercise_7D_7_T₁ :
     EuclideanSpace 𝕜 (Fin 4) →ₗ[𝕜] EuclideanSpace 𝕜 (Fin 4) :=
   Matrix.toEuclideanLin (Matrix.diagonal ![2, 2, 5, 7])
