@@ -12,6 +12,7 @@ public import Mathlib.LinearAlgebra.Matrix.Charpoly.Coeff
 public import Mathlib.LinearAlgebra.Matrix.Charpoly.Eigs
 public import Mathlib.LinearAlgebra.Eigenspace.Basic
 public import Mathlib.LinearAlgebra.Eigenspace.Charpoly
+public import Mathlib.LinearAlgebra.Eigenspace.Zero
 public import Mathlib.LinearAlgebra.Dual.Defs
 public import Mathlib.FieldTheory.IsAlgClosed.Basic
 public import Mathlib.Analysis.Complex.Polynomial.Basic
@@ -32,6 +33,7 @@ public import LinearAlgebraDoneRightLean.Section_7C
 public import LinearAlgebraDoneRightLean.Section_7D
 public import LinearAlgebraDoneRightLean.Section_7E
 public import LinearAlgebraDoneRightLean.Section_7F
+public import LinearAlgebraDoneRightLean.Section_8B
 public import CompanionHelper
 
 /-!
@@ -430,6 +432,19 @@ theorem charpoly_eq_prod_roots {V : Type*} [AddCommGroup V] [Module ℂ V]
   · intro γ
     rw [Polynomial.mem_roots hmonic.ne_zero]
     exact (Module.End.hasEigenvalue_iff_isRoot_charpoly T γ).symm
+
+/-- 9.62 in Axler's form: over {lit}`ℂ` the determinant characteristic polynomial
+equals {lit}`(z − λ₁)^{d₁} ⋯ (z − λₘ)^{dₘ}`, the characteristic polynomial of 8.26. -/
+theorem charpoly_eq_charpoly_8B {V : Type*} [AddCommGroup V] [Module ℂ V] [Finite ℂ V]
+    (T : V →ₗ[ℂ] V) : LinearMap.charpoly T = LADR.Section_8B.charpoly T := by
+  classical
+  have hset : (LinearMap.charpoly T).roots.toFinset = LADR.Section_8B.eigenvalues T := by
+    ext γ
+    rw [Multiset.mem_toFinset, LADR.Section_8B.mem_eigenvalues, (charpoly_eq_prod_roots T).2]
+  rw [LADR.Section_8B.charpoly, ← hset]
+  conv_lhs => rw [(charpoly_eq_prod_roots T).1, Polynomial.prod_multiset_root_eq_finset_root]
+  refine Finset.prod_congr rfl fun μ _ => ?_
+  rw [LADR.Section_8B.multiplicity, LinearMap.finrank_maxGenEigenspace_eq]
 
 /-! 9.63 Definition: characteristic polynomial.
 
