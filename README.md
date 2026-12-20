@@ -103,10 +103,8 @@ Definition, Result, and Example — is formalized in Lean.** Exercises remain as
 A few items are deliberately kept in prose, each captured formally elsewhere:
 
 - Axler's own *informal definitions* — the intuitive box/volume definitions
-  7.108–7.110 and the matrix-of-a-basis Jordan-form definition 8.44 — are
-  reformulated formally instead: the volume theorem 7.111
-  (`volume T(Ω) = (s₁ ⋯ sₙ)·volume Ω`) is proved measure-theoretically in 9C, and
-  the Jordan form is stated matrix-free via eigenvalue chains in 8C.
+  7.108–7.110 — are reformulated formally instead: the volume theorem 7.111
+  (`volume T(Ω) = (s₁ ⋯ sₙ)·volume Ω`) is proved measure-theoretically in 9C.
 - Examples that are *pictures* of a shape already defined formally — the
   block-diagonal matrix 8.36, the ellipsoids 7.97, the parallelepipeds 7.103 and
   boxes 7.106 — carry no propositional content of their own; the worked
