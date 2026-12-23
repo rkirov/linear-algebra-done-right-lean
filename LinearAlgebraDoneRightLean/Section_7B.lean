@@ -106,17 +106,17 @@ says {lit}`𝕜` is (isomorphic to) {lit}`ℝ` or {lit}`ℂ`.
 open Polynomial in
 @[avoiding LinearMap.IsSymmetric.eigenvectorBasis, LinearMap.IsSymmetric.eigenvalues]
 theorem minpoly_isSymmetric_eq_prod (T : V →ₗ[𝕜] V) (hT : T.IsSymmetric) :
-    ∃ (m : ℕ) (lams : Fin m → ℝ), minpoly 𝕜 T = ∏ k, (X - C ((lams k : ℝ) : 𝕜)) := by
+    ∃ (m : ℕ) (γs : Fin m → ℝ), minpoly 𝕜 T = ∏ k, (X - C ((γs k : ℝ) : 𝕜)) := by
   set p := minpoly 𝕜 T with hp_def
   have hp_ne : p ≠ 0 := minpoly.ne_zero (Algebra.IsIntegral.isIntegral T)
   have hmon : p.Monic := minpoly.monic (Algebra.IsIntegral.isIntegral T)
   rcases RCLike.I_eq_zero_or_im_I_eq_one (K := 𝕜) with hI | hI
   · -- 𝔽 = ℝ: factor over ℝ (4.16) and rule out quadratic factors with 7.26.
     set e := RCLike.realRingEquiv hI
-    obtain ⟨c, m, M, lams, bs, cs, hdisc, hfact⟩ :=
+    obtain ⟨c, m, M, γs, bs, cs, hdisc, hfact⟩ :=
       LADR.Chapter_4.real_polynomial_factorization (p.map (e : 𝕜 →+* ℝ))
         ((Polynomial.map_ne_zero_iff e.injective).mpr hp_ne)
-    have hfact' : p = C (c : 𝕜) * (∏ k, (X - C ((lams k : ℝ) : 𝕜))) *
+    have hfact' : p = C (c : 𝕜) * (∏ k, (X - C ((γs k : ℝ) : 𝕜))) *
         ∏ k, (X ^ 2 + C ((bs k : ℝ) : 𝕜) * X + C ((cs k : ℝ) : 𝕜)) := by
       have := congrArg (Polynomial.map (e.symm : ℝ →+* 𝕜)) hfact
       rw [Polynomial.map_map, show ((e.symm : ℝ →+* 𝕜).comp (e : 𝕜 →+* ℝ)) = RingHom.id 𝕜 from
@@ -157,7 +157,7 @@ theorem minpoly_isSymmetric_eq_prod (T : V →ₗ[𝕜] V) (hT : T.IsSymmetric) 
       rw [hfact', leadingCoeff_mul, leadingCoeff_C,
         (monic_prod_of_monic _ _ fun k _ => monic_X_sub_C _).leadingCoeff, mul_one] at this
       exact this
-    exact ⟨m, lams, by rw [hfact', hc, C_1, one_mul]⟩
+    exact ⟨m, γs, by rw [hfact', hc, C_1, one_mul]⟩
   · -- 𝔽 = ℂ: split by 4.13; the zeros are eigenvalues (5.27(a)), hence real (7.12).
     set e := RCLike.complexRingEquiv hI
     have hsplit : p.Splits := by
@@ -260,9 +260,9 @@ with respect to some orthonormal basis (upper-triangular by 7.27 and 6.37, and
 @[avoiding LinearMap.IsSymmetric.eigenvectorBasis, LinearMap.IsSymmetric.eigenvalues]
 theorem hasDiagonalMatrix_of_isSymmetric (T : V →ₗ[𝕜] V) (hT : T.IsSymmetric) :
     HasDiagonalMatrix T := by
-  obtain ⟨m, lams, hfact⟩ := minpoly_isSymmetric_eq_prod T hT
+  obtain ⟨m, γs, hfact⟩ := minpoly_isSymmetric_eq_prod T hT
   obtain ⟨n, e, he, hUT⟩ := (LADR.Section_6B.exists_orthonormal_upperTriangular_iff_minpoly T).mpr
-    ⟨m, fun k => ((lams k : ℝ) : 𝕜), hfact⟩
+    ⟨m, fun k => ((γs k : ℝ) : 𝕜), hfact⟩
   have hflag : ∀ k, T (e k) ∈ Submodule.span 𝕜 (e '' {i | i ≤ k}) :=
     ((LADR.Section_5C.tfae_upperTriangular he T).out 1 3).mp hUT
   refine ⟨n, e, fun i j hij => ?_⟩
@@ -920,8 +920,8 @@ theorem exercise_7B_24b {U : Type*} [AddCommGroup U] [Module ℂ U]
 {lit}`λ`, the pseudoinverse satisfies {lit}`T† eₖ = (1/λₖ) eₖ` if {lit}`λₖ ≠ 0`,
 else {lit}`0`. -/
 theorem exercise_7B_25 {n : ℕ} (T : V →ₗ[𝕜] V) (e : OrthonormalBasis (Fin n) 𝕜 V)
-    (lam : Fin n → 𝕜) (he : ∀ k, T (e k) = lam k • e k) (k : Fin n) :
-    T† (e k) = (if lam k = 0 then 0 else (lam k)⁻¹ • e k) := by
+    (γ : Fin n → 𝕜) (he : ∀ k, T (e k) = γ k • e k) (k : Fin n) :
+    T† (e k) = (if γ k = 0 then 0 else (γ k)⁻¹ • e k) := by
   sorry
 
 end LADR.Section_7B
