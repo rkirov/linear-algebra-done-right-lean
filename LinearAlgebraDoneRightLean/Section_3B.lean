@@ -82,14 +82,18 @@ example (z : Fin 3 → ℂ) :
     z ∈ ker phi_3_12 ↔ z 0 + 2 * z 1 + 3 * z 2 = 0 :=
   LinearMap.mem_ker
 
-/-! (c) {lit}`D ∈ ℒ(𝒫(ℝ))` differentiation. {lit}`null D` = constants. We
-record this membership statement (the full {lit}`ker = degreeLT ℝ 1`
-equality is an exercise). -/
+/-! (c) For {lit}`D ∈ ℒ(𝒫(ℝ))` differentiation, {lit}`null D` is the set of
+constant functions. -/
 
-example (c : ℝ) :
-    (Polynomial.C c : Polynomial ℝ) ∈ ker
-      (Polynomial.derivative : Polynomial ℝ →ₗ[ℝ] Polynomial ℝ) := by
-  rw [LinearMap.mem_ker]; simp
+example (p : Polynomial ℝ) :
+    p ∈ ker (Polynomial.derivative : Polynomial ℝ →ₗ[ℝ] Polynomial ℝ) ↔
+      ∃ c : ℝ, p = Polynomial.C c := by
+  rw [LinearMap.mem_ker]
+  constructor
+  · intro h
+    exact ⟨p.coeff 0, Polynomial.eq_C_of_derivative_eq_zero h⟩
+  · rintro ⟨c, rfl⟩
+    exact Polynomial.derivative_C
 
 /-! (d) Multiplication by {lit}`X²` has {lit}`null = {0}`. -/
 
