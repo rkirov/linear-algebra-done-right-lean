@@ -935,15 +935,15 @@ theorem exercise_3C_3a {m n : ℕ}
 /-- 3C.3 (b) {lit}`ℳ(λT) = λ ℳ(T)`. Verifies 3.38. -/
 theorem exercise_3C_3b {m n : ℕ}
     {v : Fin n → V} {w : Fin m → W} (hv : IsBasis F v) (hw : IsBasis F w)
-    (lam : F) (T : V →ₗ[F] W) :
-    matrixOf hv hw (lam • T) = lam • matrixOf hv hw T := by
+    (γ : F) (T : V →ₗ[F] W) :
+    matrixOf hv hw (γ • T) = γ • matrixOf hv hw T := by
   -- Same argument: {lit}`λ ℳ(T)` satisfies the equation (3.31) that defines
   -- {lit}`ℳ(λT)` column by column, and 2.28 makes those coefficients unique.
   ext j k
-  have huniq := (LADR.Section_2B.isBasis_iff_unique_combo w).mp hw ((lam • T) (v k))
-  have h1 : ∑ j, matrixOf hv hw (lam • T) j k • w j = (lam • T) (v k) :=
-    (matrixOf_spec hv hw (lam • T) k).symm
-  have h2 : ∑ j, (lam • matrixOf hv hw T) j k • w j = (lam • T) (v k) := by
+  have huniq := (LADR.Section_2B.isBasis_iff_unique_combo w).mp hw ((γ • T) (v k))
+  have h1 : ∑ j, matrixOf hv hw (γ • T) j k • w j = (γ • T) (v k) :=
+    (matrixOf_spec hv hw (γ • T) k).symm
+  have h2 : ∑ j, (γ • matrixOf hv hw T) j k • w j = (γ • T) (v k) := by
     -- {lit}`∑ⱼ (λ A)_{j,k} wⱼ = λ ∑ⱼ A_{j,k} wⱼ = λ (T vₖ)`
     have hT := matrixOf_spec hv hw T k
     simp only [Matrix.smul_apply, smul_eq_mul, mul_smul]
@@ -1001,11 +1001,8 @@ theorem exercise_3C_4_isBasis_w : IsBasis ℝ exercise_3C_4_w := by
 /-- 3C.4 Find bases of {lit}`𝒫₃(ℝ)` and {lit}`𝒫₂(ℝ)` for which the matrix of
 the differentiation map is {lit}`[[1,0,0,0],[0,1,0,0],[0,0,1,0]]`. -/
 theorem exercise_3C_4 :
-    ∃ (v : Fin 4 → Polynomial.degreeLT ℝ 4) (w : Fin 3 → Polynomial.degreeLT ℝ 3)
-      (hv : IsBasis ℝ v) (hw : IsBasis ℝ w),
-      ∃ (D : Polynomial.degreeLT ℝ 4 →ₗ[ℝ] Polynomial.degreeLT ℝ 3),
-        (∀ p, (D p : Polynomial ℝ) = (p : Polynomial ℝ).derivative) ∧
-        matrixOf hv hw D = !![1, 0, 0, 0; 0, 1, 0, 0; 0, 0, 1, 0] := by
+    matrixOf exercise_3C_4_isBasis_v exercise_3C_4_isBasis_w D_3_33 =
+      !![1, 0, 0, 0; 0, 1, 0, 0; 0, 0, 1, 0] := by
   -- the basis vectors of the input have to match the basis of the output after diff.
   -- except the last one going to 0
   -- X -> 1
@@ -1014,8 +1011,6 @@ theorem exercise_3C_4 :
   -- 1 -> 0
   -- thus a suitable basis for 𝒫₃(ℝ) is {X, X^2, X^3, 1}
   -- and a suitable basis for 𝒫₂(ℝ) is {1, 2X, 3X^2}
-  refine ⟨exercise_3C_4_v, exercise_3C_4_w, exercise_3C_4_isBasis_v,
-    exercise_3C_4_isBasis_w, D_3_33, fun p => rfl, ?_⟩
   -- the four derivatives, as claimed in the sketch
   have hD0 : D_3_33 (exercise_3C_4_v 0) = exercise_3C_4_w 0 := by
     apply Subtype.ext
