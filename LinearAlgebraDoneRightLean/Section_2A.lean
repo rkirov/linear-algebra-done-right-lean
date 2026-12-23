@@ -270,7 +270,7 @@ example : Prop := ¬ Module.Finite F V
 
 /-! 2.14 Example: {lit}`P(F)` is infinite-dimensional. -/
 
-theorem polynomial_infiniteDimensional [Infinite F] :
+theorem polynomial_infiniteDimensional :
     ¬ Module.Finite F (Polynomial F) := by
   -- Suppose, for contradiction, that {lit}`P(F)` is finite-dimensional.
   -- Then some finite list spans it; let {lit}`m` be the largest degree
@@ -775,7 +775,7 @@ example (U : Submodule F V) [Module.Finite F V] : Module.Finite F U :=
 
 /-! — but Axler proves it by hand. Build an LI list {lit}`u₁, …, uₙ` in
 {lit}`U` greedily: at each step, if the current list does not span {lit}`U`,
-pick a vector in {lit}`U` outside its span, which by 2.13 extends LI. By 2.22,
+pick a vector in {lit}`U` outside its span, which by 2.19 extends LI. By 2.22,
 the length is bounded by the length of any spanning list of {lit}`V`, so the
 process terminates; maximality then forces the final list to span {lit}`U`.
 
@@ -808,7 +808,7 @@ example (U : Submodule F V) [Module.Finite F V] : Module.Finite F U := by
   obtain ⟨u, hu⟩ : m ∈ S := Nat.sSup_mem ⟨0, hS0⟩ hSbdd
   have hmax : ∀ k ∈ S, k ≤ m := fun _ hk => le_csSup hSbdd hk
   -- {lit}`u` spans {lit}`U`: if some {lit}`⟨y, hyU⟩ : U` were outside
-  -- {lit}`span (range u)`, 2.13 would extend {lit}`u` by it to an LI list of
+  -- {lit}`span (range u)`, 2.19 would extend {lit}`u` by it to an LI list of
   -- length {lit}`m + 1 ∈ S`, contradicting maximality of {lit}`m`.
   have hspan_U : Submodule.span F (Set.range u) = ⊤ := by
     by_contra hne
@@ -849,11 +849,15 @@ example (U : Submodule F V) [Module.Finite F V] : Module.Finite F U := by
 
 /-! # Exercises -/
 
-/-- 2A.1 -/
+/-- 2A.1: the list to find. -/
+def exercise_2A_1_v : Fin 4 → (Fin 3 → F) := sorry
+
+/-- 2A.1 Find four distinct vectors in {lit}`F³` whose span is
+{lit}`{(x, y, z) : x + y + z = 0}`. -/
 theorem exercise_2A_1 :
-    ∃ v : Fin 4 → (Fin 3 → F),
-      Function.Injective v ∧
-      (Submodule.span F (Set.range v) : Set (Fin 3 → F)) = {x | x 0 + x 1 + x 2 = 0} := by
+    Function.Injective (exercise_2A_1_v (F := F)) ∧
+      (Submodule.span F (Set.range (exercise_2A_1_v (F := F))) : Set (Fin 3 → F)) =
+        {x | x 0 + x 1 + x 2 = 0} := by
   sorry
 
 /-- 2A.2 *Prove or counterexample.* If {lit}`v₁, v₂, v₃, v₄` spans {lit}`V`, does
@@ -878,10 +882,14 @@ theorem exercise_2A_4b (v w : V) : LinearIndependent F (![v, w] : Fin 2 → V) �
     (∀ a : F, w ≠ a • v) ∧ (∀ b : F, v ≠ b • w) := by
   sorry
 
-/-- 2A.5 Find {lit}`t ∈ ℝ` such that the list is *not* linearly independent. -/
+/-- 2A.5: the number to find. -/
+def exercise_2A_5_t : ℝ := sorry
+
+/-- 2A.5 Find {lit}`t` such that {lit}`(3, 1, 4), (2, −3, 5), (5, 9, t)` is not
+linearly independent in {lit}`ℝ³`. -/
 theorem exercise_2A_5 :
-    ∃ t : ℝ, ¬ LinearIndependent ℝ
-      (![![3, 1, 4], ![2, -3, 5], ![5, 9, t]] : Fin 3 → Fin 3 → ℝ) := by
+    ¬ LinearIndependent ℝ
+      (![![3, 1, 4], ![2, -3, 5], ![5, 9, exercise_2A_5_t]] : Fin 3 → Fin 3 → ℝ) := by
   sorry
 
 /-- 2A.6 The field is assumed {name}`CharZero`: the {lit}`3 × 3` determinant is
@@ -955,15 +963,15 @@ theorem exercise_2A_14 {m : ℕ} (v : Fin m → V) :
       LinearIndependent F (fun k : Fin m => ∑ i : Fin (k + 1), v ⟨i, by omega⟩) := by
   sorry
 
-/-- 2A.15 -/
+/-- 2A.15 No list of six polynomials is linearly independent in {lit}`𝒫₄(F)`. -/
 theorem exercise_2A_15 :
-    ¬ ∃ v : Fin 6 → Polynomial.degreeLT ℝ 5, LinearIndependent ℝ v := by
+    ¬ ∃ v : Fin 6 → Polynomial.degreeLT F 5, LinearIndependent F v := by
   sorry
 
-/-- 2A.16 -/
+/-- 2A.16 No list of four polynomials spans {lit}`𝒫₄(F)`. -/
 theorem exercise_2A_16 :
-    ¬ ∃ v : Fin 4 → Polynomial.degreeLT ℝ 5,
-      Spans ℝ v := by
+    ¬ ∃ v : Fin 4 → Polynomial.degreeLT F 5,
+      Spans F v := by
   sorry
 
 /-- 2A.17 -/
@@ -977,11 +985,9 @@ theorem exercise_2A_18 : ¬ Module.Finite F (ℕ → F) := by
   sorry
 
 /-- 2A.19 The real vector space of all continuous real-valued functions on
-{lit}`[0, 1]` is infinite-dimensional. We follow the convention of 1.35(b)
-and use {lit}`C(ℝ, ℝ)` (continuous functions on all of {lit}`ℝ`); the same
-argument works on {lit}`C(Set.Icc 0 1, ℝ)`. -/
+{lit}`[0, 1]` is infinite-dimensional. -/
 theorem exercise_2A_19 :
-    ¬ Module.Finite ℝ C(ℝ, ℝ) := by
+    ¬ Module.Finite ℝ C(Set.Icc (0 : ℝ) 1, ℝ) := by
   sorry
 
 /-- 2A.20 -/
