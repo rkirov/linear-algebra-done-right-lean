@@ -56,7 +56,7 @@ variable {F : Type*} [Field F]
 
 A linear map from a vector space to itself is called an *operator*;
 Axler writes {lit}`ℒ(V) = ℒ(V, V)`. In Lean an operator is simply
-{lit}`T : V →ₗ[F] V`; mathlib's {name}`Module.End` is a synomym
+{lit}`T : V →ₗ[F] V`; mathlib's {name}`Module.End` is a synonym
 for linear endomorphisms. -/
 
 example : Module.End F V = (V →ₗ[F] V) := rfl
@@ -126,11 +126,11 @@ theorem span_singleton_invariant_iff (T : V →ₗ[F] V) {v : V} :
   · intro h
     have hTv : T v ∈ Submodule.span F {v} :=
       h v (Submodule.mem_span_singleton_self v)
-    obtain ⟨lam, hlam⟩ := Submodule.mem_span_singleton.mp hTv
-    exact ⟨lam, hlam.symm⟩
-  · rintro ⟨lam, hlam⟩ u hu
+    obtain ⟨lam, hγ⟩ := Submodule.mem_span_singleton.mp hTv
+    exact ⟨lam, hγ.symm⟩
+  · rintro ⟨lam, hγ⟩ u hu
     obtain ⟨a, rfl⟩ := Submodule.mem_span_singleton.mp hu
-    rw [map_smul, hlam, smul_smul]
+    rw [map_smul, hγ, smul_smul]
     exact Submodule.mem_span_singleton.mpr ⟨a * lam, rfl⟩
 
 /-! 5.5 Definition: eigenvalue.
@@ -323,9 +323,10 @@ since the surviving coefficients carry nonzero factors {lit}`λᵢ − λₘ` th
 vanish, and then {lit}`cₘvₘ = 0` forces {lit}`cₘ = 0` as well.
 (mathlib's own version is {name}`Module.End.eigenvectors_linearIndependent'`.) -/
 
+@[avoiding Module.End.eigenvectors_linearIndependent, Module.End.eigenvectors_linearIndependent']
 theorem eigenvectors_linearIndependent (T : V →ₗ[F] V) {m : ℕ}
-    (lam : Fin m → F) (hlam : Function.Injective lam) (v : Fin m → V)
-    (hv : ∀ k, HasEigenvector T (lam k) (v k)) :
+    (γ : Fin m → F) (hγ : Function.Injective γ) (v : Fin m → V)
+    (hv : ∀ k, HasEigenvector T (γ k) (v k)) :
     LinearIndependent F v := by
   induction m with
   | zero =>
@@ -335,15 +336,15 @@ theorem eigenvectors_linearIndependent (T : V →ₗ[F] V) {m : ℕ}
     -- Work with the linear-combination characterization of independence.
     rw [Fintype.linearIndependent_iff]
     intro c hc
-    set μ := lam (Fin.last m) with hμ
+    set μ := γ (Fin.last m) with hμ
     -- Apply {lit}`T − μI` to the dependence {lit}`∑ cᵢ vᵢ = 0`. On each
     -- eigenvector it acts as multiplication by {lit}`λᵢ − μ`.
     have key : ∀ i, (T - μ • (LinearMap.id : V →ₗ[F] V)) (v i) =
-        (lam i - μ) • v i := by
+        (γ i - μ) • v i := by
       intro i
       simp only [LinearMap.sub_apply, LinearMap.smul_apply, LinearMap.id_apply]
       rw [Module.End.mem_eigenspace_iff.mp (hv i).1, sub_smul]
-    have hD : ∑ i, c i • ((lam i - μ) • v i) = 0 := by
+    have hD : ∑ i, c i • ((γ i - μ) • v i) = 0 := by
       have h : (T - μ • (LinearMap.id : V →ₗ[F] V)) (∑ i, c i • v i) = 0 := by
         rw [hc, map_zero]
       rw [map_sum] at h
@@ -355,10 +356,10 @@ theorem eigenvectors_linearIndependent (T : V →ₗ[F] V) {m : ℕ}
     simp only [hμ, sub_self, zero_smul, smul_zero, add_zero] at hD
     -- By the induction hypothesis those eigenvectors are independent.
     have hli : LinearIndependent F (v ∘ Fin.castSucc) :=
-      ih (lam ∘ Fin.castSucc) (hlam.comp (Fin.castSucc_injective m))
+      ih (γ ∘ Fin.castSucc) (hγ.comp (Fin.castSucc_injective m))
         (v ∘ Fin.castSucc) fun k => hv k.castSucc
     rw [Fintype.linearIndependent_iff] at hli
-    have hzero : ∀ i : Fin m, c i.castSucc * (lam i.castSucc - μ) = 0 := by
+    have hzero : ∀ i : Fin m, c i.castSucc * (γ i.castSucc - μ) = 0 := by
       apply hli
       simpa only [smul_smul, Function.comp_apply] using hD
     -- Distinct eigenvalues make each factor {lit}`λᵢ − μ` nonzero, so each
@@ -367,7 +368,7 @@ theorem eigenvectors_linearIndependent (T : V →ₗ[F] V) {m : ℕ}
       intro i
       rcases mul_eq_zero.mp (hzero i) with h | h
       · exact h
-      · exact absurd (hlam (sub_eq_zero.mp h)) (Fin.castSucc_lt_last i).ne
+      · exact absurd (hγ (sub_eq_zero.mp h)) (Fin.castSucc_lt_last i).ne
     -- Finally {lit}`cₘ vₘ = 0` with {lit}`vₘ ≠ 0` forces {lit}`cₘ = 0`.
     have hclast : c (Fin.last m) = 0 := by
       rw [Fin.sum_univ_castSucc] at hc
@@ -379,14 +380,14 @@ theorem eigenvectors_linearIndependent (T : V →ₗ[F] V) {m : ℕ}
 vector space. -/
 
 theorem card_eigenvalues_le_finrank [Finite F V] (T : V →ₗ[F] V) {m : ℕ}
-    (lam : Fin m → F) (hlam : Function.Injective lam)
-    (hev : ∀ k, HasEigenvalue T (lam k)) : m ≤ finrank F V := by
+    (γ : Fin m → F) (hγ : Function.Injective γ)
+    (hev : ∀ k, HasEigenvalue T (γ k)) : m ≤ finrank F V := by
   -- Choose an eigenvector for each eigenvalue; by 5.11 the list is linearly
   -- independent, so its length is at most {lit}`dim V` (2.22).
   simp only [Module.End.hasEigenvalue_iff_exists] at hev
   choose v hv_ne hv_eq using hev
   have hli : LinearIndependent F v :=
-    eigenvectors_linearIndependent T lam hlam v
+    eigenvectors_linearIndependent T γ hγ v
       fun k => Module.End.hasEigenvector_iff_and.mpr ⟨hv_ne k, hv_eq k⟩
   simpa using hli.fintype_card_le_finrank
 
@@ -569,16 +570,16 @@ def T_ex_5A_6 : (Fin 2 → F) →ₗ[F] (Fin 2 → F) where
 /-- The set of eigenvalues of {lit}`T_ex_5A_6` — to be determined. -/
 def eigenvalues_5A_6 (F : Type*) [Field F] : Set F := sorry
 
-/-- The set of eigenvectors of {lit}`T_ex_5A_6` for a scalar {lit}`lam` — to be
-determined (empty when {lit}`lam` is not an eigenvalue). -/
-def eigenvectors_5A_6 (F : Type*) [Field F] (lam : F) : Set (Fin 2 → F) := sorry
+/-- The set of eigenvectors of {lit}`T_ex_5A_6` for a scalar {lit}`γ` — to be
+determined (empty when {lit}`γ` is not an eigenvalue). -/
+def eigenvectors_5A_6 (F : Type*) [Field F] (γ : F) : Set (Fin 2 → F) := sorry
 
-theorem exercise_5A_6a (lam : F) :
-    HasEigenvalue (T_ex_5A_6 (F := F)) lam ↔ lam ∈ eigenvalues_5A_6 F := by
+theorem exercise_5A_6a (γ : F) :
+    HasEigenvalue (T_ex_5A_6 (F := F)) γ ↔ γ ∈ eigenvalues_5A_6 F := by
   sorry
 
-theorem exercise_5A_6b (lam : F) (v : Fin 2 → F) :
-    HasEigenvector (T_ex_5A_6 (F := F)) lam v ↔ v ∈ eigenvectors_5A_6 F lam := by
+theorem exercise_5A_6b (γ : F) (v : Fin 2 → F) :
+    HasEigenvector (T_ex_5A_6 (F := F)) γ v ↔ v ∈ eigenvectors_5A_6 F γ := by
   sorry
 
 /-- 5A.7 {lit}`T(z₁, z₂, z₃) = (2z₂, 0, 5z₃)` on {lit}`F³`: find all
@@ -595,16 +596,16 @@ def T_ex_5A_7 : (Fin 3 → F) →ₗ[F] (Fin 3 → F) where
 /-- The set of eigenvalues of {lit}`T_ex_5A_7` — to be determined. -/
 def eigenvalues_5A_7 (F : Type*) [Field F] : Set F := sorry
 
-/-- The set of eigenvectors of {lit}`T_ex_5A_7` for a scalar {lit}`lam` — to be
-determined (empty when {lit}`lam` is not an eigenvalue). -/
-def eigenvectors_5A_7 (F : Type*) [Field F] (lam : F) : Set (Fin 3 → F) := sorry
+/-- The set of eigenvectors of {lit}`T_ex_5A_7` for a scalar {lit}`γ` — to be
+determined (empty when {lit}`γ` is not an eigenvalue). -/
+def eigenvectors_5A_7 (F : Type*) [Field F] (γ : F) : Set (Fin 3 → F) := sorry
 
-theorem exercise_5A_7a (lam : F) :
-    HasEigenvalue (T_ex_5A_7 (F := F)) lam ↔ lam ∈ eigenvalues_5A_7 F := by
+theorem exercise_5A_7a (γ : F) :
+    HasEigenvalue (T_ex_5A_7 (F := F)) γ ↔ γ ∈ eigenvalues_5A_7 F := by
   sorry
 
-theorem exercise_5A_7b (lam : F) (v : Fin 3 → F) :
-    HasEigenvector (T_ex_5A_7 (F := F)) lam v ↔ v ∈ eigenvectors_5A_7 F lam := by
+theorem exercise_5A_7b (γ : F) (v : Fin 3 → F) :
+    HasEigenvector (T_ex_5A_7 (F := F)) γ v ↔ v ∈ eigenvectors_5A_7 F γ := by
   sorry
 
 /-- 5A.8 -/
@@ -616,9 +617,9 @@ theorem exercise_5A_8 (P : V →ₗ[F] V) (hP : P ∘ₗ P = P) (γ : F)
 eigenvectors. -/
 def eigenvalues_5A_9 : Set ℝ := sorry
 
-/-- The eigenvectors of differentiation for a scalar {lit}`lam` — to be
-determined (empty when {lit}`lam` is not an eigenvalue). -/
-def eigenvectors_5A_9 (lam : ℝ) : Set (Polynomial ℝ) := sorry
+/-- The eigenvectors of differentiation for a scalar {lit}`γ` — to be
+determined (empty when {lit}`γ` is not an eigenvalue). -/
+def eigenvectors_5A_9 (γ : ℝ) : Set (Polynomial ℝ) := sorry
 
 theorem exercise_5A_9 :
     (∀ γ : ℝ,
@@ -662,8 +663,8 @@ noncomputable def T_ex_5A_10 :
 /-- The set of eigenvalues of {lit}`T_ex_5A_10` — to be determined. -/
 def eigenvalues_5A_10 : Set ℝ := sorry
 
-/-- The eigenvectors of {lit}`T_ex_5A_10` for a scalar {lit}`lam` — to be
-determined (empty when {lit}`lam` is not an eigenvalue). -/
+/-- The eigenvectors of {lit}`T_ex_5A_10` for a scalar {lit}`γ` — to be
+determined (empty when {lit}`γ` is not an eigenvalue). -/
 def eigenvectors_5A_10 (γ : ℝ) : Set (Polynomial.degreeLT ℝ 5) := sorry
 
 theorem exercise_5A_10a (γ : ℝ) :
@@ -688,9 +689,9 @@ theorem exercise_5A_11 {V : Type*} [AddCommGroup V] [Module ℂ V]
 def eigenvalues_5A_12 (F : Type*) [Field F] : Set F := sorry
 
 /-- The eigenvectors of the projection {lit}`P` onto {lit}`U` along {lit}`W`
-for a scalar {lit}`lam` — to be determined (empty when {lit}`lam` is not an
+for a scalar {lit}`γ` — to be determined (empty when {lit}`γ` is not an
 eigenvalue). -/
-def eigenvectors_5A_12 (U W : Submodule F V) (lam : F) : Set V := sorry
+def eigenvectors_5A_12 (U W : Submodule F V) (γ : F) : Set V := sorry
 
 theorem exercise_5A_12a (U W : Submodule F V) (hUW : IsCompl U W)
     (hU : U ≠ ⊥) (hW : W ≠ ⊥) (P : V →ₗ[F] V)
@@ -754,10 +755,10 @@ open LADR.Section_1B (Complexification exercise_1B_8) in
 open LADR.Section_3B (complexification_map) in
 /-- 5A.18 -/
 theorem exercise_5A_18 {V : Type*} [AddCommGroup V] [Module ℝ V]
-    (T : V →ₗ[ℝ] V) (lam : ℂ) :
+    (T : V →ₗ[ℝ] V) (γ : ℂ) :
     letI : Module ℂ (Complexification V) := exercise_1B_8 V
-    (HasEigenvalue (complexification_map T) lam ↔
-      HasEigenvalue (complexification_map T) (conj lam)) := by
+    (HasEigenvalue (complexification_map T) γ ↔
+      HasEigenvalue (complexification_map T) (conj γ)) := by
   sorry
 
 /-- 5A.19 -/
