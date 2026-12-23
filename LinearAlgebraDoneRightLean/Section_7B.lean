@@ -109,17 +109,17 @@ says {lit}`𝕜` is (isomorphic to) {lit}`ℝ` or {lit}`ℂ`.
 open Polynomial in
 @[avoiding LinearMap.IsSymmetric.eigenvectorBasis, LinearMap.IsSymmetric.eigenvalues]
 theorem minpoly_isSymmetric_eq_prod (T : V →ₗ[𝕜] V) (hT : T.IsSymmetric) :
-    ∃ (m : ℕ) (lams : Fin m → ℝ), minpoly 𝕜 T = ∏ k, (X - C ((lams k : ℝ) : 𝕜)) := by
+    ∃ (m : ℕ) (γs : Fin m → ℝ), minpoly 𝕜 T = ∏ k, (X - C ((γs k : ℝ) : 𝕜)) := by
   set p := minpoly 𝕜 T with hp_def
   have hp_ne : p ≠ 0 := minpoly.ne_zero (Algebra.IsIntegral.isIntegral T)
   have hmon : p.Monic := minpoly.monic (Algebra.IsIntegral.isIntegral T)
   rcases RCLike.I_eq_zero_or_im_I_eq_one (K := 𝕜) with hI | hI
   · -- 𝔽 = ℝ: factor over ℝ (4.16) and rule out quadratic factors with 7.26.
     set e := RCLike.realRingEquiv hI
-    obtain ⟨c, m, M, lams, bs, cs, hdisc, hfact⟩ :=
+    obtain ⟨c, m, M, γs, bs, cs, hdisc, hfact⟩ :=
       LADR.Chapter_4.real_polynomial_factorization (p.map (e : 𝕜 →+* ℝ))
         ((Polynomial.map_ne_zero_iff e.injective).mpr hp_ne)
-    have hfact' : p = C (c : 𝕜) * (∏ k, (X - C ((lams k : ℝ) : 𝕜))) *
+    have hfact' : p = C (c : 𝕜) * (∏ k, (X - C ((γs k : ℝ) : 𝕜))) *
         ∏ k, (X ^ 2 + C ((bs k : ℝ) : 𝕜) * X + C ((cs k : ℝ) : 𝕜)) := by
       have := congrArg (Polynomial.map (e.symm : ℝ →+* 𝕜)) hfact
       rw [Polynomial.map_map, show ((e.symm : ℝ →+* 𝕜).comp (e : 𝕜 →+* ℝ)) = RingHom.id 𝕜 from
@@ -160,7 +160,7 @@ theorem minpoly_isSymmetric_eq_prod (T : V →ₗ[𝕜] V) (hT : T.IsSymmetric) 
       rw [hfact', leadingCoeff_mul, leadingCoeff_C,
         (monic_prod_of_monic _ _ fun k _ => monic_X_sub_C _).leadingCoeff, mul_one] at this
       exact this
-    exact ⟨m, lams, by rw [hfact', hc, C_1, one_mul]⟩
+    exact ⟨m, γs, by rw [hfact', hc, C_1, one_mul]⟩
   · -- 𝔽 = ℂ: split by 4.13; the zeros are eigenvalues (5.27(a)), hence real (7.12).
     set e := RCLike.complexRingEquiv hI
     have hsplit : p.Splits := by
@@ -263,9 +263,9 @@ with respect to some orthonormal basis (upper-triangular by 7.27 and 6.37, and
 @[avoiding LinearMap.IsSymmetric.eigenvectorBasis, LinearMap.IsSymmetric.eigenvalues]
 theorem hasDiagonalMatrix_of_isSymmetric (T : V →ₗ[𝕜] V) (hT : T.IsSymmetric) :
     HasDiagonalMatrix T := by
-  obtain ⟨m, lams, hfact⟩ := minpoly_isSymmetric_eq_prod T hT
+  obtain ⟨m, γs, hfact⟩ := minpoly_isSymmetric_eq_prod T hT
   obtain ⟨n, e, he, hUT⟩ := (LADR.Section_6B.exists_orthonormal_upperTriangular_iff_minpoly T).mpr
-    ⟨m, fun k => ((lams k : ℝ) : 𝕜), hfact⟩
+    ⟨m, fun k => ((γs k : ℝ) : 𝕜), hfact⟩
   have hflag : ∀ k, T (e k) ∈ Submodule.span 𝕜 (e '' {i | i ≤ k}) :=
     ((LADR.Section_5C.tfae_upperTriangular he T).out 1 3).mp hUT
   refine ⟨n, e, fun i j hij => ?_⟩
@@ -1499,22 +1499,22 @@ theorem exercise_7B_21 (T : V →ₗ[𝕜] V) (hT : LinearMap.IsSymmetric T)
   -- thus the minimal polynomial is (x - 2)(x - 3), giving T² - 5T + 6I = 0
   classical
   -- 7.27: the minimal polynomial is ∏ₖ (z - λₖ)
-  obtain ⟨m, lams, hmin⟩ := minpoly_isSymmetric_eq_prod T hT
+  obtain ⟨m, γs, hmin⟩ := minpoly_isSymmetric_eq_prod T hT
   -- 7A.28 (T is normal): no factor (z - λ)², so the λₖ are distinct
-  have hinj : Function.Injective fun k => ((lams k : ℝ) : 𝕜) := by
+  have hinj : Function.Injective fun k => ((γs k : ℝ) : 𝕜) := by
     intro i j hij
     by_contra hne
-    apply Section_7A.exercise_7A_28 (Section_7A.symmetric_isStarNormal hT) ((lams i : ℝ) : 𝕜)
-    have hij' : ((lams i : ℝ) : 𝕜) = ((lams j : ℝ) : 𝕜) := hij
-    have hpair : (Polynomial.X - Polynomial.C ((lams i : ℝ) : 𝕜)) *
-        (Polynomial.X - Polynomial.C ((lams j : ℝ) : 𝕜)) ∣
-          ∏ k, (Polynomial.X - Polynomial.C ((lams k : ℝ) : 𝕜)) := by
+    apply Section_7A.exercise_7A_28 (Section_7A.symmetric_isStarNormal hT) ((γs i : ℝ) : 𝕜)
+    have hij' : ((γs i : ℝ) : 𝕜) = ((γs j : ℝ) : 𝕜) := hij
+    have hpair : (Polynomial.X - Polynomial.C ((γs i : ℝ) : 𝕜)) *
+        (Polynomial.X - Polynomial.C ((γs j : ℝ) : 𝕜)) ∣
+          ∏ k, (Polynomial.X - Polynomial.C ((γs k : ℝ) : 𝕜)) := by
       have := Finset.prod_dvd_prod_of_subset {i, j} Finset.univ
-        (fun k => Polynomial.X - Polynomial.C ((lams k : ℝ) : 𝕜)) (Finset.subset_univ _)
+        (fun k => Polynomial.X - Polynomial.C ((γs k : ℝ) : 𝕜)) (Finset.subset_univ _)
       rwa [Finset.prod_pair hne] at this
     rwa [← hij', ← pow_two, ← hmin] at hpair
   -- regroup as a product over the finite set of (distinct) λₖ
-  set s : Finset 𝕜 := Finset.univ.image fun k => ((lams k : ℝ) : 𝕜)
+  set s : Finset 𝕜 := Finset.univ.image fun k => ((γs k : ℝ) : 𝕜)
   have hs : minpoly 𝕜 T = ∏ a ∈ s, (Polynomial.X - Polynomial.C a) := by
     rw [hmin, Finset.prod_image fun i _ j _ h => hinj h]
   -- the zeros of the minimal polynomial are the eigenvalues (5.27), so `s ⊆ {2, 3}`
@@ -1611,18 +1611,18 @@ theorem exercise_7B_23 (T : V →ₗ[𝕜] V) (hT : LinearMap.IsSymmetric T) (μ
   -- ε > √∑ i, |(λᵢ - λ)|² |vᵢ|²
   -- by contradiction assume that |λᵢ - λ| ≥ ε for all i
   -- so ε > √∑ i, |(λᵢ - λ)|² |vᵢ|² ≥ √∑ i, ε² |vᵢ|² = √(ε² ∑ i, |vᵢ|²) = ε ‖v‖ = ε, contradiction
-  obtain ⟨n, e, lam, he⟩ := exists_orthonormalBasis_eigenvectors T hT
+  obtain ⟨n, e, γ, he⟩ := exists_orthonormalBasis_eigenvectors T hT
   by_contra hcon
   -- every λᵢ is an eigenvalue, so (by contradiction) |λᵢ - λ| ≥ ε for all i
-  have hall : ∀ i, ε ≤ ‖μ - ((lam i : ℝ) : 𝕜)‖ := fun i => le_of_not_gt fun h =>
+  have hall : ∀ i, ε ≤ ‖μ - ((γ i : ℝ) : 𝕜)‖ := fun i => le_of_not_gt fun h =>
     hcon ⟨_, Module.End.hasEigenvalue_of_hasEigenvector
       (hasEigenvector_of_orthonormalBasis e (he i)), h⟩
   -- the i-th coordinate of Tv - λv is (λᵢ - λ) vᵢ
-  have hcoef : ∀ i, ⟪e i, T v - μ • v⟫_𝕜 = (((lam i : ℝ) : 𝕜) - μ) * ⟪e i, v⟫_𝕜 := fun i => by
+  have hcoef : ∀ i, ⟪e i, T v - μ • v⟫_𝕜 = (((γ i : ℝ) : 𝕜) - μ) * ⟪e i, v⟫_𝕜 := fun i => by
     rw [inner_sub_right, inner_smul_right, ← hT (e i) v, he i, inner_smul_left,
       RCLike.conj_ofReal, sub_mul]
   -- ‖Tv - λv‖² = ∑ |λᵢ - λ|² |vᵢ|²  and  ∑ |vᵢ|² = ‖v‖² = 1  (6.30)
-  have hsum : ‖T v - μ • v‖ ^ 2 = ∑ i, ‖((lam i : ℝ) : 𝕜) - μ‖ ^ 2 * ‖⟪e i, v⟫_𝕜‖ ^ 2 := by
+  have hsum : ‖T v - μ • v‖ ^ 2 = ∑ i, ‖((γ i : ℝ) : 𝕜) - μ‖ ^ 2 * ‖⟪e i, v⟫_𝕜‖ ^ 2 := by
     rw [← e.sum_sq_norm_inner_right]
     exact Finset.sum_congr rfl fun i _ => by rw [hcoef, norm_mul, mul_pow]
   have hv2 : ∑ i, ‖⟪e i, v⟫_𝕜‖ ^ 2 = 1 := by rw [e.sum_sq_norm_inner_right, hv, one_pow]
@@ -1765,21 +1765,21 @@ theorem exercise_7B_24b {U : Type*} [AddCommGroup U] [Module ℂ U]
 {lit}`λ`, the pseudoinverse satisfies {lit}`T† eₖ = (1/λₖ) eₖ` if {lit}`λₖ ≠ 0`,
 else {lit}`0`. -/
 theorem exercise_7B_25 {n : ℕ} (T : V →ₗ[𝕜] V) (e : OrthonormalBasis (Fin n) 𝕜 V)
-    (lam : Fin n → 𝕜) (he : ∀ k, T (e k) = lam k • e k) (k : Fin n) :
-    T† (e k) = (if lam k = 0 then 0 else (lam k)⁻¹ • e k) := by
+    (γ : Fin n → 𝕜) (he : ∀ k, T (e k) = γ k • e k) (k : Fin n) :
+    T† (e k) = (if γ k = 0 then 0 else (γ k)⁻¹ • e k) := by
   -- the defintion of pseudoinverse is first project onto range T
   -- and then apply the inverse of the bijection from (null T)^⊥ to range T.
-  -- in the orthogonal basis e, null T is spanned by e_k with lam k = 0
-  -- and (null T)^⊥ is spanned by e_k with lam k ≠ 0
-  -- so the projection sends e_k with lam k ≠ 0 to itself and e_k with lam k = 0 to 0
-  -- thus (Pinv T) (e k) = 0 if lam k = 0
-  -- for ek with lam k ≠ 0
+  -- in the orthogonal basis e, null T is spanned by e_k with γ k = 0
+  -- and (null T)^⊥ is spanned by e_k with γ k ≠ 0
+  -- so the projection sends e_k with γ k ≠ 0 to itself and e_k with γ k = 0 to 0
+  -- thus (Pinv T) (e k) = 0 if γ k = 0
+  -- for ek with γ k ≠ 0
   -- first the projection is identity
   -- then the rest of PInv is the the inverse of T (e k)
-  -- but since T (e k) = lam k • e k, the inverse is (1/lam k) • e k
+  -- but since T (e k) = γ k • e k, the inverse is (1/γ k) • e k
   -- (Lean: by 6.70, T† w is *the* v ∈ (null T)⟂ with T v = P_(range T) w.)
   -- the j-th coordinate of T x is λⱼ times the j-th coordinate of x
-  have hcoord : ∀ (j : Fin n) (x : V), ⟪e j, T x⟫_𝕜 = lam j * ⟪e j, x⟫_𝕜 := fun j x => by
+  have hcoord : ∀ (j : Fin n) (x : V), ⟪e j, T x⟫_𝕜 = γ j * ⟪e j, x⟫_𝕜 := fun j x => by
     conv_lhs => rw [← e.sum_repr' x]
     rw [map_sum, inner_sum, Finset.sum_eq_single j]
     · rw [map_smul, he j, inner_smul_right, inner_smul_right, e.inner_eq_ite, ite_eq_left rfl,
@@ -1795,7 +1795,7 @@ theorem exercise_7B_25 {n : ℕ} (T : V →ₗ[𝕜] V) (e : OrthonormalBasis (F
     rintro _ ⟨x, rfl⟩
     rw [← inner_conj_symm, hcoord, h0, zero_mul, map_zero]
   · -- λₖ ≠ 0: λₖ⁻¹ eₖ ∈ (null T)⟂, T (λₖ⁻¹ eₖ) = eₖ ∈ range T, so P_(range T) eₖ = eₖ
-    have hTv : T ((lam k)⁻¹ • e k) = e k := by
+    have hTv : T ((γ k)⁻¹ • e k) = e k := by
       rw [map_smul, he k, smul_smul, inv_mul_cancel₀ h0, one_smul]
     apply Section_6C.pinv_eq_of T
     · rw [Submodule.mem_orthogonal]
