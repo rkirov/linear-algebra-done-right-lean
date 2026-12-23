@@ -221,6 +221,7 @@ example (a : F) (x : Fin n → F) : a • x = fun i => a * x i := rfl
 
 Exercises 1A.1–1A.6 are stated inline in Properties 1.3 above. -/
 
+/-- 1A.7 {lit}`(−1 + √3 i)/2` is a cube root of {lit}`1`. -/
 theorem exercise_1A_7 :
     ((-1 + Real.sqrt 3 * I) / 2) ^ 3 = 1 := by
   have hs : (Real.sqrt 3 : ℝ) ^ 2 = 3 := Real.sq_sqrt (by norm_num)
@@ -228,8 +229,17 @@ theorem exercise_1A_7 :
     simp [pow_succ, Complex.mul_re, Complex.mul_im] <;>
     nlinarith [hs, Real.sqrt_nonneg 3]
 
+/-- 1A.8: the first square root of {lit}`i`. -/
+noncomputable def exercise_1A_8_z : ℂ := (1 + I) / √2
+
+/-- 1A.8: the second square root of {lit}`i`. -/
+noncomputable def exercise_1A_8_w : ℂ := -((1 + I) / √2)
+
+/-- 1A.8 Find two distinct square roots of {lit}`i`. -/
 theorem exercise_1A_8 :
-    ∃ z w : ℂ, z ≠ w ∧ z ^ 2 = I ∧ w ^ 2 = I := by
+    exercise_1A_8_z ≠ exercise_1A_8_w ∧ exercise_1A_8_z ^ 2 = I ∧
+      exercise_1A_8_w ^ 2 = I := by
+  unfold exercise_1A_8_z exercise_1A_8_w
   have hs : (√2 : ℂ) ^ 2 = 2 := by
     norm_cast; rw [Real.sq_sqrt]; norm_num
   have hne : (√2 : ℂ) ≠ 0 := by
@@ -239,7 +249,6 @@ theorem exercise_1A_8 :
     have h1 : (1 + I : ℂ) ^ 2 = 2 * I := by ring_nf; rw [I_sq]; ring
     rw [h1]
     field_simp
-  use (1 + I) / √2, -((1 + I) / √2)
   refine ⟨?_, hz, ?_⟩
   · intro h
     rw [Complex.ext_iff] at h
@@ -249,18 +258,22 @@ theorem exercise_1A_8 :
   · rw [neg_pow]
     simpa using hz
 
-theorem exercise_1A_9 :
-    ∃ x : Fin 4 → ℝ,
-      (![4, -3, 1, 7] : Fin 4 → ℝ) + (2 : ℝ) • x = ![5, 9, -6, 8] := by
-  use ![0.5, 6, -3.5, 0.5]
-  ext i
-  fin_cases i <;> norm_num
+/-- 1A.9: the vector to find. -/
+noncomputable def exercise_1A_9_x : Fin 4 → ℝ := ![0.5, 6, -3.5, 0.5]
 
+/-- 1A.9 Find {lit}`x ∈ ℝ⁴` with {lit}`(4, −3, 1, 7) + 2x = (5, 9, −6, 8)`. -/
+theorem exercise_1A_9 :
+    (![4, -3, 1, 7] : Fin 4 → ℝ) + (2 : ℝ) • exercise_1A_9_x = ![5, 9, -6, 8] := by
+  ext i
+  fin_cases i <;> norm_num [exercise_1A_9_x]
+
+/-- 1A.10 No {lit}`λ ∈ ℂ` satisfies
+{lit}`λ(2 − 3i, 5 + 4i, −6 + 7i) = (12 − 5i, 7 + 22i, −32 − 9i)`. -/
 theorem exercise_1A_10 :
-    ¬ ∃ lam : ℂ, lam • (![2 - 3 * I, 5 + 4 * I, -6 + 7 * I] : Fin 3 → ℂ) =
+    ¬ ∃ γ : ℂ, γ • (![2 - 3 * I, 5 + 4 * I, -6 + 7 * I] : Fin 3 → ℂ) =
       ![12 - 5 * I, 7 + 22 * I, -32 - 9 * I] := by
-  rintro ⟨lam, h⟩
-  -- the first coordinate forces `lam = 3 + 2 * I`, which the third then contradicts
+  rintro ⟨γ, h⟩
+  -- the first coordinate forces `γ = 3 + 2 * I`, which the third then contradicts
   have h0 := congrFun h 0
   have h2 := congrFun h 2
   simp [Pi.smul_apply, smul_eq_mul] at h0 h2
@@ -270,6 +283,7 @@ theorem exercise_1A_10 :
   obtain ⟨h2re, h2im⟩ := h2
   linarith
 
+/-- 1A.11 Addition in {lit}`Fⁿ` is associative. -/
 @[avoiding Pi.addSemigroup]
 theorem exercise_1A_11 (x y z : Fin n → F) :
     (x + y) + z = x + (y + z) := by
@@ -277,6 +291,7 @@ theorem exercise_1A_11 (x y z : Fin n → F) :
   simp only [Pi.add_apply]
   ring
 
+/-- 1A.12 {lit}`(ab)x = a(bx)` in {lit}`Fⁿ`. -/
 @[avoiding mul_smul, smul_smul]
 theorem exercise_1A_12 (a b : F) (x : Fin n → F) :
     (a * b) • x = a • (b • x) := by
@@ -284,12 +299,14 @@ theorem exercise_1A_12 (a b : F) (x : Fin n → F) :
   simp only [Pi.smul_apply]
   ring
 
+/-- 1A.13 {lit}`1x = x` in {lit}`Fⁿ`. -/
 @[avoiding one_smul]
 theorem exercise_1A_13 (x : Fin n → F) : (1 : F) • x = x := by
   ext i
   simp only [Pi.smul_apply]
   ring
 
+/-- 1A.14 {lit}`λ(x + y) = λx + λy` in {lit}`Fⁿ`. -/
 @[avoiding smul_add]
 theorem exercise_1A_14 (γ : F) (x y : Fin n → F) :
     γ • (x + y) = γ • x + γ • y := by
@@ -297,6 +314,7 @@ theorem exercise_1A_14 (γ : F) (x y : Fin n → F) :
   simp only [Pi.smul_apply, Pi.add_apply]
   ring
 
+/-- 1A.15 {lit}`(a + b)x = ax + bx` in {lit}`Fⁿ`. -/
 @[avoiding add_smul]
 theorem exercise_1A_15 (a b : F) (x : Fin n → F) :
     (a + b) • x = a • x + b • x := by
