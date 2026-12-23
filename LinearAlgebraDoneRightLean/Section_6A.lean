@@ -4,6 +4,7 @@ public import Mathlib.Analysis.InnerProductSpace.Basic
 public import Mathlib.Analysis.InnerProductSpace.PiL2
 public import Mathlib.Analysis.InnerProductSpace.Convex
 public import Mathlib.Analysis.RCLike.Basic
+public import Mathlib.LinearAlgebra.Eigenspace.Basic
 public import Mathlib.LinearAlgebra.Matrix.ToLin
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.Basic
 public import Mathlib.MeasureTheory.Integral.ExpDecay
@@ -54,6 +55,8 @@ homogeneity axiom. -/
 
 open scoped InnerProductSpace RealInnerProductSpace ComplexConjugate
 open LADR.Section_1B (Complexification exercise_1B_8)
+
+universe u
 
 variable {𝕜 : Type*} [RCLike 𝕜]
   {V : Type*} [NormedAddCommGroup V] [InnerProductSpace 𝕜 V]
@@ -573,8 +576,8 @@ theorem cauchy_schwarz (u v : V) : ‖⟪u, v⟫_𝕜‖ ≤ ‖u‖ * ‖v‖ :
     nlinarith [sq_nonneg ‖w‖, sq_nonneg ‖v‖]
   exact (pow_le_pow_iff_left₀ (norm_nonneg _) (by positivity) two_ne_zero).mp hsq
 
-/-- The equality case (stated, as in mathlib, for nonzero vectors; the case where
-one vector is {lit}`0` makes both sides {lit}`0`). -/
+/-- The equality case of 6.14: one of {lit}`u, v` is a scalar multiple of the
+other. -/
 @[avoiding norm_inner_eq_norm_iff]
 theorem cauchy_schwarz_eq_iff {u v : V} :
     ‖⟪u, v⟫_𝕜‖ = ‖u‖ * ‖v‖ ↔ ∃ r : 𝕜, v = r • u ∨ u = r • v := by
@@ -681,63 +684,52 @@ theorem triangle_inequality (u v : V) : ‖u + v‖ ≤ ‖u‖ + ‖v‖ := by
     nlinarith [RCLike.re_le_norm ⟪u, v⟫_𝕜, cauchy_schwarz (𝕜 := 𝕜) u v]
   exact (pow_le_pow_iff_left₀ (norm_nonneg _) (by positivity) two_ne_zero).mp hsq
 
-/-- The equality case: {lit}`‖u + v‖ = ‖u‖ + ‖v‖` if and only if {lit}`u` and
-{lit}`v` point in the same direction, i.e. one is a nonnegative real multiple of the
-other. mathlib packages "same direction" as {name}`SameRay` over {lit}`ℝ`. We state
-it for real inner product spaces, where {lit}`Re ⟨u, v⟩ = ⟨u, v⟩`. Following the
-book, equality holds iff both inequalities in the proof above are equalities,
-i.e. iff {lit}`⟨u, v⟩ = ‖u‖‖v‖`; by the equality case of Cauchy–Schwarz that
-happens iff one vector is a multiple of the other, and the multiple must then be
-nonnegative. -/
+/-- The equality case of 6.17: {lit}`‖u + v‖ = ‖u‖ + ‖v‖` if and only if one of
+{lit}`u, v` is a nonnegative real multiple of the other. -/
 @[avoiding sameRay_iff_norm_add]
-theorem triangle_inequality_eq_iff {V : Type*} [NormedAddCommGroup V]
-    [InnerProductSpace ℝ V] (u v : V) :
-    ‖u + v‖ = ‖u‖ + ‖v‖ ↔ SameRay ℝ u v := by
-  -- `‖u + v‖ = ‖u‖ + ‖v‖` iff `⟨u, v⟩ = ‖u‖‖v‖`
-  have hexp := norm_add_sq_expand (𝕜 := ℝ) u v
-  rw [RCLike.re_to_real] at hexp
-  have h618 : ‖u + v‖ = ‖u‖ + ‖v‖ ↔ ⟪u, v⟫_ℝ = ‖u‖ * ‖v‖ := by
+theorem triangle_inequality_eq_iff {u v : V} :
+    ‖u + v‖ = ‖u‖ + ‖v‖ ↔
+      ∃ r : ℝ, 0 ≤ r ∧ (v = (r : 𝕜) • u ∨ u = (r : 𝕜) • v) := by
+  -- 6.18: equality holds iff `⟨u, v⟩ = ‖u‖‖v‖` (here: iff its real part does)
+  have hexp := norm_add_sq_expand (𝕜 := 𝕜) u v
+  have h618 : ‖u + v‖ = ‖u‖ + ‖v‖ ↔ RCLike.re ⟪u, v⟫_𝕜 = ‖u‖ * ‖v‖ := by
     rw [← pow_left_inj₀ (norm_nonneg _) (by positivity) two_ne_zero, hexp]
     constructor <;> intro h <;> linarith
   rw [h618]
+  -- a scalar `r` with `‖r‖ ≤ Re r` is real and nonnegative
+  have hreal : ∀ r : 𝕜, ‖r‖ ≤ RCLike.re r → r = ((RCLike.re r : ℝ) : 𝕜) := fun r hr =>
+    (RCLike.re_eq_self_of_le hr).symm
   constructor
   · intro h
     -- equality in Cauchy–Schwarz, so one vector is a multiple of the other
-    have hcs : ‖⟪u, v⟫_ℝ‖ = ‖u‖ * ‖v‖ := by
-      rw [h, Real.norm_eq_abs, abs_of_nonneg (by positivity)]
-    obtain ⟨r, hr | hr⟩ := (cauchy_schwarz_eq_iff (𝕜 := ℝ)).mp hcs
-    · -- `v = ru`: then `r‖u‖² = |r|‖u‖²`, so `r ≥ 0` (or `u = 0`)
+    have hcs : ‖⟪u, v⟫_𝕜‖ = ‖u‖ * ‖v‖ :=
+      le_antisymm (cauchy_schwarz u v) (h ▸ RCLike.re_le_norm _)
+    obtain ⟨r, hr | hr⟩ := cauchy_schwarz_eq_iff.mp hcs
+    · -- `v = ru`: then `(Re r)‖u‖² = |r|‖u‖²`, so `r = |r| ≥ 0` (or `u = 0`)
       rcases eq_or_ne u 0 with hu | hu
-      · rw [hu]; exact SameRay.zero_left v
-      subst hr
-      rw [real_inner_smul_right, real_inner_self_eq_norm_sq, norm_smul,
-        Real.norm_eq_abs] at h
+      · exact ⟨0, le_rfl, Or.inr (by simp [hu])⟩
       have hu2 : 0 < ‖u‖ ^ 2 := by positivity
-      have hr0 : 0 ≤ r := by
-        have : r = |r| := by nlinarith
-        rw [this]; exact abs_nonneg r
-      exact SameRay.sameRay_nonneg_smul_right u hr0
+      rw [hr, inner_smul_right, inner_self_eq_norm_sq_to_K, ← RCLike.ofReal_pow,
+        RCLike.re_mul_ofReal, norm_smul] at h
+      have hle : ‖r‖ ≤ RCLike.re r := by nlinarith
+      exact ⟨RCLike.re r, (norm_nonneg r).trans hle, Or.inl (by rw [← hreal r hle, hr])⟩
     · -- `u = rv`: symmetric
       rcases eq_or_ne v 0 with hv | hv
-      · rw [hv]; exact SameRay.zero_right u
-      subst hr
-      rw [real_inner_smul_left, real_inner_self_eq_norm_sq, norm_smul,
-        Real.norm_eq_abs] at h
+      · exact ⟨0, le_rfl, Or.inl (by simp [hv])⟩
       have hv2 : 0 < ‖v‖ ^ 2 := by positivity
-      have hr0 : 0 ≤ r := by
-        have : r = |r| := by nlinarith
-        rw [this]; exact abs_nonneg r
-      exact SameRay.sameRay_nonneg_smul_left v hr0
-  · intro h
-    -- conversely, if `v = ru` with `r > 0`, then `⟨u, v⟩ = r‖u‖² = ‖u‖‖v‖`
-    rcases eq_or_ne u 0 with hu | hu
-    · rw [hu, inner_zero_left, norm_zero, zero_mul]
-    rcases eq_or_ne v 0 with hv | hv
-    · rw [hv, inner_zero_right, norm_zero, mul_zero]
-    obtain ⟨r, hr, rfl⟩ := h.exists_pos_left hu hv
-    rw [real_inner_smul_right, real_inner_self_eq_norm_sq, norm_smul, Real.norm_eq_abs,
-      abs_of_pos hr]
-    ring
+      rw [hr, inner_smul_left, inner_self_eq_norm_sq_to_K, ← RCLike.ofReal_pow,
+        RCLike.re_mul_ofReal, RCLike.conj_re, norm_smul] at h
+      have hle : ‖r‖ ≤ RCLike.re r := by nlinarith
+      exact ⟨RCLike.re r, (norm_nonneg r).trans hle, Or.inr (by rw [← hreal r hle, hr])⟩
+  · -- conversely, if `v = ru` with `r ≥ 0`, then `⟨u, v⟩ = r‖u‖² = ‖u‖‖v‖`
+    rintro ⟨r, hr, rfl | rfl⟩
+    · rw [inner_smul_right, inner_self_eq_norm_sq_to_K, ← RCLike.ofReal_pow,
+        RCLike.re_mul_ofReal, RCLike.ofReal_re, norm_smul, RCLike.norm_of_nonneg hr]
+      ring
+    · rw [inner_smul_left, inner_self_eq_norm_sq_to_K, ← RCLike.ofReal_pow,
+        RCLike.re_mul_ofReal, RCLike.conj_re, RCLike.ofReal_re, norm_smul,
+        RCLike.norm_of_nonneg hr]
+      ring
 
 /-! 6.21 Parallelogram equality
 
@@ -757,8 +749,10 @@ open scoped ComplexOrder in
 /-- 6A.1 Prove or give a counterexample: if {lit}`v₁, …, vₘ ∈ V`, then
 {lit}`∑ⱼ ∑ₖ ⟨vⱼ, vₖ⟩ ≥ 0`. As in the book, {lit}`≥ 0` on {lit}`𝕜` means "real and
 nonnegative" ({lit}`ComplexOrder`). -/
-def exercise_6A_1 {m : ℕ} (v : Fin m → V) :
-    Decidable (0 ≤ ∑ j, ∑ k, ⟪v j, v k⟫_𝕜) := by
+def exercise_6A_1 :
+    Decidable (∀ (V : Type u) [NormedAddCommGroup V] [InnerProductSpace 𝕜 V] (m : ℕ)
+      (v : Fin m → V), 0 ≤ ∑ j, ∑ k, ⟪v j, v k⟫_𝕜) := by
+  -- first line should be `apply isTrue` or `apply isFalse`
   sorry
 
 open scoped ComplexOrder in
@@ -859,13 +853,18 @@ theorem exercise_6A_10 (u v : V) (hu : ‖u‖ ≤ 1) (hv : ‖v‖ ≤ 1) :
     Real.sqrt (1 - ‖u‖ ^ 2) * Real.sqrt (1 - ‖v‖ ^ 2) ≤ 1 - ‖⟪u, v⟫_𝕜‖ := by
   sorry
 
+/-- 6A.11: the vector {lit}`u` to find. -/
+noncomputable def exercise_6A_11_u : EuclideanSpace ℝ (Fin 2) := sorry
+
+/-- 6A.11: the vector {lit}`v` to find. -/
+noncomputable def exercise_6A_11_v : EuclideanSpace ℝ (Fin 2) := sorry
+
 /-- 6A.11 Find {lit}`u, v ∈ ℝ²` such that {lit}`u` is a scalar multiple of
 {lit}`(1, 3)`, {lit}`v` is orthogonal to {lit}`(1, 3)`, and {lit}`(1, 2) = u + v`. -/
 theorem exercise_6A_11 :
-    ∃ u v : EuclideanSpace ℝ (Fin 2),
-      (∃ c : ℝ, u = c • (!₂[1, 3] : EuclideanSpace ℝ (Fin 2))) ∧
-      Orthogonal (𝕜 := ℝ) v (!₂[1, 3] : EuclideanSpace ℝ (Fin 2)) ∧
-      (!₂[1, 2] : EuclideanSpace ℝ (Fin 2)) = u + v := by
+    (∃ c : ℝ, exercise_6A_11_u = c • (!₂[1, 3] : EuclideanSpace ℝ (Fin 2))) ∧
+      Orthogonal (𝕜 := ℝ) exercise_6A_11_v (!₂[1, 3] : EuclideanSpace ℝ (Fin 2)) ∧
+      (!₂[1, 2] : EuclideanSpace ℝ (Fin 2)) = exercise_6A_11_u + exercise_6A_11_v := by
   sorry
 
 /-- 6A.12 (a) For positive {lit}`a, b, c, d`,
@@ -930,8 +929,8 @@ end
 /-- 6A.19 If {lit}`v₁, …, vₙ` is a basis of {lit}`V`, {lit}`T ∈ ℒ(V)`, and
 {lit}`λ` is an eigenvalue of {lit}`T`, then {lit}`|λ|² ≤ ∑ⱼ ∑ₖ |ℳ(T)ⱼ,ₖ|²`. -/
 theorem exercise_6A_19 {n : ℕ} (b : Module.Basis (Fin n) 𝕜 V) (T : V →ₗ[𝕜] V)
-    (lam : 𝕜) (h : ∃ v : V, v ≠ 0 ∧ T v = lam • v) :
-    ‖lam‖ ^ 2 ≤ ∑ j, ∑ k, ‖LinearMap.toMatrix b b T j k‖ ^ 2 := by
+    (γ : 𝕜) (h : Module.End.HasEigenvalue T γ) :
+    ‖γ‖ ^ 2 ≤ ∑ j, ∑ k, ‖LinearMap.toMatrix b b T j k‖ ^ 2 := by
   sorry
 
 /-- 6A.20 Reverse triangle inequality: {lit}`| ‖u‖ − ‖v‖ | ≤ ‖u − v‖`. -/
@@ -956,11 +955,13 @@ theorem exercise_6A_23 {m : ℕ} (v : Fin m → V) (h : ∀ k, ‖v k‖ ≤ 1) 
       ‖∑ k, a k • v k‖ ≤ Real.sqrt m := by
   sorry
 
-/-- 6A.24 Prove or give a counterexample: if {lit}`‖·‖` is the norm from an inner
-product on {lit}`ℝ²`, then there is {lit}`(x, y)` with
+/-- 6A.24 Prove or give a counterexample: if {lit}`‖·‖` is the norm associated with
+an inner product on {lit}`ℝ²`, then there is {lit}`(x, y) ∈ ℝ²` with
 {lit}`‖(x, y)‖ ≠ max{|x|, |y|}`. -/
 def exercise_6A_24 :
-    Decidable (∃ x y : ℝ, ‖(!₂[x, y] : EuclideanSpace ℝ (Fin 2))‖ ≠ max |x| |y|) := by
+    Decidable (∀ f : (Fin 2 → ℝ) → (Fin 2 → ℝ) → ℝ, IsRealInnerProduct f →
+      ∃ x y : ℝ, Real.sqrt (f ![x, y] ![x, y]) ≠ max |x| |y|) := by
+  -- first line should be `apply isTrue` or `apply isFalse`
   sorry
 
 /-- 6A.25 For {lit}`p > 0`, there is an inner product on {lit}`ℝ²` whose associated
