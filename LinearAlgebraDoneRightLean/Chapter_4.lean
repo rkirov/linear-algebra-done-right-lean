@@ -193,19 +193,19 @@ theorem card_roots_le_natDegree (p : Polynomial F) :
     -- If `p` has no zeros in `F`, the bound holds trivially.
     rcases eq_or_ne p.roots 0 with h0 | h0
     · simp [h0]
-    -- Otherwise pick a zero `lam` and factor `p = (X - lam) * q` (by 4.6).
-    obtain ⟨lam, hlam⟩ := Multiset.exists_mem_of_ne_zero h0
-    have hroot : p.IsRoot lam := (Polynomial.mem_roots'.mp hlam).2
+    -- Otherwise pick a zero `γ` and factor `p = (X - γ) * q` (by 4.6).
+    obtain ⟨γ, hγ⟩ := Multiset.exists_mem_of_ne_zero h0
+    have hroot : p.IsRoot γ := (Polynomial.mem_roots'.mp hγ).2
     obtain ⟨q, hpq⟩ := Polynomial.dvd_iff_isRoot.mpr hroot
     have hq : q ≠ 0 := by rintro rfl; rw [mul_zero] at hpq; exact hp hpq
-    have hxc : (Polynomial.X - Polynomial.C lam : Polynomial F) ≠ 0 :=
-      Polynomial.X_sub_C_ne_zero lam
+    have hxc : (Polynomial.X - Polynomial.C γ : Polynomial F) ≠ 0 :=
+      Polynomial.X_sub_C_ne_zero γ
     -- `deg q = m - 1`, so the induction hypothesis applies to `q`.
     have hdeg : p.natDegree = q.natDegree + 1 := by
       rw [hpq, Polynomial.natDegree_mul hxc hq, Polynomial.natDegree_X_sub_C]; ring
     have hlt : q.natDegree < m := by omega
-    -- The zeros of `p` are exactly the zeros of `q` together with `lam`.
-    have hroots : p.roots = q.roots + {lam} := by
+    -- The zeros of `p` are exactly the zeros of `q` together with `γ`.
+    have hroots : p.roots = q.roots + {γ} := by
       rw [hpq, Polynomial.roots_mul (hpq ▸ hp), Polynomial.roots_X_sub_C]
       rw [add_comm]
     calc p.roots.card = q.roots.card + 1 := by rw [hroots]; simp
@@ -302,14 +302,7 @@ theorem division_algorithm (p s : Polynomial F) (hs : s ≠ 0) :
 
 /-! Factorization of Polynomials over ℂ. -/
 
-/-! 4.12 Fundamental theorem of algebra, first version. mathlib provides
-this as {name}`Complex.exists_root`. -/
-
-theorem fundamental_theorem_of_algebra (p : Polynomial ℂ) (hp : 0 < p.degree) :
-    ∃ z : ℂ, p.IsRoot z :=
-  Complex.exists_root hp
-
-/-! 4.12 (from scratch) Axler proves 4.12 himself, rather than citing it. mathlib's
+/-! 4.12 Fundamental theorem of algebra, first version. mathlib's
 {name}`Complex.exists_root` uses Liouville's theorem; the proof below instead
 reproduces Axler's argument. The continuous map {lit}`z ↦ |p(z)|` attains a global
 minimum at some {lit}`ζ` (because {lit}`|p|` is proper —
@@ -434,9 +427,10 @@ private lemma fta_descent_lt (f : Polynomial ℂ) (hf : 0 < f.degree) (ζ : ℂ)
   obtain ⟨z, hz⟩ := fta_descent_at_zero g hgdeg (by rw [hg0]; exact hζ)
   exact ⟨z + ζ, by rw [← hgeval, ← hg0]; exact hz⟩
 
-/-- 4.12, proved from scratch following Axler (minimum modulus + d'Alembert
-descent), independently of mathlib's Liouville-based {name}`Complex.exists_root`. -/
-theorem fundamental_theorem_of_algebra_axler (f : Polynomial ℂ) (hf : 0 < f.degree) :
+/-- 4.12 Every nonconstant polynomial with complex coefficients has a zero in
+{lit}`ℂ`. -/
+@[avoiding Complex.exists_root]
+theorem fundamental_theorem_of_algebra (f : Polynomial ℂ) (hf : 0 < f.degree) :
     ∃ z, f.IsRoot z := by
   obtain ⟨ζ, hζmin⟩ := f.exists_forall_norm_le
   by_contra hcon
@@ -459,14 +453,29 @@ theorem fta_factorization (p : Polynomial ℂ) :
   apply Polynomial.C_leadingCoeff_mul_prod_multiset_X_sub_C
   exact (Polynomial.splits_iff_card_roots.mp (IsAlgClosed.splits p))
 
+/-- 4.13 (uniqueness): the factorization is unique up to the order of the factors,
+since {lit}`c` is the leading coefficient and {lit}`λ₁, …, λₘ` are the zeros of
+{lit}`p` with multiplicity. -/
+theorem fta_factorization_unique {p : Polynomial ℂ} {c : ℂ} (hc : c ≠ 0)
+    {s : Multiset ℂ}
+    (h : p = Polynomial.C c *
+      (Multiset.map (fun a => Polynomial.X - Polynomial.C a) s).prod) :
+    c = p.leadingCoeff ∧ s = p.roots := by
+  have hmonic : (Multiset.map (fun a => Polynomial.X - Polynomial.C a) s).prod.Monic :=
+    Polynomial.monic_multisetProd_X_sub_C s
+  constructor
+  · rw [h, Polynomial.leadingCoeff_mul, hmonic.leadingCoeff, Polynomial.leadingCoeff_C,
+      mul_one]
+  · rw [h, Polynomial.roots_C_mul _ hc, Polynomial.roots_multiset_prod_X_sub_C]
+
 /-! Factorization of Polynomials over ℝ. -/
 
 /-! 4.14 Polynomials with real coefficients have nonreal zeros in pairs -/
 
 theorem real_coeffs_nonreal_zero_pair
     (p : Polynomial ℂ) (hp_real : ∀ k, (p.coeff k).im = 0) (γ : ℂ)
-    (hlam : p.IsRoot γ) : p.IsRoot (conj γ) := by
-  rw [Polynomial.IsRoot.def] at hlam ⊢
+    (hγ : p.IsRoot γ) : p.IsRoot (conj γ) := by
+  rw [Polynomial.IsRoot.def] at hγ ⊢
   -- {lit}`p(λ̄) = conj (p(λ)) = conj 0 = 0`.
   have hcoeff_conj : ∀ k, conj (p.coeff k) = p.coeff k := by
     intro k
@@ -478,54 +487,43 @@ theorem real_coeffs_nonreal_zero_pair
     rw [Polynomial.sum_def, Polynomial.sum_def, map_sum]
     refine Finset.sum_congr rfl (fun k _ => ?_)
     rw [map_mul, map_pow, hcoeff_conj]
-  rw [h, hlam, map_zero]
+  rw [h, hγ, map_zero]
 
 /-! 4.15 {lit}`x² + bx + c` factors over {lit}`ℝ` iff {lit}`b² ≥ 4c`. -/
 
 theorem quadratic_factor (b c : ℝ) :
-    (∃ lam₁ lam₂ : ℝ,
+    (∃ γ₁ γ₂ : ℝ,
       Polynomial.X ^ 2 + Polynomial.C b * Polynomial.X + Polynomial.C c =
-        (Polynomial.X - Polynomial.C lam₁) *
-        (Polynomial.X - Polynomial.C lam₂)) ↔ b ^ 2 ≥ 4 * c := by
+        (Polynomial.X - Polynomial.C γ₁) *
+        (Polynomial.X - Polynomial.C γ₂)) ↔ b ^ 2 ≥ 4 * c := by
   constructor
-  · rintro ⟨lam₁, lam₂, heq⟩
-    -- Evaluate at 0 and 1 to extract {lit}`c = lam₁ lam₂` and
-    -- {lit}`b = -(lam₁ + lam₂)`. Then
-    -- {lit}`b² − 4c = (lam₁ − lam₂)² ≥ 0`.
+  · rintro ⟨γ₁, γ₂, heq⟩
+    -- Evaluate at 0 and 1 to extract {lit}`c = γ₁ γ₂` and
+    -- {lit}`b = -(γ₁ + γ₂)`. Then
+    -- {lit}`b² − 4c = (γ₁ − γ₂)² ≥ 0`.
     have h0 := congrArg (Polynomial.eval 0) heq
     have h1 := congrArg (Polynomial.eval 1) heq
     simp at h0 h1
-    have h_sum_lam : lam₁ + lam₂ = -b := by nlinarith
-    have h_sq_diff : (lam₁ - lam₂) ^ 2 = b ^ 2 - 4 * c := by
-      have h_id : (lam₁ - lam₂) ^ 2 =
-          (lam₁ + lam₂) ^ 2 - 4 * (lam₁ * lam₂) := by ring
-      rw [h_id, h_sum_lam, ← h0]; ring
-    linarith [sq_nonneg (lam₁ - lam₂), h_sq_diff]
+    have h_sum_γ : γ₁ + γ₂ = -b := by nlinarith
+    have h_sq_diff : (γ₁ - γ₂) ^ 2 = b ^ 2 - 4 * c := by
+      have h_id : (γ₁ - γ₂) ^ 2 =
+          (γ₁ + γ₂) ^ 2 - 4 * (γ₁ * γ₂) := by ring
+      rw [h_id, h_sum_γ, ← h0]; ring
+    linarith [sq_nonneg (γ₁ - γ₂), h_sq_diff]
   · intro hbc
     have hpos : 0 ≤ b ^ 2 / 4 - c := by linarith
     set d := Real.sqrt (b ^ 2 / 4 - c)
     refine ⟨-b / 2 + d, -b / 2 - d, ?_⟩
     have hd_sq : d * d = b ^ 2 / 4 - c := Real.mul_self_sqrt hpos
-    have h_sum_lam : (-b / 2 + d) + (-b / 2 - d) = -b := by ring
-    have h_prod_lam : (-b / 2 + d) * (-b / 2 - d) = c := by nlinarith
+    have h_sum_γ : (-b / 2 + d) + (-b / 2 - d) = -b := by ring
+    have h_prod_γ : (-b / 2 + d) * (-b / 2 - d) = c := by nlinarith
     have h_sum_C : Polynomial.C (-b / 2 + d) + Polynomial.C (-b / 2 - d) =
         -Polynomial.C b := by
-      rw [← Polynomial.C_add, h_sum_lam, Polynomial.C_neg]
+      rw [← Polynomial.C_add, h_sum_γ, Polynomial.C_neg]
     have h_prod_C : Polynomial.C (-b / 2 + d) * Polynomial.C (-b / 2 - d) =
         Polynomial.C c := by
-      rw [← Polynomial.C_mul, h_prod_lam]
+      rw [← Polynomial.C_mul, h_prod_γ]
     linear_combination Polynomial.X * h_sum_C - h_prod_C
-
-/-! 4.16 Factorization of a polynomial over {lit}`ℝ`.
-
-Strong induction on {lit}`p.natDegree`. Base case: {lit}`natDegree 0`
-gives {lit}`p = C c`. Inductive step splits on whether {lit}`p` has a
-real root: if yes, peel off {lit}`(X − λ)` and recurse; if no, by FTA
-{lit}`p` has a nonreal complex root {lit}`z`, and the quadratic
-{lit}`X² − (2 Re z) X + |z|²` divides {lit}`p` (mathlib's
-{name}`Polynomial.quadratic_dvd_of_aeval_eq_zero_im_ne_zero`); peel that
-off and recurse. The discriminant is
-{lit}`(2 Re z)² − 4|z|² = −4(Im z)² < 0`. -/
 
 /-- Helper for 4.16: a quadratic {lit}`X² - C(2α) X + C β` has natDegree 2. -/
 private lemma natDegree_quadratic_aux (α β : ℝ) :
@@ -582,10 +580,10 @@ real root: if yes, peel off {lit}`(X − λ)` and recurse; if no, by FTA
 off and recurse. -/
 
 theorem real_polynomial_factorization (p : Polynomial ℝ) (hp : p ≠ 0) :
-    ∃ (c : ℝ) (m M : ℕ) (lams : Fin m → ℝ) (bs cs : Fin M → ℝ),
+    ∃ (c : ℝ) (m M : ℕ) (γs : Fin m → ℝ) (bs cs : Fin M → ℝ),
       (∀ k, bs k ^ 2 < 4 * cs k) ∧
       p = Polynomial.C c *
-        (∏ k, (Polynomial.X - Polynomial.C (lams k))) *
+        (∏ k, (Polynomial.X - Polynomial.C (γs k))) *
         (∏ k, (Polynomial.X ^ 2 + Polynomial.C (bs k) * Polynomial.X +
           Polynomial.C (cs k))) := by
   induction hn : p.natDegree using Nat.strong_induction_on generalizing p with
@@ -598,13 +596,13 @@ theorem real_polynomial_factorization (p : Polynomial ℝ) (hp : p ≠ 0) :
       · simp
         exact Polynomial.eq_C_of_natDegree_eq_zero hn
     · classical
-      by_cases hreal : ∃ lam : ℝ, p.IsRoot lam
+      by_cases hreal : ∃ γ : ℝ, p.IsRoot γ
       · -- Peel off a real root: {lit}`p = (X − λ) q`, recurse on q.
-        obtain ⟨lam, hlam⟩ := hreal
-        obtain ⟨q, hpq⟩ : (Polynomial.X - Polynomial.C lam) ∣ p :=
-          Polynomial.dvd_iff_isRoot.mpr hlam
-        have hxc_ne : (Polynomial.X - Polynomial.C lam : Polynomial ℝ) ≠ 0 :=
-          Polynomial.X_sub_C_ne_zero lam
+        obtain ⟨γ, hγ⟩ := hreal
+        obtain ⟨q, hpq⟩ : (Polynomial.X - Polynomial.C γ) ∣ p :=
+          Polynomial.dvd_iff_isRoot.mpr hγ
+        have hxc_ne : (Polynomial.X - Polynomial.C γ : Polynomial ℝ) ≠ 0 :=
+          Polynomial.X_sub_C_ne_zero γ
         have hq_ne : q ≠ 0 := fun hqz => by
           rw [hqz, mul_zero] at hpq; exact hp hpq
         have hq_deg : q.natDegree = n - 1 := by
@@ -612,14 +610,14 @@ theorem real_polynomial_factorization (p : Polynomial ℝ) (hp : p ≠ 0) :
           rw [← hpq, Polynomial.natDegree_X_sub_C] at this
           omega
         have hq_lt : q.natDegree < n := by omega
-        obtain ⟨c, m', M, lams', bs, cs, hdisc, hfact⟩ :=
+        obtain ⟨c, m', M, γs', bs, cs, hdisc, hfact⟩ :=
           ih q.natDegree hq_lt q hq_ne rfl
-        refine ⟨c, m' + 1, M, Fin.cons lam lams', bs, cs, hdisc, ?_⟩
+        refine ⟨c, m' + 1, M, Fin.cons γ γs', bs, cs, hdisc, ?_⟩
         rw [hpq, hfact]
         have h_prod : ∏ k : Fin (m' + 1),
-            (Polynomial.X - Polynomial.C (Fin.cons lam lams' k)) =
-            (Polynomial.X - Polynomial.C lam) *
-              ∏ i : Fin m', (Polynomial.X - Polynomial.C (lams' i)) := by
+            (Polynomial.X - Polynomial.C (Fin.cons γ γs' k)) =
+            (Polynomial.X - Polynomial.C γ) *
+              ∏ i : Fin m', (Polynomial.X - Polynomial.C (γs' i)) := by
           rw [Fin.prod_univ_succ]
           simp only [Fin.cons_zero, Fin.cons_succ]
         rw [h_prod]
@@ -657,9 +655,9 @@ theorem real_polynomial_factorization (p : Polynomial ℝ) (hp : p ≠ 0) :
           rw [← hpq, hs_deg, hn] at h_mul
           omega
         have hq_lt : q.natDegree < n := by omega
-        obtain ⟨c, m', M', lams', bs, cs, hdisc, hfact⟩ :=
+        obtain ⟨c, m', M', γs', bs, cs, hdisc, hfact⟩ :=
           ih q.natDegree hq_lt q hq_ne rfl
-        refine ⟨c, m', M' + 1, lams',
+        refine ⟨c, m', M' + 1, γs',
           Fin.cons (-(2 * z.re)) bs, Fin.cons (‖z‖ ^ 2) cs, ?_, ?_⟩
         · intro k
           induction k using Fin.cases with
@@ -801,22 +799,22 @@ private lemma exists_perm_of_map_eq {α : Type*} [LinearOrder α] {m m' : ℕ}
 factors. -/
 theorem real_polynomial_factorization_unique (p : Polynomial ℝ) (hp : p ≠ 0)
     {c c' : ℝ} {m m' M M' : ℕ}
-    {lams : Fin m → ℝ} {lams' : Fin m' → ℝ}
+    {γs : Fin m → ℝ} {γs' : Fin m' → ℝ}
     {bs : Fin M → ℝ} {cs : Fin M → ℝ} {bs' : Fin M' → ℝ} {cs' : Fin M' → ℝ}
     (hdisc : ∀ k, bs k ^ 2 < 4 * cs k) (hdisc' : ∀ k, bs' k ^ 2 < 4 * cs' k)
-    (hfact : p = C c * (∏ k, (X - C (lams k))) *
+    (hfact : p = C c * (∏ k, (X - C (γs k))) *
       (∏ k, (X ^ 2 + C (bs k) * X + C (cs k))))
-    (hfact' : p = C c' * (∏ k, (X - C (lams' k))) *
+    (hfact' : p = C c' * (∏ k, (X - C (γs' k))) *
       (∏ k, (X ^ 2 + C (bs' k) * X + C (cs' k)))) :
     c = c' ∧ ∃ (σ : Fin m ≃ Fin m') (τ : Fin M ≃ Fin M'),
-      lams' ∘ σ = lams ∧ bs' ∘ τ = bs ∧ cs' ∘ τ = cs := by
+      γs' ∘ σ = γs ∧ bs' ∘ τ = bs ∧ cs' ∘ τ = cs := by
   classical
   -- Leading coefficients: the products of factors are monic, so `c = leadingCoeff p`.
-  have hmonP : (∏ k, (X - C (lams k)) : Polynomial ℝ).Monic :=
+  have hmonP : (∏ k, (X - C (γs k)) : Polynomial ℝ).Monic :=
     monic_prod_of_monic _ _ (fun k _ => monic_X_sub_C _)
   have hmonQ : (∏ k, (X ^ 2 + C (bs k) * X + C (cs k)) : Polynomial ℝ).Monic :=
     monic_prod_of_monic _ _ (fun k _ => monic_quad_aux _ _)
-  have hmonP' : (∏ k, (X - C (lams' k)) : Polynomial ℝ).Monic :=
+  have hmonP' : (∏ k, (X - C (γs' k)) : Polynomial ℝ).Monic :=
     monic_prod_of_monic _ _ (fun k _ => monic_X_sub_C _)
   have hmonQ' : (∏ k, (X ^ 2 + C (bs' k) * X + C (cs' k)) : Polynomial ℝ).Monic :=
     monic_prod_of_monic _ _ (fun k _ => monic_quad_aux _ _)
@@ -827,7 +825,7 @@ theorem real_polynomial_factorization_unique (p : Polynomial ℝ) (hp : p ≠ 0)
       leadingCoeff_C]
   have hcc : c = c' := by rw [← hc, hc']
   have hc0 : c ≠ 0 := by rw [← hc]; exact leadingCoeff_ne_zero.mpr hp
-  -- The real roots of `p` are exactly the `lams` (the quadratics have no real root).
+  -- The real roots of `p` are exactly the `γs` (the quadratics have no real root).
   have hlinroots : ∀ {j : ℕ} (g : Fin j → ℝ),
       (∏ k, (X - C (g k)) : Polynomial ℝ).roots = Multiset.map g Finset.univ.val := by
     intro j g
@@ -845,30 +843,30 @@ theorem real_polynomial_factorization_unique (p : Polynomial ℝ) (hp : p ≠ 0)
     obtain ⟨k, -, hk⟩ := hr
     simp only [eval_add, eval_mul, eval_pow, eval_C, eval_X] at hk
     nlinarith [sq_nonneg (2 * x + B k), hk, hBD k]
-  have hplams : p.roots = Multiset.map lams Finset.univ.val := by
+  have hpγs : p.roots = Multiset.map γs Finset.univ.val := by
     rw [hfact, mul_assoc, roots_C_mul _ hc0,
       roots_mul (mul_ne_zero hmonP.ne_zero hmonQ.ne_zero),
-      hlinroots lams, hquadroots0 bs cs hdisc, add_zero]
-  have hplams' : p.roots = Multiset.map lams' Finset.univ.val := by
+      hlinroots γs, hquadroots0 bs cs hdisc, add_zero]
+  have hpγs' : p.roots = Multiset.map γs' Finset.univ.val := by
     rw [hfact', mul_assoc, roots_C_mul _ (by rw [← hcc]; exact hc0),
       roots_mul (mul_ne_zero hmonP'.ne_zero hmonQ'.ne_zero),
-      hlinroots lams', hquadroots0 bs' cs' hdisc', add_zero]
-  have hmaplams : Multiset.map lams Finset.univ.val = Multiset.map lams' Finset.univ.val := by
-    rw [← hplams, hplams']
-  obtain ⟨σ, hσ⟩ := exists_perm_of_map_eq lams lams' hmaplams
+      hlinroots γs', hquadroots0 bs' cs' hdisc', add_zero]
+  have hmapγs : Multiset.map γs Finset.univ.val = Multiset.map γs' Finset.univ.val := by
+    rw [← hpγs, hpγs']
+  obtain ⟨σ, hσ⟩ := exists_perm_of_map_eq γs γs' hmapγs
   -- The products of linear factors agree, hence so do the products of quadratics.
   have hconvlin : ∀ {j : ℕ} (g : Fin j → ℝ), (∏ k, (X - C (g k)) : Polynomial ℝ)
       = (Multiset.map (fun a => X - C a) (Finset.univ.val.map g)).prod :=
     fun {j} g => by rw [Multiset.map_map]; exact Finset.prod_eq_multiset_prod _ _
-  have hlineq : (∏ k, (X - C (lams k)) : Polynomial ℝ) = ∏ k, (X - C (lams' k)) := by
-    rw [hconvlin lams, hconvlin lams', hmaplams]
+  have hlineq : (∏ k, (X - C (γs k)) : Polynomial ℝ) = ∏ k, (X - C (γs' k)) := by
+    rw [hconvlin γs, hconvlin γs', hmapγs]
   have hquadeq : (∏ k, (X ^ 2 + C (bs k) * X + C (cs k)) : Polynomial ℝ)
       = ∏ k, (X ^ 2 + C (bs' k) * X + C (cs' k)) := by
     apply mul_left_cancel₀ (mul_ne_zero (C_ne_zero.mpr hc0) hmonP.ne_zero)
-    calc C c * (∏ k, (X - C (lams k))) * (∏ k, (X ^ 2 + C (bs k) * X + C (cs k)))
+    calc C c * (∏ k, (X - C (γs k))) * (∏ k, (X ^ 2 + C (bs k) * X + C (cs k)))
         = p := hfact.symm
-      _ = C c' * (∏ k, (X - C (lams' k))) * (∏ k, (X ^ 2 + C (bs' k) * X + C (cs' k))) := hfact'
-      _ = C c * (∏ k, (X - C (lams k))) * (∏ k, (X ^ 2 + C (bs' k) * X + C (cs' k))) := by
+      _ = C c' * (∏ k, (X - C (γs' k))) * (∏ k, (X ^ 2 + C (bs' k) * X + C (cs' k))) := hfact'
+      _ = C c * (∏ k, (X - C (γs k))) * (∏ k, (X ^ 2 + C (bs' k) * X + C (cs' k))) := by
           rw [← hcc, ← hlineq]
   -- The upper-half complex roots of the quadratic part agree (4.13).
   have hUR : Multiset.map (fun k => upperRoot (bs k) (cs k)) Finset.univ.val
@@ -974,9 +972,9 @@ def exercise_4_5 :
   -- first line should be `apply isTrue` or `apply isFalse`
   sorry
 
-/-- 4.6 The zeros of {lit}`p` are exactly {lit}`Set.range lams`, with {lit}`deg p = n`. -/
-theorem exercise_4_6 (m n : ℕ) (hm : 1 ≤ m) (hmn : m ≤ n) (lams : Fin m → F) :
-    ∃ p : Polynomial F, p.natDegree = n ∧ {x | p.IsRoot x} = Set.range lams := by
+/-- 4.6 The zeros of {lit}`p` are exactly {lit}`Set.range γs`, with {lit}`deg p = n`. -/
+theorem exercise_4_6 (m n : ℕ) (hm : 1 ≤ m) (hmn : m ≤ n) (γs : Fin m → F) :
+    ∃ p : Polynomial F, p.natDegree = n ∧ {x | p.IsRoot x} = Set.range γs := by
   sorry
 
 /-- 4.7 Lagrange interpolation. -/
@@ -1047,7 +1045,7 @@ noncomputable def exercise_4_13b (p : Polynomial F) (hp : p ≠ 0) :
     Module.Basis (Fin p.natDegree) F (Polynomial F ⧸ exercise_4_13_U p) := sorry
 
 /-- 4.14 (a) The map {lit}`T(r, s) = r·p + s·q` from
-{lit}`𝒫_{n−1}(ℂ) × 𝒫_{m−1}(ℂ)` to {lit}`𝒫_{m+n−1}(ℂ)`.) -/
+{lit}`𝒫_{n−1}(ℂ) × 𝒫_{m−1}(ℂ)` to {lit}`𝒫_{m+n−1}(ℂ)`. -/
 noncomputable def exercise_4_14_T (m n : ℕ) (p q : Polynomial ℂ)
     (hp : p.natDegree ≤ m) (hq : q.natDegree ≤ n) :
     Polynomial.degreeLT ℂ n × Polynomial.degreeLT ℂ m →ₗ[ℂ]
