@@ -110,11 +110,11 @@ theorem apply_eq_smul_of_isDiag {n : ℕ} {v : Fin n → V} (hv : IsBasis F v)
 eigenvectors is diagonal. -/
 theorem isDiag_matrixOf_of_eigenvectors {n : ℕ} {v : Fin n → V}
     (hv : IsBasis F v) (T : V →ₗ[F] V)
-    (h : ∀ j, ∃ mu : F, T (v j) = mu • v j) :
+    (h : ∀ j, ∃ μ : F, T (v j) = μ • v j) :
     (matrixOf hv hv T).IsDiag := by
   intro i j hij
-  obtain ⟨mu, hmu⟩ := h j
-  rw [matrixOf_apply, hmu, map_smul]
+  obtain ⟨μ, hμ⟩ := h j
+  rw [matrixOf_apply, hμ, map_smul]
   have hbasis : v j = hv.toModuleBasis j := (hv.toModuleBasis_apply j).symm
   rw [hbasis, Module.Basis.repr_self]
   rw [Finsupp.smul_apply, Finsupp.single_apply, ite_eq_right (fun h => hij h.symm),
@@ -127,9 +127,9 @@ upper-triangular matrix) and follows immediately from it, since every diagonal
 matrix is upper triangular. -/
 theorem hasEigenvalue_iff_diag [Finite F V] {n : ℕ} {v : Fin n → V}
     (hv : IsBasis F v) (T : V →ₗ[F] V) (hA : (matrixOf hv hv T).IsDiag)
-    (lam : F) :
-    HasEigenvalue T lam ↔ ∃ k, matrixOf hv hv T k k = lam :=
-  Section_5C.isEigenvalue_iff_diag hv T (fun _j _k hkj => hA (ne_of_gt hkj)) lam
+    (γ : F) :
+    HasEigenvalue T γ ↔ ∃ k, matrixOf hv hv T k k = γ :=
+  Section_5C.isEigenvalue_iff_diag hv T (fun _j _k hkj => hA (ne_of_gt hkj)) γ
 
 /-! 5.51 Example: {lit}`T(x, y) = (41x + 7y, −20x + 74y)` is diagonalizable:
 {lit}`T(1, 4) = 69·(1, 4)` and {lit}`T(7, 5) = 46·(7, 5)`, and
@@ -167,16 +167,16 @@ example : IsDiagonalizable T_5_51 := by
 {name}`Module.End.eigenspace`, with
 {lit}`E(λ, T) = null(T − λI) = {v : Tv = λv}`. -/
 
-example (T : V →ₗ[F] V) (lam : F) : Submodule F V :=
-  Module.End.eigenspace T lam
+example (T : V →ₗ[F] V) (γ : F) : Submodule F V :=
+  Module.End.eigenspace T γ
 
-example (T : V →ₗ[F] V) (lam : F) (v : V) :
-    v ∈ Module.End.eigenspace T lam ↔ T v = lam • v :=
+example (T : V →ₗ[F] V) (γ : F) (v : V) :
+    v ∈ Module.End.eigenspace T γ ↔ T v = γ • v :=
   Module.End.mem_eigenspace_iff
 
 -- {lit}`λ` is an eigenvalue of {lit}`T` iff {lit}`E(λ, T) ≠ {0}`.
-example (T : V →ₗ[F] V) (lam : F) :
-    HasEigenvalue T lam ↔ Module.End.eigenspace T lam ≠ ⊥ :=
+example (T : V →ₗ[F] V) (γ : F) :
+    HasEigenvalue T γ ↔ Module.End.eigenspace T γ ≠ ⊥ :=
   Iff.rfl
 
 /-! 5.53 Example: for the operator with diagonal matrix
@@ -226,8 +226,8 @@ in the finite-dimensional case the dimensions add up to at most
 eigenvalues that sum to {lit}`0` must each be {lit}`0` (via linear
 independence of eigenvectors, 5.11). -/
 theorem eq_zero_of_sum_eq_zero_of_mem_eigenspaces (T : V →ₗ[F] V) {m : ℕ}
-    {lam : Fin m → F} (hlam : Function.Injective lam) (w : Fin m → V)
-    (hw : ∀ i, w i ∈ Module.End.eigenspace T (lam i))
+    {γ : Fin m → F} (hγ : Function.Injective γ) (w : Fin m → V)
+    (hw : ∀ i, w i ∈ Module.End.eigenspace T (γ i))
     (hsum : ∑ i, w i = 0) : ∀ i, w i = 0 := by
   classical
   by_contra h
@@ -236,8 +236,8 @@ theorem eq_zero_of_sum_eq_zero_of_mem_eigenspaces (T : V →ₗ[F] V) {m : ℕ}
   -- The nonzero terms form a linearly independent family of eigenvectors…
   have hli : LinearIndependent F (fun s : {i // w i ≠ 0} => w s) :=
     Module.End.eigenvectors_linearIndependent' T
-      (fun s : {i // w i ≠ 0} => lam s)
-      (hlam.comp Subtype.val_injective) _
+      (fun s : {i // w i ≠ 0} => γ s)
+      (hγ.comp Subtype.val_injective) _
       (fun s => ⟨hw s, s.2⟩)
   -- …but they sum to {lit}`0`, a nontrivial dependence.
   have hsum' : ∑ s : {i // w i ≠ 0}, w s = 0 := by
@@ -250,12 +250,12 @@ theorem eq_zero_of_sum_eq_zero_of_mem_eigenspaces (T : V →ₗ[F] V) {m : ℕ}
   simpa using h1 ⟨i₀, hi₀⟩
 
 theorem eigenspaces_isDirectSum (T : V →ₗ[F] V) {m : ℕ}
-    {lam : Fin m → F} (hlam : Function.Injective lam) :
-    IsDirectSum (fun k => Module.End.eigenspace T (lam k)) := by
+    {γ : Fin m → F} (hγ : Function.Injective γ) :
+    IsDirectSum (fun k => Module.End.eigenspace T (γ k)) := by
   intro u v huv
   have hsum : ∑ i, ((u i : V) - (v i : V)) = 0 := by
     rw [Finset.sum_sub_distrib, huv, sub_self]
-  have hzero := eq_zero_of_sum_eq_zero_of_mem_eigenspaces T hlam
+  have hzero := eq_zero_of_sum_eq_zero_of_mem_eigenspaces T hγ
     (fun i => (u i : V) - (v i : V))
     (fun i => Submodule.sub_mem _ (u i).2 (v i).2) hsum
   funext i
@@ -288,18 +288,18 @@ private lemma finrank_biSup_eq_sum [Finite F V] {m : ℕ}
 ({name}`Module.End.eigenspaces_iSupIndep` composed with an injective
 enumeration of eigenvalues). -/
 private lemma eigenspaces_iSupIndep' (T : V →ₗ[F] V) {m : ℕ}
-    {lam : Fin m → F} (hlam : Function.Injective lam) :
-    iSupIndep (fun k => Module.End.eigenspace T (lam k)) :=
-  (Module.End.eigenspaces_iSupIndep T).comp hlam
+    {γ : Fin m → F} (hγ : Function.Injective γ) :
+    iSupIndep (fun k => Module.End.eigenspace T (γ k)) :=
+  (Module.End.eigenspaces_iSupIndep T).comp hγ
 
 private lemma biSup_univ_eq {m : ℕ} (p : Fin m → Submodule F V) :
     (⨆ k ∈ (Finset.univ : Finset (Fin m)), p k) = ⨆ k, p k := by
   simp
 
 theorem sum_finrank_eigenspaces_le [Finite F V] (T : V →ₗ[F] V) {m : ℕ}
-    {lam : Fin m → F} (hlam : Function.Injective lam) :
-    ∑ k, finrank F (Module.End.eigenspace T (lam k)) ≤ finrank F V := by
-  have h := finrank_biSup_eq_sum _ (eigenspaces_iSupIndep' T hlam)
+    {γ : Fin m → F} (hγ : Function.Injective γ) :
+    ∑ k, finrank F (Module.End.eigenspace T (γ k)) ≤ finrank F V := by
+  have h := finrank_biSup_eq_sum _ (eigenspaces_iSupIndep' T hγ)
     Finset.univ
   rw [biSup_univ_eq] at h
   rw [← h]
@@ -312,13 +312,13 @@ theorem sum_finrank_eigenspaces_le [Finite F V] (T : V →ₗ[F] V) {m : ℕ}
 diagonalizable. The basis is extracted (2.30) from the concatenation of
 bases of the eigenspaces. -/
 private lemma isDiagonalizable_of_iSup_eigenspace_eq_top [Finite F V]
-    (T : V →ₗ[F] V) {m : ℕ} (mu : Fin m → F)
-    (htop : (⨆ k, Module.End.eigenspace T (mu k)) = ⊤) :
+    (T : V →ₗ[F] V) {m : ℕ} (μ : Fin m → F)
+    (htop : (⨆ k, Module.End.eigenspace T (μ k)) = ⊤) :
     IsDiagonalizable T := by
   classical
   -- Choose a basis of each eigenspace.
   have hbases : ∀ k : Fin m, ∃ (M : ℕ)
-      (u : Fin M → Module.End.eigenspace T (mu k)), IsBasis F u :=
+      (u : Fin M → Module.End.eigenspace T (μ k)), IsBasis F u :=
     fun k => exists_basis
   choose M u hu using hbases
   -- Concatenate them into one spanning family of eigenvectors.
@@ -333,7 +333,7 @@ private lemma isDiagonalizable_of_iSup_eigenspace_eq_top [Finite F V]
     refine iSup_congr fun k => ?_
     have h1 : Submodule.span F
         (Set.range fun i => ((u k i : _) : V)) =
-        Submodule.map (Module.End.eigenspace T (mu k)).subtype
+        Submodule.map (Module.End.eigenspace T (μ k)).subtype
           (Submodule.span F (Set.range (u k))) := by
       rw [Submodule.map_span, ← Set.range_comp]
       rfl
@@ -345,8 +345,8 @@ private lemma isDiagonalizable_of_iSup_eigenspace_eq_top [Finite F V]
   refine ⟨n, v, hv, isDiag_matrixOf_of_eigenvectors hv T fun j => ?_⟩
   obtain ⟨p, hp⟩ := hsub ⟨j, rfl⟩
   set q := finSigmaFinEquiv.symm p with hq_def
-  refine ⟨mu q.1, ?_⟩
-  have hmem : v j ∈ Module.End.eigenspace T (mu q.1) := by
+  refine ⟨μ q.1, ?_⟩
+  have hmem : v j ∈ Module.End.eigenspace T (μ q.1) := by
     rw [← hp]
     exact (u q.1 q.2).2
   exact Module.End.mem_eigenspace_iff.mp hmem
@@ -358,14 +358,14 @@ eigenvectors; (c) {lit}`V = E(λ₁, T) ⊕ ⋯ ⊕ E(λₘ, T)`;
 (d) {lit}`dim V = dim E(λ₁, T) + ⋯ + dim E(λₘ, T)`. -/
 
 theorem tfae_isDiagonalizable [Finite F V] (T : V →ₗ[F] V) {m : ℕ}
-    (lam : Fin m → F) (hlam : Function.Injective lam)
-    (hall : ∀ mu : F, HasEigenvalue T mu ↔ ∃ k, lam k = mu) :
+    (γ : Fin m → F) (hγ : Function.Injective γ)
+    (hall : ∀ μ : F, HasEigenvalue T μ ↔ ∃ k, γ k = μ) :
     [IsDiagonalizable T,
       ∃ (n : ℕ) (v : Fin n → V) (_ : IsBasis F v),
-        ∀ j, ∃ mu : F, HasEigenvector T mu (v j),
-      (⨆ k, Module.End.eigenspace T (lam k)) = ⊤,
+        ∀ j, ∃ μ : F, HasEigenvector T μ (v j),
+      (⨆ k, Module.End.eigenspace T (γ k)) = ⊤,
       finrank F V =
-        ∑ k, finrank F (Module.End.eigenspace T (lam k))].TFAE := by
+        ∑ k, finrank F (Module.End.eigenspace T (γ k))].TFAE := by
   tfae_have 1 → 2 := by
     rintro ⟨n, v, hv, hA⟩
     refine ⟨n, v, hv, fun j => ⟨matrixOf hv hv T j j,
@@ -379,24 +379,24 @@ theorem tfae_isDiagonalizable [Finite F V] (T : V →ₗ[F] V) {m : ℕ}
     rw [← hspan]
     rw [Submodule.span_le]
     rintro x ⟨j, rfl⟩
-    obtain ⟨mu, hmu⟩ := hev j
-    obtain ⟨hmu_ne, hmu_eq⟩ := Module.End.hasEigenvector_iff_and.mp hmu
-    have hmu_ev : HasEigenvalue T mu :=
+    obtain ⟨μ, hμ⟩ := hev j
+    obtain ⟨hmu_ne, hmu_eq⟩ := Module.End.hasEigenvector_iff_and.mp hμ
+    have hmu_ev : HasEigenvalue T μ :=
       Module.End.hasEigenvalue_iff_exists.mpr ⟨v j, hmu_ne, hmu_eq⟩
-    obtain ⟨k, rfl⟩ := (hall mu).mp hmu_ev
+    obtain ⟨k, rfl⟩ := (hall μ).mp hmu_ev
     exact Submodule.mem_iSup_of_mem k
       (Module.End.mem_eigenspace_iff.mpr hmu_eq)
   tfae_have 3 → 1 :=
-    fun htop => isDiagonalizable_of_iSup_eigenspace_eq_top T lam htop
+    fun htop => isDiagonalizable_of_iSup_eigenspace_eq_top T γ htop
   tfae_have 3 → 4 := by
     intro htop
-    have h := finrank_biSup_eq_sum _ (eigenspaces_iSupIndep' T hlam)
+    have h := finrank_biSup_eq_sum _ (eigenspaces_iSupIndep' T hγ)
       Finset.univ
     rw [biSup_univ_eq, htop] at h
     rw [← h, finrank_top]
   tfae_have 4 → 3 := by
     intro hdim
-    have h := finrank_biSup_eq_sum _ (eigenspaces_iSupIndep' T hlam)
+    have h := finrank_biSup_eq_sum _ (eigenspaces_iSupIndep' T hγ)
       Finset.univ
     rw [biSup_univ_eq] at h
     apply Submodule.eq_top_of_finrank_eq
@@ -417,8 +417,8 @@ noncomputable def T_5_57 : (Fin 3 → F) →ₗ[F] (Fin 3 → F) where
     fin_cases i <;> simp
 
 -- {lit}`0` is the only eigenvalue of {lit}`T`.
-theorem hasEigenvalue_T_5_57 (lam : F) :
-    HasEigenvalue (T_5_57 (F := F)) lam ↔ lam = 0 := by
+theorem hasEigenvalue_T_5_57 (γ : F) :
+    HasEigenvalue (T_5_57 (F := F)) γ ↔ γ = 0 := by
   constructor
   · intro hev
     obtain ⟨w, hw_ne, hw_eq⟩ := Module.End.hasEigenvalue_iff_exists.mp hev
@@ -426,17 +426,17 @@ theorem hasEigenvalue_T_5_57 (lam : F) :
     have h1 := congrFun hw_eq 1
     have h2 := congrFun hw_eq 2
     simp [T_5_57] at h0 h1 h2
-    by_contra hlam
+    by_contra hγ
     apply hw_ne
-    -- {lit}`h0 : w 1 = lam * w 0`, {lit}`h1 : w 2 = lam * w 1`,
-    -- {lit}`h2 : lam = 0 ∨ w 2 = 0`.
-    have hw2 : w 2 = 0 := h2.resolve_left hlam
+    -- {lit}`h0 : w 1 = γ * w 0`, {lit}`h1 : w 2 = γ * w 1`,
+    -- {lit}`h2 : γ = 0 ∨ w 2 = 0`.
+    have hw2 : w 2 = 0 := h2.resolve_left hγ
     have hw1 : w 1 = 0 := by
-      have : lam * w 1 = 0 := by rw [← h1]; exact hw2
-      exact (mul_eq_zero.mp this).resolve_left hlam
+      have : γ * w 1 = 0 := by rw [← h1]; exact hw2
+      exact (mul_eq_zero.mp this).resolve_left hγ
     have hw0 : w 0 = 0 := by
-      have : lam * w 0 = 0 := by rw [← h0]; exact hw1
-      exact (mul_eq_zero.mp this).resolve_left hlam
+      have : γ * w 0 = 0 := by rw [← h0]; exact hw1
+      exact (mul_eq_zero.mp this).resolve_left hγ
     funext i
     fin_cases i <;> simp [hw0, hw1, hw2]
   · rintro rfl
@@ -466,9 +466,9 @@ theorem mem_eigenspace_T_5_57 (x : Fin 3 → F) :
 -- also fails, and {lit}`T` is not diagonalizable.
 theorem not_isDiagonalizable_T_5_57 :
     ¬ IsDiagonalizable (T_5_57 (F := F)) := by
-  have hall : ∀ mu : F, HasEigenvalue (T_5_57 (F := F)) mu ↔
-      ∃ k : Fin 1, (fun _ => (0 : F)) k = mu := by
-    intro mu
+  have hall : ∀ μ : F, HasEigenvalue (T_5_57 (F := F)) μ ↔
+      ∃ k : Fin 1, (fun _ => (0 : F)) k = μ := by
+    intro μ
     rw [hasEigenvalue_T_5_57]
     exact ⟨fun h => ⟨0, h.symm⟩, fun ⟨_, h⟩ => h.symm⟩
   have h := (tfae_isDiagonalizable (T_5_57 (F := F))
@@ -487,8 +487,8 @@ theorem not_isDiagonalizable_T_5_57 :
 {lit}`dim V` distinct eigenvalues is diagonalizable. -/
 
 theorem isDiagonalizable_of_card_eigenvalues [Finite F V] (T : V →ₗ[F] V)
-    (lam : Fin (finrank F V) → F) (hlam : Function.Injective lam)
-    (hev : ∀ k, HasEigenvalue T (lam k)) :
+    (γ : Fin (finrank F V) → F) (hγ : Function.Injective γ)
+    (hev : ∀ k, HasEigenvalue T (γ k)) :
     IsDiagonalizable T := by
   -- Choose an eigenvector for each eigenvalue; the resulting list is
   -- linearly independent (5.11) of length {lit}`dim V`, hence a basis
@@ -496,18 +496,18 @@ theorem isDiagonalizable_of_card_eigenvalues [Finite F V] (T : V →ₗ[F] V)
   simp only [Module.End.hasEigenvalue_iff_exists] at hev
   choose v hv_ne hv_eq using hev
   have hli : LinearIndependent F v :=
-    eigenvectors_linearIndependent T lam hlam v
+    eigenvectors_linearIndependent T γ hγ v
       fun k => Module.End.hasEigenvector_iff_and.mpr ⟨hv_ne k, hv_eq k⟩
   have hv : IsBasis F v :=
     isBasis_of_linearIndependent_of_card_eq v hli rfl
   exact ⟨_, v, hv, isDiag_matrixOf_of_eigenvectors hv T
-    fun j => ⟨lam j, hv_eq j⟩⟩
+    fun j => ⟨γ j, hv_eq j⟩⟩
 
 /-- If {lit}`v` is an eigenvector of {lit}`T` with eigenvalue {lit}`μ`, then
 {lit}`Tⁿ v = μⁿ v`. This is the identity that makes diagonalization useful for
 computing high powers of an operator. -/
-private lemma apply_pow_of_apply_eq_smul {T : V →ₗ[F] V} {v : V} {mu : F}
-    (h : T v = mu • v) : ∀ n, (T ^ n) v = mu ^ n • v
+private lemma apply_pow_of_apply_eq_smul {T : V →ₗ[F] V} {v : V} {μ : F}
+    (h : T v = μ • v) : ∀ n, (T ^ n) v = μ ^ n • v
   | 0 => by simp
   | n + 1 => by
     rw [pow_succ, Module.End.mul_apply, h, map_smul,
@@ -792,37 +792,30 @@ private lemma isDiagonalizable_of_separable_aeval [Finite F V] [IsAlgClosed F]
 
 /-! 5.60 Example: diagonalizable, but with no known exact eigenvalues. Define
 {lit}`T(z₁, …, z₅) = (−3z₅, z₁ + 6z₅, z₂, z₃, z₄)` on {lit}`ℂ⁵`. Its minimal
-polynomial is {lit}`z⁵ − 6z + 3` (Example 5.26). No exact expression is known
-for its zeros, but they are distinct (Axler verifies this numerically), i.e.
-the polynomial is separable; so by 5.62 (via the lemma above) {lit}`T` is
-diagonalizable. We take separability — the one numerically-checked fact — as a
-hypothesis. -/
+polynomial is {lit}`z⁵ − 6z + 3` ({name}`LADR.Section_5B.minpoly_T_5_26`). No
+exact expression is known for its zeros, but they are distinct, so by 5.62
+{lit}`T` is diagonalizable. Axler checks distinctness numerically; here it is
+proved by exhibiting {lit}`a·p + b·p′ = 1` for {lit}`p = z⁵ − 6z + 3`. -/
 
-noncomputable def T_5_60 : (Fin 5 → ℂ) →ₗ[ℂ] (Fin 5 → ℂ) where
-  toFun z := ![-3 * z 4, z 0 + 6 * z 4, z 1, z 2, z 3]
-  map_add' z w := by funext i; fin_cases i <;> simp <;> ring
-  map_smul' c z := by funext i; fin_cases i <;> simp <;> ring
+/-- {lit}`z⁵ − 6z + 3` has no repeated zeros: it is coprime to its derivative
+{lit}`5z⁴ − 6`. -/
+theorem separable_5_60 :
+    (Polynomial.X ^ 5 - Polynomial.C 6 * Polynomial.X +
+      Polynomial.C 3 : Polynomial ℂ).Separable := by
+  -- {lit}`z·p′ − 5p = 24z − 15`, and dividing {lit}`p′` by this leaves the constant
+  -- {lit}`p′(5/8) = −21451/4096`
+  set q : Polynomial ℂ := Polynomial.C (5 / 24) * (Polynomial.X ^ 3 +
+    Polynomial.C (5 / 8) * Polynomial.X ^ 2 + Polynomial.C (25 / 64) * Polynomial.X +
+    Polynomial.C (125 / 512)) with hq
+  refine ⟨Polynomial.C (-4096 / 21451) * (Polynomial.C 5 * q),
+    Polynomial.C (-4096 / 21451) * (1 - Polynomial.X * q), ?_⟩
+  refine Polynomial.funext fun x => ?_
+  simp [hq]
+  ring
 
--- {lit}`z⁵ − 6z + 3` annihilates {lit}`T` (its minimal polynomial, 5.26).
-theorem aeval_T_5_60 :
-    aeval T_5_60 (Polynomial.X ^ 5 - Polynomial.C 6 * Polynomial.X +
-      Polynomial.C 3 : Polynomial ℂ) = 0 := by
-  simp only [map_add, map_sub, map_pow, map_mul, Polynomial.aeval_X,
-    Polynomial.aeval_C]
-  apply LinearMap.ext; intro z; funext j
-  fin_cases j <;>
-    simp [T_5_60, pow_succ, Module.End.mul_apply,
-      LinearMap.sub_apply, LinearMap.add_apply, Module.algebraMap_end_apply,
-      Pi.smul_apply, smul_eq_mul, Matrix.vecHead, Matrix.vecTail]
-  all_goals ring
-
-/-- 5.60: {lit}`T` is diagonalizable, given that its minimal polynomial
-{lit}`z⁵ − 6z + 3` has distinct roots (is separable). -/
-theorem isDiagonalizable_T_5_60
-    (hsep : (Polynomial.X ^ 5 - Polynomial.C 6 * Polynomial.X +
-      Polynomial.C 3 : Polynomial ℂ).Separable) :
-    IsDiagonalizable T_5_60 :=
-  isDiagonalizable_of_separable_aeval T_5_60 _ hsep aeval_T_5_60
+/-- 5.60: {name}`LADR.Section_5B.T_5_26` on {lit}`ℂ⁵` is diagonalizable. -/
+theorem isDiagonalizable_T_5_60 : IsDiagonalizable (LADR.Section_5B.T_5_26 (F := ℂ)) :=
+  isDiagonalizable_of_separable_aeval _ _ separable_5_60 LADR.Section_5B.aeval_T_5_26
 
 /-! 5.61 Example: showing that an operator is not diagonalizable. Define
 {lit}`T(z₁, z₂, z₃) = (6z₁ + 3z₂ + 4z₃, 6z₂ + 2z₃, 7z₃)` on {lit}`ℂ³`. Its
@@ -977,15 +970,15 @@ Gershgorin disk. (mathlib's matrix version is
 {name}`eigenvalue_mem_ball`.) -/
 
 theorem gershgorin {V : Type*} [AddCommGroup V] [Module ℂ V] [Finite ℂ V]
-    {n : ℕ} {v : Fin n → V} (hv : IsBasis ℂ v) (T : V →ₗ[ℂ] V) {lam : ℂ}
-    (hlam : HasEigenvalue T lam) :
-    ∃ j, lam ∈ gershgorinDisk hv T j := by
+    {n : ℕ} {v : Fin n → V} (hv : IsBasis ℂ v) (T : V →ₗ[ℂ] V) {γ : ℂ}
+    (hγ : HasEigenvalue T γ) :
+    ∃ j, γ ∈ gershgorinDisk hv T j := by
   classical
-  obtain ⟨w, hw_ne, hw_eq⟩ := Module.End.hasEigenvalue_iff_exists.mp hlam
+  obtain ⟨w, hw_ne, hw_eq⟩ := Module.End.hasEigenvalue_iff_exists.mp hγ
   -- Write {lit}`c k` for the coefficients of the eigenvector {lit}`w` in
   -- the basis (5.68). Comparing coefficients in {lit}`λw = Tw` (5.69/5.70)
   -- gives {lit}`λ cⱼ = ∑ₖ A_{j,k} cₖ` for every {lit}`j`.
-  have hkey : ∀ j, lam * hv.toModuleBasis.repr w j =
+  have hkey : ∀ j, γ * hv.toModuleBasis.repr w j =
       ∑ k, matrixOf hv hv T j k * hv.toModuleBasis.repr w k := by
     intro j
     have hTw : T w = ∑ k, hv.toModuleBasis.repr w k • T (hv.toModuleBasis k) := by
@@ -999,7 +992,7 @@ theorem gershgorin {V : Type*} [AddCommGroup V] [Module ℂ V] [Finite ℂ V]
       rw [map_smul, Finsupp.smul_apply, smul_eq_mul, matrixOf_apply,
         hv.toModuleBasis_apply]
     have h3 : hv.toModuleBasis.repr (T w) j =
-        lam * hv.toModuleBasis.repr w j := by
+        γ * hv.toModuleBasis.repr w j := by
       rw [hw_eq, map_smul, Finsupp.smul_apply, smul_eq_mul]
     rw [← h3, h1]
     exact Finset.sum_congr rfl fun k _ => mul_comm _ _
@@ -1019,17 +1012,17 @@ theorem gershgorin {V : Type*} [AddCommGroup V] [Module ℂ V] [Finite ℂ V]
   refine ⟨j, ?_⟩
   rw [gershgorinDisk, Set.mem_ofPred_eq]
   -- Subtract {lit}`A_{j,j}cⱼ` from both sides of 5.69 and estimate.
-  have hsplit : lam * hv.toModuleBasis.repr w j -
+  have hsplit : γ * hv.toModuleBasis.repr w j -
       matrixOf hv hv T j j * hv.toModuleBasis.repr w j =
       ∑ k ∈ Finset.univ.erase j,
         matrixOf hv hv T j k * hv.toModuleBasis.repr w k := by
     rw [hkey j, ← Finset.add_sum_erase _ _ (Finset.mem_univ j)]
     ring
-  have hnorm : ‖lam - matrixOf hv hv T j j‖ * ‖hv.toModuleBasis.repr w j‖ ≤
+  have hnorm : ‖γ - matrixOf hv hv T j j‖ * ‖hv.toModuleBasis.repr w j‖ ≤
       (∑ k ∈ Finset.univ.erase j, ‖matrixOf hv hv T j k‖) *
         ‖hv.toModuleBasis.repr w j‖ := by
-    calc ‖lam - matrixOf hv hv T j j‖ * ‖hv.toModuleBasis.repr w j‖
-        = ‖(lam - matrixOf hv hv T j j) * hv.toModuleBasis.repr w j‖ :=
+    calc ‖γ - matrixOf hv hv T j j‖ * ‖hv.toModuleBasis.repr w j‖
+        = ‖(γ - matrixOf hv hv T j j) * hv.toModuleBasis.repr w j‖ :=
           (norm_mul _ _).symm
       _ = ‖∑ k ∈ Finset.univ.erase j,
             matrixOf hv hv T j k * hv.toModuleBasis.repr w k‖ := by
@@ -1170,16 +1163,16 @@ basis, then {lit}`λ` appears on the diagonal of {lit}`A` exactly
 {lit}`dim E(λ, T)` times. -/
 theorem exercise_5D_2 [Finite F V] {n : ℕ} {v : Fin n → V}
     (hv : IsBasis F v) (T : V →ₗ[F] V)
-    (hA : (matrixOf hv hv T).IsDiag) (lam : F) :
-    Nat.card {k : Fin n // matrixOf hv hv T k k = lam} =
-      finrank F (Module.End.eigenspace T lam) := by
+    (hA : (matrixOf hv hv T).IsDiag) (γ : F) :
+    Nat.card {k : Fin n // matrixOf hv hv T k k = γ} =
+      finrank F (Module.End.eigenspace T γ) := by
   classical
-  -- take the v_i s.t. matrixOf hv hv T i i = lam
+  -- take the v_i s.t. matrixOf hv hv T i i = γ
   set S : F → Finset (Fin n) := fun μ =>
     Finset.univ.filter (fun k => matrixOf hv hv T k k = μ) with hS_def
-  -- 1) T v_i = lam v_i for those i
+  -- 1) T v_i = γ v_i for those i
   -- 2) they are L.I. since v_i are basis
-  -- so span (v_i) ⊆ eigenspace T lam
+  -- so span (v_i) ⊆ eigenspace T γ
   have hle : ∀ μ, (S μ).card ≤ finrank F (Module.End.eigenspace T μ) := by
     intro μ
     let w : S μ → Module.End.eigenspace T μ := fun i =>
@@ -1203,7 +1196,7 @@ theorem exercise_5D_2 [Finite F V] {n : ℕ} {v : Fin n → V}
     exact h.symm
   have hsumle : ∑ μ ∈ D, finrank F (Module.End.eigenspace T μ) ≤ n := by
     have h := sum_finrank_eigenspaces_le T
-      (lam := fun k : Fin D.card => (D.equivFin.symm k : F))
+      (γ := fun k : Fin D.card => (D.equivFin.symm k : F))
       (fun a b hab => D.equivFin.symm.injective (Subtype.ext hab))
     rw [← Section_2C.isBasis_card_eq_finrank v hv] at h
     calc ∑ μ ∈ D, finrank F (Module.End.eigenspace T μ)
@@ -1222,17 +1215,17 @@ theorem exercise_5D_2 [Finite F V] {n : ℕ} {v : Fin n → V}
         (hcount.symm ▸ hsumle)
     exact (Finset.sum_eq_sum_iff_of_le fun μ _ => hle μ).mp htot
   rw [Nat.card_eq_fintype_card, Fintype.card_subtype]
-  by_cases hlam : lam ∈ D
-  · exact heq lam hlam
+  by_cases hγ : γ ∈ D
+  · exact heq γ hγ
   · -- If {lit}`λ` is not on the diagonal, both sides are {lit}`0`.
-    have h0 : (Finset.univ.filter fun k => matrixOf hv hv T k k = lam) = ∅ :=
+    have h0 : (Finset.univ.filter fun k => matrixOf hv hv T k k = γ) = ∅ :=
       Finset.filter_eq_empty_iff.mpr fun k _ hk =>
-        hlam (hk ▸ Finset.mem_image_of_mem _ (Finset.mem_univ k))
-    have hbot : Module.End.eigenspace T lam = ⊥ := by
+        hγ (hk ▸ Finset.mem_image_of_mem _ (Finset.mem_univ k))
+    have hbot : Module.End.eigenspace T γ = ⊥ := by
       by_contra hne
-      obtain ⟨k, hk⟩ := (hasEigenvalue_iff_diag hv T hA lam).mp
+      obtain ⟨k, hk⟩ := (hasEigenvalue_iff_diag hv T hA γ).mp
         (Module.End.hasEigenvalue_iff.mpr hne)
-      exact hlam (hk ▸ Finset.mem_image_of_mem _ (Finset.mem_univ k))
+      exact hγ (hk ▸ Finset.mem_image_of_mem _ (Finset.mem_univ k))
     rw [h0, hbot, finrank_bot, Finset.card_empty]
 
 /-- 5D.3 -/
@@ -1464,21 +1457,21 @@ theorem exercise_5D_7 (T : V →ₗ[F] V) (hT : IsInvertible T) (γ : F)
 
 /-- 5D.8 -/
 theorem exercise_5D_8 [Finite F V] (T : V →ₗ[F] V) {m : ℕ}
-    (lam : Fin m → F) (hlam : Function.Injective lam)
-    (hnz : ∀ k, lam k ≠ 0) :
-    ∑ k, finrank F (Module.End.eigenspace T (lam k)) ≤
+    (γ : Fin m → F) (hγ : Function.Injective γ)
+    (hnz : ∀ k, γ k ≠ 0) :
+    ∑ k, finrank F (Module.End.eigenspace T (γ k)) ≤
       finrank F (range T) := by
   -- we shown that eigenvalues corresponding to distinct λ are linearly independent
   -- take a basis for each eigen space and combine them to get a linearly independent set
   -- (the span of that set is {lit}`E(λ₁, T) + ⋯ + E(λₘ, T)`, a direct sum
   -- (5.54), whose dimension is the sum of the dimensions)
-  have hdim := finrank_biSup_eq_sum _ (eigenspaces_iSupIndep' T hlam)
+  have hdim := finrank_biSup_eq_sum _ (eigenspaces_iSupIndep' T hγ)
     Finset.univ
   rw [biSup_univ_eq] at hdim
   -- the span of that set is a subspace of the range of T
   -- each eigenvector is in range of T (since T (1/lambda) v = v)
-  have hle : (⨆ k, Module.End.eigenspace T (lam k)) ≤ range T :=
-    iSup_le fun k v hv => ⟨(lam k)⁻¹ • v, by
+  have hle : (⨆ k, Module.End.eigenspace T (γ k)) ≤ range T :=
+    iSup_le fun k v hv => ⟨(γ k)⁻¹ • v, by
       rw [map_smul, Module.End.mem_eigenspace_iff.mp hv, smul_smul,
         inv_mul_cancel₀ (hnz k), one_smul]⟩
   -- and by LI, the dim of the span equals the sum of the dimensions of the eigenspaces.
@@ -1593,15 +1586,25 @@ theorem hasEigenvalue_diagOp_5D_10 {n : ℕ} (d : Fin n → F) (γ : F) :
       · subst h; simp [diagOp_5D_10]
       · simp [diagOp_5D_10, h]
 
-/-- 5D.10 -/
+/-- 5D.10: the operator {lit}`R` to find. -/
+noncomputable def exercise_5D_10_R (F : Type*) [Field F] : (Fin 4 → F) →ₗ[F] (Fin 4 → F) :=
+  diagOp_5D_10 ![2, 6, 7, 7]
+
+/-- 5D.10: the operator {lit}`T` to find. -/
+noncomputable def exercise_5D_10_T (F : Type*) [Field F] : (Fin 4 → F) →ₗ[F] (Fin 4 → F) :=
+  diagOp_5D_10 ![2, 6, 7, 2]
+
+/-- 5D.10 Find {lit}`R, T ∈ ℒ(F⁴)` that each have exactly the eigenvalues
+{lit}`2, 6, 7` and for which no invertible {lit}`S` satisfies
+{lit}`R = S⁻¹TS`. -/
 theorem exercise_5D_10 [CharZero F] :
-    ∃ R T : (Fin 4 → F) →ₗ[F] (Fin 4 → F),
-      (∀ γ : F, HasEigenvalue R γ ↔ γ = 2 ∨ γ = 6 ∨ γ = 7) ∧
-      (∀ γ : F, HasEigenvalue T γ ↔ γ = 2 ∨ γ = 6 ∨ γ = 7) ∧
-      ¬ ∃ (S : (Fin 4 → F) →ₗ[F] (Fin 4 → F)) (hS : IsInvertible S),
-        R = hS.inv ∘ₗ T ∘ₗ S := by
+    (∀ γ : F, HasEigenvalue (exercise_5D_10_R F) γ ↔ γ = 2 ∨ γ = 6 ∨ γ = 7) ∧
+    (∀ γ : F, HasEigenvalue (exercise_5D_10_T F) γ ↔ γ = 2 ∨ γ = 6 ∨ γ = 7) ∧
+    ¬ ∃ (S : (Fin 4 → F) →ₗ[F] (Fin 4 → F)) (hS : IsInvertible S),
+      exercise_5D_10_R F = hS.inv ∘ₗ exercise_5D_10_T F ∘ₗ S := by
+  unfold exercise_5D_10_R exercise_5D_10_T
   -- take T to be diag(2,6,7,2) and R to be diag(2,6,7,7)
-  refine ⟨diagOp_5D_10 ![2, 6, 7, 7], diagOp_5D_10 ![2, 6, 7, 2], ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_⟩
   · intro γ
     rw [hasEigenvalue_diagOp_5D_10]
     simp [Fin.exists_fin_succ, eq_comm]
@@ -1651,16 +1654,21 @@ theorem exercise_5D_10 [CharZero F] :
       _ = 1 := finrank_span_singleton (by simp)
   omega
 
-/-- 5D.11 -/
+/-- 5D.11: the operator to find. -/
+noncomputable def exercise_5D_11_T : (Fin 3 → ℂ) →ₗ[ℂ] (Fin 3 → ℂ) := T_5_61
+
+/-- 5D.11 Find {lit}`T ∈ ℒ(ℂ³)` with eigenvalues {lit}`6` and {lit}`7` that has no
+diagonal matrix with respect to any basis of {lit}`ℂ³`. -/
 theorem exercise_5D_11 :
-    ∃ T : (Fin 3 → ℂ) →ₗ[ℂ] (Fin 3 → ℂ),
-      HasEigenvalue T 6 ∧ HasEigenvalue T 7 ∧ ¬ IsDiagonalizable T := by
+    HasEigenvalue exercise_5D_11_T 6 ∧ HasEigenvalue exercise_5D_11_T 7 ∧
+      ¬ IsDiagonalizable exercise_5D_11_T := by
   -- use matrix that has min.poly (z - 6)^6 * (z - 7),
   -- by earlier characterization, this matrix will not be diagonalizable
   -- (we can either use the companion matrix of the minimal polynomial)
   -- or Example 5.61 already provides one: {lit}`T_5_61` has minimal polynomial
   -- {lit}`(z − 6)²(z − 7)` and is not diagonalizable.)
-  refine ⟨T_5_61, ?_, ?_, not_isDiagonalizable_T_5_61⟩
+  unfold exercise_5D_11_T
+  refine ⟨?_, ?_, not_isDiagonalizable_T_5_61⟩
   · exact Module.End.hasEigenvalue_iff_exists.mpr ⟨![1, 0, 0],
       by intro h; have := congrFun h 0; simp at this,
       by funext i; fin_cases i <;> simp [T_5_61]⟩
@@ -1914,13 +1922,13 @@ theorem exercise_5D_15 {V : Type*} [AddCommGroup V] [Module ℂ V]
 exist subspaces {lit}`U₁, …, Uₘ` with {lit}`Uₖ ⊆ E(λₖ, T)` for each {lit}`k`
 and {lit}`U = U₁ ⊕ ⋯ ⊕ Uₘ`. -/
 theorem exercise_5D_16 [Finite F V] (T : V →ₗ[F] V)
-    (hT : IsDiagonalizable T) {m : ℕ} (lam : Fin m → F)
-    (hlam : Function.Injective lam)
-    (hall : ∀ mu : F, HasEigenvalue T mu ↔ ∃ k, lam k = mu)
+    (hT : IsDiagonalizable T) {m : ℕ} (γ : Fin m → F)
+    (hγ : Function.Injective γ)
+    (hall : ∀ μ : F, HasEigenvalue T μ ↔ ∃ k, γ k = μ)
     (U : Submodule F V) :
     InvariantUnder T U ↔
       ∃ W : Fin m → Submodule F V,
-        (∀ k, W k ≤ Module.End.eigenspace T (lam k)) ∧
+        (∀ k, W k ≤ Module.End.eigenspace T (γ k)) ∧
         IsDirectSum W ∧ U = ⨆ k, W k := by
   constructor
   · -- => we proved that if invariant T|U is diag too
@@ -1928,14 +1936,14 @@ theorem exercise_5D_16 [Finite F V] (T : V →ₗ[F] V)
     obtain ⟨n, u, hu, hA⟩ := isDiagonalizable_restrict T hT U hU
     -- one can show that E(T|U, λi) = E(T, λi) ∩ U
     -- take those as Ui and by theorem 5C.13, their direct sum gives U.
-    refine ⟨fun k => Module.End.eigenspace T (lam k) ⊓ U, fun k => inf_le_left,
+    refine ⟨fun k => Module.End.eigenspace T (γ k) ⊓ U, fun k => inf_le_left,
       ?_, ?_⟩
     · -- (a sum of vectors from distinct eigenspaces is 0 only if each is 0)
       rw [Section_1C.isDirectSum_iff]
       intro w
       constructor
       · intro hw
-        have h := eq_zero_of_sum_eq_zero_of_mem_eigenspaces T hlam
+        have h := eq_zero_of_sum_eq_zero_of_mem_eigenspaces T hγ
           (fun i => (w i : V)) (fun i => (w i).2.1) hw
         funext i
         exact Subtype.ext (h i)
@@ -2339,8 +2347,8 @@ theorem exercise_5D_22 {V : Type*} [AddCommGroup V] [Module ℂ V]
 row sums. -/
 theorem exercise_5D_23 {V : Type*} [AddCommGroup V] [Module ℂ V]
     [Finite ℂ V] {n : ℕ} {v : Fin n → V} (hv : IsBasis ℂ v)
-    (T : V →ₗ[ℂ] V) {lam : ℂ} (hlam : HasEigenvalue T lam) :
-    ∃ j, ‖lam - matrixOf hv hv T j j‖ ≤
+    (T : V →ₗ[ℂ] V) {γ : ℂ} (hγ : HasEigenvalue T γ) :
+    ∃ j, ‖γ - matrixOf hv hv T j j‖ ≤
       ∑ k ∈ Finset.univ.erase j, ‖matrixOf hv hv T k j‖ := by
   -- eigenvalues of T' are same as T, but matrix of T' is transpose T
   -- so rows become columns, apply Gershgorin theorem to the transpose matrix.
@@ -2351,9 +2359,9 @@ theorem exercise_5D_23 {V : Type*} [AddCommGroup V] [Module ℂ V]
   have hM : matrixOf hd hd T.dualMap = (matrixOf hv hv T).transpose := by
     rw [matrixOf, matrixOf, hb]
     exact Section_3F.toMatrix_dualMap_eq_transpose v v hv hv T
-  -- lam is an eigenvalue of T' (5A.15)
+  -- γ is an eigenvalue of T' (5A.15)
   obtain ⟨j, hj⟩ := gershgorin hd T.dualMap
-    ((Section_5A.exercise_5A_15 T lam).mp hlam)
+    ((Section_5A.exercise_5A_15 T γ).mp hγ)
   refine ⟨j, ?_⟩
   rw [gershgorinDisk, Set.mem_ofPred_eq, hM] at hj
   simpa only [Matrix.transpose_apply] using hj
