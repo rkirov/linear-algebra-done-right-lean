@@ -9,6 +9,7 @@ public import Mathlib.Algebra.Polynomial.Degree.Defs
 public import Mathlib.Algebra.Polynomial.Derivative
 public import Mathlib.Algebra.Polynomial.Eval.SMul
 public import Mathlib.Basic.Complex.Basic
+public import Mathlib.Analysis.SpecialFunctions.Integrals.Basic
 public import Mathlib.Basic.Real.Basic
 public import Mathlib.LinearAlgebra.Basis.VectorSpace
 public import Mathlib.LinearAlgebra.FiniteDimensional.Basic
@@ -1630,7 +1631,8 @@ theorem exercise_2C_6c [CharZero F] : IsCompl (U_2C_6 F) (W_2C_6 F) := isCompl_2
 /-! 2C.7 Let {lit}`U = {p ∈ P₄(ℝ) : ∫₋₁¹ p = 0}`. We encode the integral
 algebraically: for {lit}`p = ∑ cᵢ Xⁱ` of degree {lit}`< 5`,
 {lit}`∫₋₁¹ p = ∑ᵢ cᵢ · (1 - (-1)^(i+1))/(i+1) = 2 c₀ + (2/3) c₂ + (2/5) c₄`.
-Vanishing of this linear form on coefficients is what we use. -/
+Vanishing of this linear form on coefficients is what we use;
+{lit}`mem_U_2C_7` checks that it is the book's condition. -/
 -- the basis is then x, x^3, 3 * x^2 - 1, 5 x^4 - 1
 
 /-- {lit}`{p ∈ P₄(ℝ) : ∫₋₁¹ p = 0}`, encoded via the closed-form integral
@@ -1657,6 +1659,30 @@ noncomputable def U_2C_7 : Submodule ℝ (Polynomial.degreeLT ℝ 5) where
     have hp' : 2 * p.val.coeff 0 + (2 / 3) * p.val.coeff 2
                + (2 / 5) * p.val.coeff 4 = 0 := hp
     linear_combination a * hp'
+
+/-- {name}`U_2C_7` is the book's subspace {lit}`{p ∈ 𝒫₄(ℝ) : ∫₋₁¹ p = 0}`. -/
+theorem mem_U_2C_7 (p : Polynomial.degreeLT ℝ 5) :
+    p ∈ U_2C_7 ↔ ∫ x in (-1 : ℝ)..1, (p : Polynomial ℝ).eval x = 0 := by
+  have hp : (p : Polynomial ℝ) = ∑ i ∈ Finset.range 5,
+      Polynomial.C ((p : Polynomial ℝ).coeff i) * Polynomial.X ^ i := by
+    refine (p : Polynomial ℝ).as_sum_range_C_mul_X_pow' ?_
+    by_cases h0 : (p : Polynomial ℝ) = 0
+    · simp [h0]
+    · exact (Polynomial.natDegree_lt_iff_degree_lt h0).mpr (Polynomial.mem_degreeLT.mp p.2)
+  have hint : ∫ x in (-1 : ℝ)..1, (p : Polynomial ℝ).eval x =
+      2 * (p : Polynomial ℝ).coeff 0 + (2 / 3) * (p : Polynomial ℝ).coeff 2
+        + (2 / 5) * (p : Polynomial ℝ).coeff 4 := by
+    conv_lhs => rw [hp]
+    simp only [Polynomial.eval_finsetSum, Polynomial.eval_mul, Polynomial.eval_C,
+      Polynomial.eval_pow, Polynomial.eval_X]
+    rw [intervalIntegral.integral_finsetSum
+      (fun i _ => (Continuous.intervalIntegrable (by fun_prop) _ _))]
+    simp only [intervalIntegral.integral_const_mul, integral_pow, Finset.sum_range_succ,
+      Finset.sum_range_zero]
+    norm_num
+    ring
+  rw [hint]
+  rfl
 
 /-- (a) A basis of {lit}`U_2C_7`. -/
 -- see above: x, x ^ 3, 3x ^ 2 - 1, 5x ^ 4 - 1
@@ -1891,7 +1917,7 @@ theorem exercise_2C_8 {m : ℕ} (v : Fin m → V) (hv : LinearIndependent F v)
   simpa using hd.fintype_card_le_finrank
 
 /-- 2C.9 -/
-theorem exercise_2C_9 [Infinite F] (m : ℕ) (_hm : 1 ≤ m)
+theorem exercise_2C_9 (m : ℕ) (_hm : 1 ≤ m)
     (p : Fin (m + 1) → Polynomial.degreeLT F (m + 1))
     (hp : ∀ k : Fin (m + 1), (p k : Polynomial F).degree = (k : ℕ)) :
     IsBasis F p := by
@@ -1960,7 +1986,7 @@ private lemma natTrailingDegree_X_pow_mul_one_sub_X_pow (k j : ℕ) :
     Polynomial.natTrailingDegree_X_pow, natTrailingDegree_one_sub_X_pow, add_zero]
 
 /-- 2C.10 -/
-theorem exercise_2C_10 [Infinite F] (m : ℕ) (_hm : 1 ≤ m) :
+theorem exercise_2C_10 (m : ℕ) (_hm : 1 ≤ m) :
     IsBasis F (fun k : Fin (m + 1) =>
       (⟨Polynomial.X ^ (k : ℕ) * (1 - Polynomial.X) ^ (m - (k : ℕ)), by
         have hk : (k : ℕ) + (m - (k : ℕ)) = m := by have := k.isLt; omega
@@ -2376,7 +2402,7 @@ universe so that a counterexample in {lit}`K²` can instantiate it. -/
 def exercise_2C_19 {K : Type u} [Field K] :
     Decidable (∀ (W : Type u) [AddCommGroup W] [Module K W] [Finite K W]
       (V₁ V₂ V₃ : Submodule K W),
-      finrank K ↥(V₁ ⊔ V₂ ⊔ V₃) =
+      (finrank K ↥(V₁ ⊔ V₂ ⊔ V₃) : ℤ) =
         finrank K V₁ + finrank K V₂ + finrank K V₃ -
         finrank K ↥(V₁ ⊓ V₂) - finrank K ↥(V₁ ⊓ V₃) - finrank K ↥(V₂ ⊓ V₃) +
         finrank K ↥(V₁ ⊓ V₂ ⊓ V₃)) := by
