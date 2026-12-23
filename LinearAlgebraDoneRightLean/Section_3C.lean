@@ -701,18 +701,29 @@ theorem exercise_3C_3a {m n : ℕ}
 /-- 3C.3 (b) {lit}`ℳ(λT) = λ ℳ(T)`. Verifies 3.38. -/
 theorem exercise_3C_3b {m n : ℕ}
     {v : Fin n → V} {w : Fin m → W} (hv : IsBasis F v) (hw : IsBasis F w)
-    (lam : F) (T : V →ₗ[F] W) :
-    matrixOf hv hw (lam • T) = lam • matrixOf hv hw T := by
+    (γ : F) (T : V →ₗ[F] W) :
+    matrixOf hv hw (γ • T) = γ • matrixOf hv hw T := by
+  sorry
+
+/-- 3C.4: the basis of {lit}`𝒫₃(ℝ)` to find. -/
+noncomputable def exercise_3C_4_v : Fin 4 → Polynomial.degreeLT ℝ 4 := sorry
+
+/-- 3C.4: the basis of {lit}`𝒫₂(ℝ)` to find. -/
+noncomputable def exercise_3C_4_w : Fin 3 → Polynomial.degreeLT ℝ 3 := sorry
+
+/-- 3C.4: {name}`exercise_3C_4_v` is a basis. -/
+theorem exercise_3C_4_isBasis_v : IsBasis ℝ exercise_3C_4_v := by
+  sorry
+
+/-- 3C.4: {name}`exercise_3C_4_w` is a basis. -/
+theorem exercise_3C_4_isBasis_w : IsBasis ℝ exercise_3C_4_w := by
   sorry
 
 /-- 3C.4 Find bases of {lit}`𝒫₃(ℝ)` and {lit}`𝒫₂(ℝ)` for which the matrix of
 the differentiation map is {lit}`[[1,0,0,0],[0,1,0,0],[0,0,1,0]]`. -/
 theorem exercise_3C_4 :
-    ∃ (v : Fin 4 → Polynomial.degreeLT ℝ 4) (w : Fin 3 → Polynomial.degreeLT ℝ 3)
-      (hv : IsBasis ℝ v) (hw : IsBasis ℝ w),
-      ∃ (D : Polynomial.degreeLT ℝ 4 →ₗ[ℝ] Polynomial.degreeLT ℝ 3),
-        (∀ p, (D p : Polynomial ℝ) = (p : Polynomial ℝ).derivative) ∧
-        matrixOf hv hw D = !![1, 0, 0, 0; 0, 1, 0, 0; 0, 0, 1, 0] := by
+    matrixOf exercise_3C_4_isBasis_v exercise_3C_4_isBasis_w D_3_33 =
+      !![1, 0, 0, 0; 0, 1, 0, 0; 0, 0, 1, 0] := by
   sorry
 
 /-- 3C.5 -/
