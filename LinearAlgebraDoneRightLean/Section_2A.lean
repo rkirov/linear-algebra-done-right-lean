@@ -275,7 +275,7 @@ example : Prop := ¬ Module.Finite F V
 
 /-! 2.14 Example: {lit}`P(F)` is infinite-dimensional. -/
 
-theorem polynomial_infiniteDimensional [Infinite F] :
+theorem polynomial_infiniteDimensional :
     ¬ Module.Finite F (Polynomial F) := by
   -- Suppose, for contradiction, that {lit}`P(F)` is finite-dimensional.
   -- Then some finite list spans it; let {lit}`m` be the largest degree
@@ -780,7 +780,7 @@ example (U : Submodule F V) [Module.Finite F V] : Module.Finite F U :=
 
 /-! — but Axler proves it by hand. Build an LI list {lit}`u₁, …, uₙ` in
 {lit}`U` greedily: at each step, if the current list does not span {lit}`U`,
-pick a vector in {lit}`U` outside its span, which by 2.13 extends LI. By 2.22,
+pick a vector in {lit}`U` outside its span, which by 2.19 extends LI. By 2.22,
 the length is bounded by the length of any spanning list of {lit}`V`, so the
 process terminates; maximality then forces the final list to span {lit}`U`.
 
@@ -813,7 +813,7 @@ example (U : Submodule F V) [Module.Finite F V] : Module.Finite F U := by
   obtain ⟨u, hu⟩ : m ∈ S := Nat.sSup_mem ⟨0, hS0⟩ hSbdd
   have hmax : ∀ k ∈ S, k ≤ m := fun _ hk => le_csSup hSbdd hk
   -- {lit}`u` spans {lit}`U`: if some {lit}`⟨y, hyU⟩ : U` were outside
-  -- {lit}`span (range u)`, 2.13 would extend {lit}`u` by it to an LI list of
+  -- {lit}`span (range u)`, 2.19 would extend {lit}`u` by it to an LI list of
   -- length {lit}`m + 1 ∈ S`, contradicting maximality of {lit}`m`.
   have hspan_U : Submodule.span F (Set.range u) = ⊤ := by
     by_contra hne
@@ -854,14 +854,19 @@ example (U : Submodule F V) [Module.Finite F V] : Module.Finite F U := by
 
 /-! # Exercises -/
 
-/-- 2A.1 -/
+/-- 2A.1: the list to find. -/
+def exercise_2A_1_v : Fin 4 → (Fin 3 → F) := ![![-1, 1, 0], ![1, 0, -1], ![0, 1, -1], 0]
+
+/-- 2A.1 Find four distinct vectors in {lit}`F³` whose span is
+{lit}`{(x, y, z) : x + y + z = 0}`. -/
 theorem exercise_2A_1 :
-    ∃ v : Fin 4 → (Fin 3 → F),
-      Function.Injective v ∧
-      (Submodule.span F (Set.range v) : Set (Fin 3 → F)) = {x | x 0 + x 1 + x 2 = 0} := by
+    Function.Injective (exercise_2A_1_v (F := F)) ∧
+      (Submodule.span F (Set.range (exercise_2A_1_v (F := F))) : Set (Fin 3 → F)) =
+        {x | x 0 + x 1 + x 2 = 0} := by
   -- (-1,1,0), (1,0,-1), (0,1,-1), (0,0,0) -- the dim is two, so first two are enough
   -- (x,y,z) = (-z)(-1,1,0) + (x-z)(1,0,-1) + (-x)(0,1,-1) (when x+y+z=0)
-  refine ⟨![![-1, 1, 0], ![1, 0, -1], ![0, 1, -1], 0], ?_, ?_⟩
+  unfold exercise_2A_1_v
+  refine ⟨?_, ?_⟩
   · intro i j hij
     have h0 := congrFun hij 0
     have h1 := congrFun hij 1
@@ -1001,16 +1006,19 @@ theorem exercise_2A_4b (v w : V) : LinearIndependent F (![v, w] : Fin 2 → V) �
         rw [smul_smul, inv_mul_cancel₀ hb, one_smul]
       rw [hw, hwexpr, smul_neg, smul_smul, neg_mul, neg_smul]
 
-/-- 2A.5 Find {lit}`t ∈ ℝ` such that the list is *not* linearly independent. -/
+/-- 2A.5: the number to find. -/
+def exercise_2A_5_t : ℝ := 2
+
+/-- 2A.5 Find {lit}`t` such that {lit}`(3, 1, 4), (2, −3, 5), (5, 9, t)` is not
+linearly independent in {lit}`ℝ³`. -/
 theorem exercise_2A_5 :
-    ∃ t : ℝ, ¬ LinearIndependent ℝ
-      (![![3, 1, 4], ![2, -3, 5], ![5, 9, t]] : Fin 3 → Fin 3 → ℝ) := by
+    ¬ LinearIndependent ℝ
+      (![![3, 1, 4], ![2, -3, 5], ![5, 9, exercise_2A_5_t]] : Fin 3 → Fin 3 → ℝ) := by
   -- 3 v 0 - 2 v 1 = v 2, so t = 3*4 - 2*5 = 2 would make the list linearly dependent
-  refine ⟨2, ?_⟩
   rw [Fintype.linearIndependent_iff]; push Not
   refine ⟨![3, -2, -1], ?_, 0, by norm_num⟩
   funext i
-  fin_cases i <;> simp [Fin.sum_univ_three] <;> norm_num
+  fin_cases i <;> simp [Fin.sum_univ_three, exercise_2A_5_t] <;> norm_num
 
 /-- 2A.6 The field is assumed {name}`CharZero`: the {lit}`3 × 3` determinant is
 {lit}`-5 (c - 8)`, so in characteristic {lit}`5` the list is dependent for every
@@ -1410,20 +1418,20 @@ theorem degreeLT_monomials_spans (n : ℕ) : Spans F (degreeLT_monomials (F := F
         simp [degreeLT_monomials]
     _ = x := by rw [hpi]; simp
 
-/-- 2A.15 -/
+/-- 2A.15 No list of six polynomials is linearly independent in {lit}`𝒫₄(F)`. -/
 theorem exercise_2A_15 :
-    ¬ ∃ v : Fin 6 → Polynomial.degreeLT ℝ 5, LinearIndependent ℝ v := by
+    ¬ ∃ v : Fin 6 → Polynomial.degreeLT F 5, LinearIndependent F v := by
   -- there is list of 5 poly that spans so any list of 6 poly is dependent
   rintro ⟨v, hv⟩
-  exact absurd (linearIndependent_le_spanning _ _ hv (degreeLT_monomials_spans (F := ℝ) 5)) (by decide)
+  exact absurd (linearIndependent_le_spanning _ _ hv (degreeLT_monomials_spans (F := F) 5)) (by decide)
 
-/-- 2A.16 -/
+/-- 2A.16 No list of four polynomials spans {lit}`𝒫₄(F)`. -/
 theorem exercise_2A_16 :
-    ¬ ∃ v : Fin 4 → Polynomial.degreeLT ℝ 5,
-      Spans ℝ v := by
+    ¬ ∃ v : Fin 4 → Polynomial.degreeLT F 5,
+      Spans F v := by
   -- 5 poly basis is LI, so any span has tp be 5 or more
   rintro ⟨v, hv⟩
-  exact absurd (linearIndependent_le_spanning _ _ (degreeLT_monomials_linearIndependent (F := ℝ) 5) hv)
+  exact absurd (linearIndependent_le_spanning _ _ (degreeLT_monomials_linearIndependent (F := F) 5) hv)
     (by decide)
 
 /-- 2A.17 -/
@@ -1495,22 +1503,22 @@ theorem exercise_2A_18 : ¬ Module.Finite F (ℕ → F) := by
     using congrFun ha (j : ℕ)
 
 /-- 2A.19 The real vector space of all continuous real-valued functions on
-{lit}`[0, 1]` is infinite-dimensional. We follow the convention of 1.35(b)
-and use {lit}`C(ℝ, ℝ)` (continuous functions on all of {lit}`ℝ`); the same
-argument works on {lit}`C(Set.Icc 0 1, ℝ)`. -/
+{lit}`[0, 1]` is infinite-dimensional. -/
 theorem exercise_2A_19 :
-    ¬ Module.Finite ℝ C(ℝ, ℝ) := by
+    ¬ Module.Finite ℝ C(Set.Icc (0 : ℝ) 1, ℝ) := by
   -- take the functions f n (x) = x ^ n, show that any finite subset is LI
   -- already proved for polynomials, so the list is LI
   -- by 2A.17, the space is infinite-dimensional
   rw [exercise_2A_17]
-  refine ⟨fun n => ⟨fun x => x ^ n, continuous_pow n⟩, fun m => ?_⟩
+  refine ⟨fun n => ⟨fun x => (x : ℝ) ^ n, by fun_prop⟩, fun m => ?_⟩
   rw [Fintype.linearIndependent_iff]
   intro a ha j
-  -- the polynomial `∑ a i Xⁱ` vanishes at every real, so it is the zero polynomial
+  -- the polynomial `∑ a i Xⁱ` vanishes on `[0, 1]`, so it has infinitely many zeros
+  -- and is the zero polynomial
   have hp : (∑ i : Fin m, Polynomial.C (a i) * Polynomial.X ^ (i : ℕ)) = 0 := by
-    refine Polynomial.funext fun x => ?_
-    simpa [Polynomial.eval_finsetSum] using DFunLike.congr_fun ha x
+    refine Polynomial.eq_zero_of_infinite_isRoot _
+      ((Set.Icc_infinite (zero_lt_one' ℝ)).mono fun x hx => ?_)
+    simpa [Polynomial.IsRoot, Polynomial.eval_finsetSum] using DFunLike.congr_fun ha ⟨x, hx⟩
   simpa [Polynomial.finsetSum_coeff, Polynomial.coeff_C_mul, Polynomial.coeff_X_pow,
     Fin.val_inj, Finset.sum_ite_eq] using congrArg (fun p : Polynomial ℝ => p.coeff (j : ℕ)) hp
 
