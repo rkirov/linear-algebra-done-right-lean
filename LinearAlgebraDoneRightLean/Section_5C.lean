@@ -524,15 +524,7 @@ theorem minpoly_eq : minpoly ℝ A = p := by
 
 end Example_5_43
 
-/-! Hint toward 5.44: {lit}`Example_5_43.minpoly_eq` is exactly the input 5.44
-needs. Once 5.44 is available as a theorem — {lit}`T` has an upper-triangular
-matrix over {lit}`F` iff {lit}`minpoly F T` is a product of linear factors
-{lit}`(z − λ₁)⋯(z − λₘ)`, {lit}`λᵢ ∈ F` — the example follows by feeding it this
-minimal polynomial: over {lit}`ℝ` the factor {lit}`z² + 1` is irreducible (no
-real root), so {lit}`minpoly` is not a product of linear factors and 5.44 denies
-an upper-triangular matrix; over {lit}`ℂ`, {lit}`z² + 1 = (z − I)(z + I)` splits,
-so 5.44 grants one. Formalizing that step needs 5.44 itself (currently the
-doc-comment below) and the {lit}`ℂ`-vs-{lit}`ℝ` splitting of {lit}`z² + 1`. -/
+/-! The conclusion of 5.43 uses 5.44, so it is stated after 5.47 below. -/
 
 /-! 5.44 Necessary and sufficient condition to have an upper-triangular
 matrix: {lit}`T` has an upper-triangular matrix with respect to some basis
@@ -638,7 +630,7 @@ private lemma exists_upperTriangular_of_minpoly_prod :
         Polynomial.Splits.of_dvd
           (Polynomial.Splits.prod fun k _ => Polynomial.Splits.X_sub_C _)
           hprod_ne hdvd
-      obtain ⟨m', lam', hfact', hm'_deg⟩ := monic_splits_eq_prod_fin
+      obtain ⟨m', γ', hfact', hm'_deg⟩ := monic_splits_eq_prod_fin
         (minpoly.monic (Algebra.IsIntegral.isIntegral hU_inv.restrict))
         hsplits
       have hm'_lt : m' < m := by
@@ -652,7 +644,7 @@ private lemma exists_upperTriangular_of_minpoly_prod :
       -- Induction: an upper-triangular basis {lit}`u₁, …, u_M` for
       -- {lit}`T|_U`…
       obtain ⟨M, u', hu', hA'⟩ := ih m' hm'_lt U inferInstance inferInstance
-        inferInstance hU_inv.restrict lam' hfact'
+        inferInstance hU_inv.restrict γ' hfact'
       -- …whose image in {lit}`W` we extend to a basis of {lit}`W`.
       set uW : Fin M → W := fun i => (u' i : W) with huW_def
       have huW_li : LinearIndependent F uW :=
@@ -761,16 +753,42 @@ theorem exists_upperTriangular_complex {V : Type u} [AddCommGroup V]
     (IsAlgClosed.splits (k := ℂ) _)
   exact ⟨m, γ, hfact⟩
 
+/-! 5.43, concluded. -/
+
+namespace Example_5_43
+
+/-- 5.43, {lit}`F = ℝ`: no basis of {lit}`ℝ⁴` gives {lit}`T` an upper-triangular
+matrix, since {lit}`z² + 1` divides the minimal polynomial. -/
+theorem not_exists_upperTriangular_real :
+    ¬ ∃ (n : ℕ) (v : Fin n → (Fin 4 → ℝ)) (hv : IsBasis ℝ v),
+      IsUpperTriangular (matrixOf hv hv (Matrix.toLin' A)) := by
+  rw [exists_upperTriangular_iff_minpoly_eq_prod, Matrix.minpoly_toLin', minpoly_eq]
+  rintro ⟨m, γ, h⟩
+  have hdvd : u1 ∣ ∏ k, (Polynomial.X - Polynomial.C (γ k)) := h ▸ Dvd.intro _ rfl
+  obtain ⟨k, -, hk⟩ := (u1_prime.dvd_finsetProd_iff _).mp hdvd
+  have hle := Polynomial.natDegree_le_of_dvd hk (Polynomial.X_sub_C_ne_zero _)
+  have h2 : u1.natDegree = 2 := by unfold u1; compute_degree!
+  rw [h2, Polynomial.natDegree_X_sub_C] at hle
+  omega
+
+/-- 5.43, {lit}`F = ℂ`: some basis of {lit}`ℂ⁴` does (5.47). -/
+theorem exists_upperTriangular :
+    ∃ (n : ℕ) (v : Fin n → (Fin 4 → ℂ)) (hv : IsBasis ℂ v),
+      IsUpperTriangular (matrixOf hv hv (Matrix.toLin' (A.map Complex.ofReal))) :=
+  exists_upperTriangular_complex _
+
+end Example_5_43
+
 /-! # Exercises -/
 
 /-- 5C.1 Prove or give a counterexample: if {lit}`T²` has an upper-triangular
-matrix with respect to some basis, then so does {lit}`T`.
-(Stated on {lit}`ℝ²`.) -/
+matrix with respect to some basis, then so does {lit}`T`. (Stated over
+{lit}`ℝ`; over {lit}`ℂ` the conclusion always holds, by 5.47.) -/
 def exercise_5C_1 :
-    Decidable (∀ T : (Fin 2 → ℝ) →ₗ[ℝ] (Fin 2 → ℝ),
-      (∃ (v : Fin 2 → (Fin 2 → ℝ)) (hv : IsBasis ℝ v),
+    Decidable (∀ (V : Type) [AddCommGroup V] [Module ℝ V] [Finite ℝ V] (T : V →ₗ[ℝ] V),
+      (∃ (n : ℕ) (v : Fin n → V) (hv : IsBasis ℝ v),
         IsUpperTriangular (matrixOf hv hv (T ∘ₗ T))) →
-      ∃ (v : Fin 2 → (Fin 2 → ℝ)) (hv : IsBasis ℝ v),
+      ∃ (n : ℕ) (v : Fin n → V) (hv : IsBasis ℝ v),
         IsUpperTriangular (matrixOf hv hv T)) := by
   -- first line should be `apply isTrue` or `apply isFalse`
   sorry
