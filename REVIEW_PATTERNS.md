@@ -189,6 +189,7 @@ Derived from the review-pass commits: 0777fe5 (5D), cf54f39 (5E),
   name the property (`IsEllipsoid`) and conclude it; compare sorted lists or multisets.
 - **Example:** 7F.2, 7F.27, 7F.29b, 7.99/7.101; 7.104/7.107 conclude `IsParallelepiped`/`IsBox`;
   7.88(b) "max" as `IsGreatest` (not `sSup`); 7F.32 `OrthonormalBasis` instead of `Orthonormal` + count.
+  9C.4 needs `[Nontrivial E]`; 9D.10(a) needs both spaces nonzero.
 
 ## P14 — Docstrings that argue instead of state
 
@@ -199,3 +200,32 @@ Derived from the review-pass commits: 0777fe5 (5D), cf54f39 (5E),
 - **Fix:** one or two lines with the book's claim, plus at most one sentence on a
   departure from the book. Reasoning goes in the commit message or here.
 - **Example:** 7E docstrings trimmed alongside the `IsSVD` change.
+
+## P15 — One direction, or the "furthermore" clause, silently dropped
+
+- **Symptom:** the book says "if and only if", "with equality iff …", "unique", or
+  "null T = …", and Lean has one implication or one inclusion.
+- **Detect:** for each numbered result, count the claims in the book's box and match
+  them one by one; `grep` the docstring for "iff", "equality", "unique".
+- **Fix:** state the full claim, or add a companion theorem (`…_eq_iff`, `…_unique`).
+- **Example:** 6.61 `minimizing_distance_eq_iff`; 4.13 `fta_factorization_unique`;
+  1.35(a),(d) "subspace iff `b = 0`"; 3.12(c) `null D` = the constants.
+
+## P16 — The statement or docstring gives away the exercise
+
+- **Symptom:** `¬ ∀ …` or "Counterexample: …" for a "prove or give a counterexample"
+  exercise; the value to compute written in the theorem or its docstring.
+- **Detect:** on `main`, read the exercise as a student: is the answer visible?
+- **Fix:** `def exercise_X : Decidable (∀ …)` for prove-or-counterexample (quantify over
+  the space inside the proposition); a named answer `def` plus a theorem about it (P6)
+  for "find / evaluate / describe".
+- **Example:** 1B.6, 5C.1, 6A.1, 6A.24, 8D.8, 9A.6, 9B.4, 9C.1; 3F.14, 3F.15.
+
+## P17 — Two definitions said to agree only in prose
+
+- **Symptom:** a numbered result uses a mathlib definition that differs from Axler's,
+  and a comment claims they are equivalent.
+- **Detect:** comments with "is the same as", "equivalent to the book's", "encodes".
+- **Fix:** prove the bridge, then prove the numbered result from Axler's definition.
+- **Example:** 9.32 `inversions` vs `Equiv.Perm.sign`; 2C.7 `mem_U_2C_7` (coefficient
+  condition ↔ the integral is zero); 9.41, 9.71.
