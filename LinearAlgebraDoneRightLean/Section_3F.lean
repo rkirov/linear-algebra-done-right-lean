@@ -540,9 +540,13 @@ theorem exercise_3F_1 (φ : V →ₗ[F] F) :
     Function.Surjective φ ∨ φ = 0 := by
   sorry
 
-/-- 3F.2 -/
-example : ∃ φ₁ φ₂ φ₃ : Module.Dual ℝ (↥(Set.Icc (0:ℝ) 1) → ℝ),
-    φ₁ ≠ φ₂ ∧ φ₁ ≠ φ₃ ∧ φ₂ ≠ φ₃ := by sorry
+/-- 3F.2: the three linear functionals on {lit}`ℝ^[0,1]` to give. -/
+noncomputable def exercise_3F_2_φ : Fin 3 → Module.Dual ℝ (↥(Set.Icc (0:ℝ) 1) → ℝ) :=
+  sorry
+
+/-- 3F.2 Give three distinct linear functionals on {lit}`ℝ^[0,1]`. -/
+theorem exercise_3F_2 : Function.Injective exercise_3F_2_φ := by
+  sorry
 
 /-- 3F.3 -/
 theorem exercise_3F_3 (v : V) (hv : v ≠ 0) :
@@ -628,42 +632,54 @@ theorem exercise_3F_11 {n : ℕ} (v : Fin n → V) (hv : IsBasis F v)
 /-! 3F.12 (a) and (b) are exactly the algebraic properties of dual maps 3.120
 (a) {lit}`(S + T)' = S' + T'` and (b) {lit}`(λT)' = λT'`, already proved above. -/
 
-/-- 3F.13 -/
-example : (LinearMap.id : V →ₗ[F] V).dualMap = LinearMap.id := by sorry
+/-- 3F.13 The dual map of the identity on {lit}`V` is the identity on {lit}`V′`. -/
+theorem exercise_3F_13 : (LinearMap.id : V →ₗ[F] V).dualMap = LinearMap.id := by
+  sorry
 
-/-- 3F.14 -/
+/-- 3F.14 (a): the formulas for {lit}`T′(φ₁)(x, y, z)` and
+{lit}`T′(φ₂)(x, y, z)` to give. -/
+def exercise_3F_14_formula (v : Fin 3 → ℝ) : Fin 2 → ℝ := sorry
+
+/-- 3F.14 (b): the coefficients of {lit}`T′(φ₁)` and {lit}`T′(φ₂)` in the dual
+basis {lit}`ψ₁, ψ₂, ψ₃` to give. -/
+def exercise_3F_14_coeff : Fin 2 → Fin 3 → ℝ := sorry
+
+/-- 3F.14 For {lit}`T(x, y, z) = (4x + 5y + 6z, 7x + 8y + 9z)` and the dual bases
+{lit}`φ₁, φ₂` and {lit}`ψ₁, ψ₂, ψ₃` of the standard bases of {lit}`ℝ²` and
+{lit}`ℝ³`: (a) describe {lit}`T′(φ₁)` and {lit}`T′(φ₂)`; (b) write them as linear
+combinations of {lit}`ψ₁, ψ₂, ψ₃`. -/
 theorem exercise_3F_14 (T : (Fin 3 → ℝ) →ₗ[ℝ] (Fin 2 → ℝ))
     (hT : ∀ v, T v =
       ![4 * v 0 + 5 * v 1 + 6 * v 2, 7 * v 0 + 8 * v 1 + 9 * v 2]) :
     let φ := (Pi.basisFun ℝ (Fin 2)).dualBasis
     let ψ := (Pi.basisFun ℝ (Fin 3)).dualBasis
-    -- (a) {lit}`T'(φ₁)(x,y,z) = 4x + 5y + 6z`, {lit}`T'(φ₂)(x,y,z) = 7x + 8y + 9z`
-    (∀ v, T.dualMap (φ 0) v = 4 * v 0 + 5 * v 1 + 6 * v 2) ∧
-    (∀ v, T.dualMap (φ 1) v = 7 * v 0 + 8 * v 1 + 9 * v 2) ∧
-    -- (b) the same as linear combinations of the dual basis of {lit}`ℝ³`
-    T.dualMap (φ 0) = 4 • ψ 0 + 5 • ψ 1 + 6 • ψ 2 ∧
-    T.dualMap (φ 1) = 7 • ψ 0 + 8 • ψ 1 + 9 • ψ 2 := by
+    (∀ i v, T.dualMap (φ i) v = exercise_3F_14_formula v i) ∧
+      ∀ i, T.dualMap (φ i) = ∑ j, exercise_3F_14_coeff i j • ψ j := by
   sorry
 
-/-- 3F.15 -/
+/-- 3F.15 (a): the formula for {lit}`T′(φ)(p)` to give. -/
+noncomputable def exercise_3F_15a_formula (p : Polynomial ℝ) : ℝ := sorry
+
+/-- 3F.15 (a) For {lit}`(Tp)(x) = x²p(x) + p″(x)` and {lit}`φ(p) = p′(4)`, describe
+the linear functional {lit}`T′(φ)` on {lit}`𝒫(ℝ)`. -/
 theorem exercise_3F_15a (T : Polynomial ℝ →ₗ[ℝ] Polynomial ℝ)
     (hT : ∀ p, T p =
       Polynomial.X ^ 2 * p + Polynomial.derivative (Polynomial.derivative p))
     (φ : Module.Dual ℝ (Polynomial ℝ))
     (hφ : ∀ p, φ p = (Polynomial.derivative p).eval 4) :
-    ∀ p, T.dualMap φ p =
-      8 * p.eval 4 + 16 * (Polynomial.derivative p).eval 4 +
-        (Polynomial.derivative (Polynomial.derivative
-          (Polynomial.derivative p))).eval 4 := by
+    ∀ p, T.dualMap φ p = exercise_3F_15a_formula p := by
   sorry
 
-/-- 3F.15 (b) For {lit}`φ(p) = ∫₀¹ p`, {lit}`(T'(φ))(x³) = 19/6`. -/
+/-- 3F.15 (b): the value of {lit}`(T′(φ))(x³)` to find. -/
+noncomputable def exercise_3F_15b_value : ℝ := sorry
+
+/-- 3F.15 (b) For {lit}`φ(p) = ∫₀¹ p`, evaluate {lit}`(T′(φ))(x³)`. -/
 theorem exercise_3F_15b (T : Polynomial ℝ →ₗ[ℝ] Polynomial ℝ)
     (hT : ∀ p, T p =
       Polynomial.X ^ 2 * p + Polynomial.derivative (Polynomial.derivative p))
     (φ : Module.Dual ℝ (Polynomial ℝ))
     (hφ : ∀ p, φ p = ∫ x in (0:ℝ)..1, p.eval x) :
-    T.dualMap φ (Polynomial.X ^ 3) = 19 / 6 := by
+    T.dualMap φ (Polynomial.X ^ 3) = exercise_3F_15b_value := by
   sorry
 
 /-- 3F.16 -/
