@@ -230,12 +230,14 @@ theorem exercise_8D_7 (h1 : Module.End.HasEigenvalue T_8D_7 (-48))
       eigenvalue_8D_7 ≠ 24 := by
   sorry
 
-/-- 8D.8 Counterexample: {lit}`tr(ST) = (tr S)(tr T)` can fail. -/
-theorem exercise_8D_8 :
-    ¬ ∀ (E : Type) [AddCommGroup E] [Module F E] [FiniteDimensional F E]
-      (S T : E →ₗ[F] E),
-      LinearMap.trace F E (S ∘ₗ T) =
-        LinearMap.trace F E S * LinearMap.trace F E T := by
+/-- 8D.8 Prove or give a counterexample: if {lit}`S, T ∈ ℒ(V)`, then
+{lit}`tr(ST) = (tr S)(tr T)`. -/
+def exercise_8D_8 {K : Type u} [Field K] :
+    Decidable (∀ (E : Type u) [AddCommGroup E] [Module K E] [FiniteDimensional K E]
+      (S T : E →ₗ[K] E),
+      LinearMap.trace K E (S ∘ₗ T) =
+        LinearMap.trace K E S * LinearMap.trace K E T) := by
+  -- first line should be `apply isTrue` or `apply isFalse`
   sorry
 
 /-- 8D.9 If {lit}`tr(ST) = 0` for all {lit}`S ∈ ℒ(V)`, then {lit}`T = 0`. -/
