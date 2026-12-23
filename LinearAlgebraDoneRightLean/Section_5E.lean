@@ -77,8 +77,8 @@ example {n : Type*} [Fintype n] [DecidableEq n] (A B : Matrix n n F) :
 
 -- {lit}`λI` commutes with every operator, and {lit}`p(T)` commutes with
 -- {lit}`q(T)` (5.17).
-example (T : V →ₗ[F] V) (lam : F) :
-    Commute (lam • LinearMap.id : V →ₗ[F] V) T := by
+example (T : V →ₗ[F] V) (γ : F) :
+    Commute (γ • LinearMap.id : V →ₗ[F] V) T := by
   rw [Commute, SemiconjBy]
   ext v
   simp
@@ -149,8 +149,8 @@ theorem commute_iff_matrixOf_commute {n : ℕ} {v : Fin n → V}
 /-! 5.75 Eigenspaces are invariant under commuting operators. -/
 
 theorem eigenspace_invariant_of_commute (S T : V →ₗ[F] V)
-    (hcomm : Commute S T) (lam : F) :
-    InvariantUnder T (Module.End.eigenspace S lam) := by
+    (hcomm : Commute S T) (γ : F) :
+    InvariantUnder T (Module.End.eigenspace S γ) := by
   intro v hv
   rw [Module.End.mem_eigenspace_iff] at hv ⊢
   -- {lit}`S(Tv) = T(Sv) = T(λv) = λ(Tv)`.
@@ -198,20 +198,20 @@ theorem commute_iff_simultaneously_diagonalizable [Finite F V]
     obtain ⟨nS, vS, hvS, hAS⟩ := hS
     set s : Finset F := Finset.univ.image fun k => matrixOf hvS hvS S k k
       with hs_def
-    set mu : Fin s.card → F := fun k => (s.equivFin.symm k : F) with hmu_def
-    have htop : (⨆ k, Module.End.eigenspace S (mu k)) = ⊤ := by
+    set μ : Fin s.card → F := fun k => (s.equivFin.symm k : F) with hmu_def
+    have htop : (⨆ k, Module.End.eigenspace S (μ k)) = ⊤ := by
       rw [eq_top_iff, ← hvS.2, Submodule.span_le]
       rintro x ⟨j, rfl⟩
       have hj_mem : matrixOf hvS hvS S j j ∈ s :=
         Finset.mem_image_of_mem _ (Finset.mem_univ j)
       refine Submodule.mem_iSup_of_mem (s.equivFin ⟨_, hj_mem⟩) ?_
-      have hval : mu (s.equivFin ⟨_, hj_mem⟩) = matrixOf hvS hvS S j j := by
+      have hval : μ (s.equivFin ⟨_, hj_mem⟩) = matrixOf hvS hvS S j j := by
         simp only [hmu_def, Equiv.symm_apply_apply]
       rw [hval]
       exact Module.End.mem_eigenspace_iff.mpr
         (apply_eq_smul_of_isDiag hvS S hAS j)
-    have hinv : ∀ k, InvariantUnder T (Module.End.eigenspace S (mu k)) :=
-      fun k => eigenspace_invariant_of_commute S T hcomm (mu k)
+    have hinv : ∀ k, InvariantUnder T (Module.End.eigenspace S (μ k)) :=
+      fun k => eigenspace_invariant_of_commute S T hcomm (μ k)
     have hrestr : ∀ k, IsDiagonalizable (hinv k).restrict :=
       fun k => isDiagonalizable_restrict T hT _ (hinv k)
     choose M u hu hdiag using hrestr
@@ -226,7 +226,7 @@ theorem commute_iff_simultaneously_diagonalizable [Finite F V]
       refine iSup_congr fun k => ?_
       have h1 : Submodule.span F
           (Set.range fun i => ((u k i : _) : V)) =
-          Submodule.map (Module.End.eigenspace S (mu k)).subtype
+          Submodule.map (Module.End.eigenspace S (μ k)).subtype
             (Submodule.span F (Set.range (u k))) := by
         rw [Submodule.map_span, ← Set.range_comp]
         rfl
@@ -237,9 +237,9 @@ theorem commute_iff_simultaneously_diagonalizable [Finite F V]
       isDiag_matrixOf_of_eigenvectors hv T ?_⟩
     · intro j
       obtain ⟨p, hp⟩ := hsub ⟨j, rfl⟩
-      refine ⟨mu (finSigmaFinEquiv.symm p).1, ?_⟩
+      refine ⟨μ (finSigmaFinEquiv.symm p).1, ?_⟩
       have hmem : v j ∈ Module.End.eigenspace S
-          (mu (finSigmaFinEquiv.symm p).1) := by
+          (μ (finSigmaFinEquiv.symm p).1) := by
         rw [← hp]
         exact (u _ _).2
       exact Module.End.mem_eigenspace_iff.mp hmem
@@ -270,25 +270,25 @@ has a common eigenvector. -/
 theorem exists_common_eigenvector {V : Type*} [AddCommGroup V] [Module ℂ V]
     [Finite ℂ V] [Nontrivial V] (S T : V →ₗ[ℂ] V)
     (hcomm : Commute S T) :
-    ∃ v : V, (∃ lam : ℂ, HasEigenvector S lam v) ∧
-      ∃ mu : ℂ, HasEigenvector T mu v := by
+    ∃ v : V, (∃ γ : ℂ, HasEigenvector S γ v) ∧
+      ∃ μ : ℂ, HasEigenvector T μ v := by
   -- {lit}`S` has an eigenvalue {lit}`λ` (5.19); the eigenspace
   -- {lit}`E(λ, S)` is invariant under {lit}`T` (5.75), so {lit}`T`
   -- restricted to it has an eigenvector (5.19 again).
-  obtain ⟨lam, hlam⟩ := LADR.Section_5B.exists_eigenvalue S
-  have hE_ne : Nontrivial (Module.End.eigenspace S lam) := by
-    obtain ⟨x, hx_ne, hx_eq⟩ := Module.End.hasEigenvalue_iff_exists.mp hlam
+  obtain ⟨γ, hγ⟩ := LADR.Section_5B.exists_eigenvalue S
+  have hE_ne : Nontrivial (Module.End.eigenspace S γ) := by
+    obtain ⟨x, hx_ne, hx_eq⟩ := Module.End.hasEigenvalue_iff_exists.mp hγ
     exact ⟨⟨x, Module.End.mem_eigenspace_iff.mpr hx_eq⟩, 0,
       fun h => hx_ne (by simpa using congrArg Subtype.val h)⟩
-  have hinv : InvariantUnder T (Module.End.eigenspace S lam) :=
-    eigenspace_invariant_of_commute S T hcomm lam
+  have hinv : InvariantUnder T (Module.End.eigenspace S γ) :=
+    eigenspace_invariant_of_commute S T hcomm γ
   obtain ⟨nu, hnu⟩ := LADR.Section_5B.exists_eigenvalue hinv.restrict
   obtain ⟨u, hu_ne, hu_eq⟩ := Module.End.hasEigenvalue_iff_exists.mp hnu
   have hv_ne : (u : V) ≠ 0 := fun h => hu_ne (Subtype.ext h)
   have hTu : T (u : V) = nu • (u : V) := by
     have h := congrArg Subtype.val hu_eq
     rwa [Submodule.coe_smul, hinv.restrict_apply] at h
-  exact ⟨(u : V), ⟨lam, u.2, hv_ne⟩,
+  exact ⟨(u : V), ⟨γ, u.2, hv_ne⟩,
     ⟨nu, Module.End.mem_eigenspace_iff.mpr hTu, hv_ne⟩⟩
 
 /-! 5.79 Example: the partial differentiation operators on {lit}`𝒫ₘ(ℝ², ℂ)`
@@ -526,15 +526,15 @@ private lemma matrixOf_add {n : ℕ} {v : Fin n → V} (hv : IsBasis F v)
 
 theorem eigenvalue_add_of_commute {V : Type u} [AddCommGroup V]
     [Module ℂ V] [Finite ℂ V] (S T : V →ₗ[ℂ] V)
-    (hcomm : Commute S T) (alpha : ℂ)
-    (h : HasEigenvalue (S + T) alpha) :
-    ∃ lam mu : ℂ, HasEigenvalue S lam ∧ HasEigenvalue T mu ∧
-      alpha = lam + mu := by
+    (hcomm : Commute S T) (α : ℂ)
+    (h : HasEigenvalue (S + T) α) :
+    ∃ γ μ : ℂ, HasEigenvalue S γ ∧ HasEigenvalue T μ ∧
+      α = γ + μ := by
   obtain ⟨n, v, hv, hAS, hAT⟩ := exists_simultaneous_upperTriangular S T hcomm
   have hsum : IsUpperTriangular (matrixOf hv hv (S + T)) := by
     rw [matrixOf_add hv S T]
     exact isUpperTriangular_add hAS hAT
-  obtain ⟨k, hk⟩ := (isEigenvalue_iff_diag hv (S + T) hsum alpha).mp h
+  obtain ⟨k, hk⟩ := (isEigenvalue_iff_diag hv (S + T) hsum α).mp h
   rw [matrixOf_add hv S T, Matrix.add_apply] at hk
   exact ⟨matrixOf hv hv S k k, matrixOf hv hv T k k,
     (isEigenvalue_iff_diag hv S hAS _).mpr ⟨k, rfl⟩,
@@ -542,17 +542,17 @@ theorem eigenvalue_add_of_commute {V : Type u} [AddCommGroup V]
 
 theorem eigenvalue_mul_of_commute {V : Type u} [AddCommGroup V]
     [Module ℂ V] [Finite ℂ V] (S T : V →ₗ[ℂ] V)
-    (hcomm : Commute S T) (alpha : ℂ)
-    (h : HasEigenvalue (S ∘ₗ T) alpha) :
-    ∃ lam mu : ℂ, HasEigenvalue S lam ∧ HasEigenvalue T mu ∧
-      alpha = lam * mu := by
+    (hcomm : Commute S T) (α : ℂ)
+    (h : HasEigenvalue (S ∘ₗ T) α) :
+    ∃ γ μ : ℂ, HasEigenvalue S γ ∧ HasEigenvalue T μ ∧
+      α = γ * μ := by
   obtain ⟨n, v, hv, hAS, hAT⟩ := exists_simultaneous_upperTriangular S T hcomm
   have hprod_eq : matrixOf hv hv (S ∘ₗ T) =
       matrixOf hv hv S * matrixOf hv hv T := matrixOf_comp hv hv hv S T
   have hprod : IsUpperTriangular (matrixOf hv hv (S ∘ₗ T)) := by
     rw [hprod_eq]
     exact isUpperTriangular_mul hAS hAT
-  obtain ⟨k, hk⟩ := (isEigenvalue_iff_diag hv (S ∘ₗ T) hprod alpha).mp h
+  obtain ⟨k, hk⟩ := (isEigenvalue_iff_diag hv (S ∘ₗ T) hprod α).mp h
   rw [hprod_eq, mul_diag_of_isUpperTriangular hAS hAT] at hk
   exact ⟨matrixOf hv hv S k k, matrixOf hv hv T k k,
     (isEigenvalue_iff_diag hv S hAS _).mpr ⟨k, rfl⟩,
@@ -621,10 +621,17 @@ theorem exercise_5E_7 {V : Type*} [AddCommGroup V] [Module ℂ V]
       (matrixOf hv hv S).IsDiag ∧ IsUpperTriangular (matrixOf hv hv T) := by
   sorry
 
-/-- 5E.8 A basis of {lit}`𝒫₃(ℝ²)` with respect to which the two partial
-differentiation operators both have upper-triangular matrices. (Stated for
-any pair of operators implementing {lit}`∂/∂x` and {lit}`∂/∂y` on the space
-of polynomials in two variables of total degree at most {lit}`3`.) -/
+/-- 5E.8: the basis of {lit}`𝒫₃(ℝ²)` to find. -/
+noncomputable def exercise_5E_8_v :
+    Fin sorry → MvPolynomial.restrictTotalDegree (Fin 2) ℝ 3 := sorry
+
+/-- 5E.8: {name}`exercise_5E_8_v` is a basis. -/
+theorem exercise_5E_8_isBasis : IsBasis ℝ exercise_5E_8_v := by
+  sorry
+
+/-- 5E.8 Find a basis of {lit}`𝒫₃(ℝ²)` with respect to which the partial
+differentiation operators {lit}`Dₓ` and {lit}`D_y` both have upper-triangular
+matrices. -/
 theorem exercise_5E_8
     (Dx Dy : MvPolynomial.restrictTotalDegree (Fin 2) ℝ 3 →ₗ[ℝ]
       MvPolynomial.restrictTotalDegree (Fin 2) ℝ 3)
@@ -632,10 +639,8 @@ theorem exercise_5E_8
       MvPolynomial.pderiv 0 (p : MvPolynomial (Fin 2) ℝ))
     (hDy : ∀ p, (Dy p : MvPolynomial (Fin 2) ℝ) =
       MvPolynomial.pderiv 1 (p : MvPolynomial (Fin 2) ℝ)) :
-    ∃ (n : ℕ) (v : Fin n → MvPolynomial.restrictTotalDegree (Fin 2) ℝ 3)
-      (hv : IsBasis ℝ v),
-      IsUpperTriangular (matrixOf hv hv Dx) ∧
-        IsUpperTriangular (matrixOf hv hv Dy) := by
+    IsUpperTriangular (matrixOf exercise_5E_8_isBasis exercise_5E_8_isBasis Dx) ∧
+      IsUpperTriangular (matrixOf exercise_5E_8_isBasis exercise_5E_8_isBasis Dy) := by
   sorry
 
 /-- 5E.9 (a) For a (possibly infinite) family of pairwise commuting
