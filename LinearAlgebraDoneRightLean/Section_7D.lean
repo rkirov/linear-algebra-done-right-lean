@@ -1240,26 +1240,26 @@ theorem exercise_7D_6
   -- Finally define, Svᵢ = wᵢ, since S takes orthonormal basis to orthronomal, it is unitary.
   -- Since S∗S = I, S∗wᵢ = vᵢ, thus T₁v₁ = 2v₁ and S∗T₂S v₁ = 2∨₁ too
   -- analogously for rest of vᵢ, and since it is a basis the opeartor equality is proved
-  let lam : Fin 3 → 𝕜 := ![2, 5, 7]
-  have hlam : Function.Injective lam := by
+  let γ : Fin 3 → 𝕜 := ![2, 5, 7]
+  have hγ : Function.Injective γ := by
     intro i j hij
-    fin_cases i <;> fin_cases j <;> first | rfl | norm_num [lam] at hij
+    fin_cases i <;> fin_cases j <;> first | rfl | norm_num [γ] at hij
   -- the eigenbasis construction, done once for both operators
   have key : ∀ T : EuclideanSpace 𝕜 (Fin 3) →ₗ[𝕜] EuclideanSpace 𝕜 (Fin 3), IsStarNormal T →
       (∀ μ : 𝕜, HasEigenvalue T μ ↔ μ = 2 ∨ μ = 5 ∨ μ = 7) →
-      ∃ b : OrthonormalBasis (Fin 3) 𝕜 (EuclideanSpace 𝕜 (Fin 3)), ∀ i, T (b i) = lam i • b i := by
+      ∃ b : OrthonormalBasis (Fin 3) 𝕜 (EuclideanSpace 𝕜 (Fin 3)), ∀ i, T (b i) = γ i • b i := by
     intro T hN he
     -- name the corresponding eigenvectors v₁, v₂, v₃ for 2, 5, 7
-    have hev : ∀ i, HasEigenvalue T (lam i) := fun i => (he _).mpr (by fin_cases i <;> simp [lam])
+    have hev : ∀ i, HasEigenvalue T (γ i) := fun i => (he _).mpr (by fin_cases i <;> simp [γ])
     choose v hv using fun i => (hev i).exists_hasEigenvector
     -- normalize them
     let e : Fin 3 → EuclideanSpace 𝕜 (Fin 3) := fun i => (‖v i‖ : 𝕜)⁻¹ • v i
-    have hTe : ∀ i, T (e i) = lam i • e i := fun i => by
+    have hTe : ∀ i, T (e i) = γ i • e i := fun i => by
       rw [map_smul, (hv i).apply_eq_smul, smul_comm]
     -- since T is normal, they are orthogonal (7.22)
     have he_on : Orthonormal 𝕜 e := by
       refine ⟨fun i => ?_, fun i j hij => LADR.Section_7A.orthogonal_eigenvectors hN
-        (hlam.ne hij) (hTe i) (hTe j)⟩
+        (hγ.ne hij) (hTe i) (hTe j)⟩
       exact norm_smul_inv_norm (𝕜 := 𝕜) (hv i).2
     -- an orthonormal list of length 3 = dim 𝔽³ is an orthonormal basis (6.28)
     obtain ⟨b, hb⟩ := LADR.Section_6B.orthonormalBasis_of_length e he_on (by simp)
