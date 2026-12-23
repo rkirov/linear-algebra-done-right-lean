@@ -592,19 +592,34 @@ If {lit}`U` is finite-dimensional, {lit}`v ∈ V`, and {lit}`u ∈ U`, then
 {lit}`‖v − P_U v‖ ≤ ‖v − u‖`, with equality iff {lit}`u = P_U v`. Thus
 {lit}`P_U v` is the point of {lit}`U` closest to {lit}`v`. -/
 
-theorem minimizing_distance (v : V) (u : V) (hu : u ∈ U) :
-    ‖v - U.starProjection v‖ ≤ ‖v - u‖ := by
+/-- The step after 6.62: {lit}`‖v − P_U v‖² + ‖P_U v − u‖² = ‖v − u‖²` for
+{lit}`u ∈ U`, by the Pythagorean theorem. -/
+private lemma norm_sub_sq_eq_add (v : V) (u : V) (hu : u ∈ U) :
+    ‖v - u‖ ^ 2 = ‖v - U.starProjection v‖ ^ 2 + ‖U.starProjection v - u‖ ^ 2 := by
   have hmem : U.starProjection v - u ∈ U :=
     U.sub_mem (U.starProjection_apply_mem v) hu
   have horth : ⟪v - U.starProjection v, U.starProjection v - u⟫_𝕜 = 0 :=
     (Submodule.mem_orthogonal' U _).mp (U.sub_starProjection_mem_orthogonal v) _ hmem
-  have hpyth : ‖v - u‖ ^ 2 =
-      ‖v - U.starProjection v‖ ^ 2 + ‖U.starProjection v - u‖ ^ 2 := by
-    have hsum : v - u = (v - U.starProjection v) + (U.starProjection v - u) := by abel
-    rw [hsum]; simp only [pow_two]
-    exact norm_add_sq_eq_norm_sq_add_norm_sq_of_inner_eq_zero _ _ horth
+  have hsum : v - u = (v - U.starProjection v) + (U.starProjection v - u) := by abel
+  rw [hsum]; simp only [pow_two]
+  exact norm_add_sq_eq_norm_sq_add_norm_sq_of_inner_eq_zero _ _ horth
+
+theorem minimizing_distance (v : V) (u : V) (hu : u ∈ U) :
+    ‖v - U.starProjection v‖ ≤ ‖v - u‖ := by
   nlinarith [norm_nonneg (v - U.starProjection v), norm_nonneg (v - u),
-    sq_nonneg ‖U.starProjection v - u‖, hpyth]
+    sq_nonneg ‖U.starProjection v - u‖, norm_sub_sq_eq_add v u hu]
+
+/-- The equality case of 6.61. -/
+theorem minimizing_distance_eq_iff (v : V) (u : V) (hu : u ∈ U) :
+    ‖v - U.starProjection v‖ = ‖v - u‖ ↔ u = U.starProjection v := by
+  constructor
+  · intro h
+    -- equality in 6.61 forces {lit}`‖P_U v − u‖² = 0`
+    have hsq := norm_sub_sq_eq_add v u hu
+    rw [← h, left_eq_add, pow_eq_zero_iff two_ne_zero, norm_eq_zero, sub_eq_zero] at hsq
+    exact hsq.symm
+  · rintro rfl
+    rfl
 
 
 /-! # Pseudoinverse -/
