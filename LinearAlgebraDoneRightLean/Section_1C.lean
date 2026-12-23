@@ -151,19 +151,16 @@ example (U : Submodule F V) {u : V} (hu : u ∈ U) : -u ∈ U := U.neg_mem hu
 
 /-! 1.35 Example: subspaces / Exercise 1C.2
 
-Verify that the sets in (a)–(e) are subspaces. We give the carrier, the
-{lit}`0`-membership proof, and the scalar-closure proof; the additive-closure
-{lit}`add_mem'` is left as {lit}`sorry` for the reader. -/
+Verify the assertions (a)–(e); the parts marked {lit}`sorry` are left for the
+reader. -/
 
 /-! 1.35(a) The set {lit}`{(x₁, x₂, x₃, x₄) ∈ F⁴ : x₃ = 5 x₄ + b}` is a
-subspace of {lit}`F⁴` iff {lit}`b = 0` (the {lit}`b = 0` direction is shown
-here; both directions are exercise 1C.1 above). -/
+subspace of {lit}`F⁴` iff {lit}`b = 0`. -/
 
-example : Submodule F (Fin 4 → F) where
-  carrier := {v | v 2 = 5 * v 3}
-  zero_mem' := by simp
-  add_mem' := by sorry
-  smul_mem' := by sorry
+example (b : F) :
+    (∃ U : Submodule F (Fin 4 → F), (U : Set (Fin 4 → F)) = {v | v 2 = 5 * v 3 + b}) ↔
+      b = 0 := by
+  sorry
 
 /-! 1.35(b) Continuous real-valued functions on {lit}`[0, 1]` form a subspace
 of {lit}`ℝ^[0,1]`. (Axler uses {lit}`[0, 1]`; we work over all of {lit}`ℝ` —
@@ -185,15 +182,12 @@ example : Submodule ℝ (ℝ → ℝ) where
   smul_mem' a _ hf := by sorry
 
 /-! 1.35(d) Differentiable real-valued functions on {lit}`(0, 3)` such that
-{lit}`f'(2) = 0` form a subspace. We work on all of {lit}`ℝ` and pin the
-derivative at {lit}`2`; both addition and scalar multiplication preserve the
-derivative being zero at a point. -/
+{lit}`f'(2) = b` form a subspace iff {lit}`b = 0`. (We work on all of {lit}`ℝ`.) -/
 
-example : Submodule ℝ (ℝ → ℝ) where
-  carrier := {f | Differentiable ℝ f ∧ deriv f 2 = 0}
-  zero_mem' := ⟨differentiable_const 0, by simp⟩
-  add_mem' := by sorry
-  smul_mem' := by sorry
+example (b : ℝ) :
+    (∃ U : Submodule ℝ (ℝ → ℝ),
+      (U : Set (ℝ → ℝ)) = {f | Differentiable ℝ f ∧ deriv f 2 = b}) ↔ b = 0 := by
+  sorry
 
 /-! 1.35(e) Sequences of complex numbers with limit {lit}`0` form a subspace
 of {lit}`ℂ^∞`. In Lean, "sequence" is {lit}`ℕ → ℂ` and "has limit {lit}`0`" is
