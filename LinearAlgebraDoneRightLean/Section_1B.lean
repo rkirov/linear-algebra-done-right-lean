@@ -200,8 +200,8 @@ theorem exercise_1B_2 (a : F) (v : V) (h : a • v = 0) :
 theorem exercise_1B_3 [CharZero F] (v w : V) : ∃! x : V, v + (3 : F) • x = w := by
   sorry
 
-/-- 1B.4: We show the failure in the {lit}`AddCommGroup` subcomponent —
-the failing axiom lives in the additive structure. -/
+/-- 1B.4 The empty set is not a vector space. Which axiom fails? (It is one of
+the {name}`AddCommGroup` axioms, so no scalar multiplication is mentioned.) -/
 theorem exercise_1B_4 : IsEmpty (AddCommGroup Empty) := by
   sorry
 
@@ -239,14 +239,13 @@ theorem exercise_1B_5 (V : Type*) [AddCommMonoid V] (m : AxlerAltModule F V) :
 noncomputable def addAxler (x y : EReal) : EReal :=
   if (x = ⊤ ∧ y = ⊥) ∨ (x = ⊥ ∧ y = ⊤) then 0 else x + y
 
-/-- with the textbook's operations, {lit}`EReal` is not a vector space
-over {lit}`ℝ`. The failure is in the additive structure (associativity fails
-for {lit}`addAxler`), so we refute the existence of any {lit}`AddCommGroup`
-structure on {lit}`EReal` whose addition is {lit}`addAxler`.
-
-Note: mathlib cannot not provide an {lit}`AddGroup EReal` instance either —
-{lit}`EReal` even with its addition definition. -/
-theorem exercise_1B_6 : ¬ ∃ g : AddCommGroup EReal, g.add = addAxler := by
+/-- 1B.6 Is {lit}`ℝ ∪ {∞, −∞}`, with the operations above, a vector space over
+{lit}`ℝ`? The question is already decided by the additive part: is there an
+{name}`AddCommGroup` structure on {name}`EReal` whose addition is
+{name}`addAxler`? -/
+noncomputable def exercise_1B_6 :
+    Decidable (∃ g : AddCommGroup EReal, g.add = addAxler) := by
+  -- first line should be `apply isTrue` or `apply isFalse`
   sorry
 
 /-- 1B.7: {lit}`V^S = (S → V)` is a vector space with pointwise operations. We
