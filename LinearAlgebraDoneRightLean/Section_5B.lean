@@ -71,7 +71,7 @@ root at a time. -/
 private lemma exists_eigenvalue_aux {V : Type*} [AddCommGroup V] [Module ℂ V]
     (T : V →ₗ[ℂ] V) :
     ∀ (n : ℕ) (p : Polynomial ℂ), p.natDegree = n → p ≠ 0 →
-      ∀ v : V, v ≠ 0 → aeval T p v = 0 → ∃ lam : ℂ, HasEigenvalue T lam := by
+      ∀ v : V, v ≠ 0 → aeval T p v = 0 → ∃ γ : ℂ, HasEigenvalue T γ := by
   intro n
   induction n using Nat.strong_induction_on with
   | _ n ih =>
@@ -91,29 +91,30 @@ private lemma exists_eigenvalue_aux {V : Type*} [AddCommGroup V] [Module ℂ V]
     · -- {lit}`p` has positive degree, so FTA provides a root {lit}`λ`.
       have hdegpos : 0 < p.degree :=
         Polynomial.natDegree_pos_iff_degree_pos.mp (hdeg ▸ hpos)
-      obtain ⟨lam, hlam⟩ := Complex.exists_root hdegpos
-      obtain ⟨q, hpq⟩ := Polynomial.dvd_iff_isRoot.mpr hlam
+      obtain ⟨γ, hγ⟩ := Complex.exists_root hdegpos
+      obtain ⟨q, hpq⟩ := Polynomial.dvd_iff_isRoot.mpr hγ
       have hq : q ≠ 0 := fun h => hp (by rw [hpq, h, mul_zero])
       have hqdeg : q.natDegree = n - 1 := by
         have hmul := Polynomial.natDegree_mul
-          (Polynomial.X_sub_C_ne_zero lam) hq
+          (Polynomial.X_sub_C_ne_zero γ) hq
         rw [← hpq, Polynomial.natDegree_X_sub_C, hdeg] at hmul
         omega
       by_cases hqv : aeval T q v = 0
       · exact ih (n - 1) (by omega) q hqdeg hq v hv hqv
       · -- {lit}`(T − λI)(q(T)v) = p(T)v = 0`, so {lit}`q(T)v` is an
         -- eigenvector for {lit}`λ`.
-        refine ⟨lam, Module.End.hasEigenvalue_iff_exists.mpr
+        refine ⟨γ, Module.End.hasEigenvalue_iff_exists.mpr
           ⟨aeval T q v, hqv, ?_⟩⟩
         rw [hpq, aeval_mul_eq_comp] at hpv
-        have h2 : T (aeval T q v) - lam • aeval T q v = 0 := by
-          have h3 : aeval T (Polynomial.X - Polynomial.C lam)
+        have h2 : T (aeval T q v) - γ • aeval T q v = 0 := by
+          have h3 : aeval T (Polynomial.X - Polynomial.C γ)
               (aeval T q v) = 0 := hpv
           rwa [map_sub, Polynomial.aeval_X, Polynomial.aeval_C,
             LinearMap.sub_apply, Module.algebraMap_end_apply] at h3
         rw [sub_eq_zero] at h2
         exact h2
 
+@[avoiding Module.End.exists_eigenvalue]
 theorem exists_eigenvalue {V : Type*} [AddCommGroup V] [Module ℂ V]
     [Finite ℂ V] [Nontrivial V] (T : V →ₗ[ℂ] V) :
     ∃ γ : ℂ, HasEigenvalue T γ := by
@@ -162,7 +163,7 @@ example : ∀ γ : ℂ, ¬ HasEigenvalue T_5_20 γ := by
   obtain ⟨p, hp, hXp⟩ := Module.End.hasEigenvalue_iff_exists.mp hev
   have hXp' : Polynomial.X * p = γ • p := by
     simpa [T_5_20] using hXp
-  rcases eq_or_ne γ 0 with rfl | hlam
+  rcases eq_or_ne γ 0 with rfl | hγ
   · rw [zero_smul] at hXp'
     rcases mul_eq_zero.mp hXp' with h | h
     · exact Polynomial.X_ne_zero h
@@ -170,7 +171,7 @@ example : ∀ γ : ℂ, ¬ HasEigenvalue T_5_20 γ := by
   · have hdeg := congrArg Polynomial.natDegree hXp'
     rw [Polynomial.natDegree_mul Polynomial.X_ne_zero hp,
       Polynomial.natDegree_X, Polynomial.smul_eq_C_mul,
-      Polynomial.natDegree_C_mul hlam] at hdeg
+      Polynomial.natDegree_C_mul hγ] at hdeg
     omega
 
 /-! Eigenvalues and the Minimal Polynomial -/
@@ -191,7 +192,7 @@ In mathlib the minimal polynomial of {lit}`T` is {name}`minpoly`
 ({lit}`minpoly F T`), available because a finite-dimensional {lit}`V` makes
 every operator integral over {lit}`F` ({name}`Module.End.isIntegral`). We
 record existence and uniqueness here; the degree bound {lit}`deg p ≤ dim V`
-is Axler's 5.23, proved below ({lit}`minpoly_natDegree_le`) by induction on
+is {lit}`minpoly_natDegree_le` below, proved as in the book by induction on
 dimension once the restriction {lit}`T|_U` to an invariant subspace is
 available. -/
 
@@ -231,7 +232,8 @@ theorem aeval_restrict_coe {T : V →ₗ[F] V} {U : Submodule F V}
       Module.algebraMap_end_apply, Module.algebraMap_end_apply,
       Submodule.coe_smul, restrict_pow_coe h n u]
 
-/-! 5.23 Degree of the minimal polynomial: {lit}`deg(minpoly T) ≤ dim V`. -/
+/-! 5.22 (degree of the minimal polynomial): {lit}`deg(minpoly T) ≤ dim V`. The
+dependence among {lit}`u, Tu, …, Tᵐu` in the proof is Axler's 5.23. -/
 
 /-- Package a coefficient vector {lit}`g : Fin N → F` as the polynomial
 {lit}`∑ᵢ gᵢ zⁱ`. -/
@@ -264,7 +266,7 @@ private lemma polyOfCoeffs_aeval {W : Type*} [AddCommGroup W] [Module F W]
   refine Finset.sum_congr rfl fun i _ => ?_
   rw [Polynomial.aeval_monomial, Module.End.mul_apply, Module.algebraMap_end_apply]
 
-/-- Axler's 5.23, stated for an arbitrary operator on a space of a fixed
+/-- The degree bound of 5.22, stated for an arbitrary operator on a space of a fixed
 dimension {lit}`n` (the induction hypothesis). -/
 private lemma minpoly_natDegree_le_aux (n : ℕ) (W : Type u) [AddCommGroup W]
     [Module F W] [Module.Finite F W] (hW : finrank F W = n) (S : W →ₗ[F] W) :
@@ -421,13 +423,66 @@ example [Finite F V] (T : V →ₗ[F] V) (q : Polynomial F) (hq : q.Monic)
     (hq0 : aeval T q = 0) : (minpoly F T).degree ≤ q.degree :=
   minpoly.min F T hq hq0
 
-/-! TODO: add (verified?) computation of minimal polynomial and example 5.26 -/
+/-! 5.26 Example: minimal polynomial of an operator on {lit}`F⁵`. In the standard
+basis, {lit}`Te₁ = e₂`, {lit}`Te₂ = e₃`, {lit}`Te₃ = e₄`, {lit}`Te₄ = e₅`,
+{lit}`Te₅ = −3e₁ + 6e₂`. As in the book, {lit}`T⁵e₁ = −3e₁ + 6Te₁` while
+{lit}`e₁, Te₁, …, T⁴e₁` is linearly independent, so the minimal polynomial is
+{lit}`3 − 6z + z⁵`. -/
+
+/-- The operator of 5.26,
+{lit}`T(z₁, …, z₅) = (−3z₅, z₁ + 6z₅, z₂, z₃, z₄)`. -/
+def T_5_26 : (Fin 5 → F) →ₗ[F] (Fin 5 → F) where
+  toFun z := ![-3 * z 4, z 0 + 6 * z 4, z 1, z 2, z 3]
+  map_add' x y := by funext i; fin_cases i <;> simp <;> ring
+  map_smul' a x := by funext i; fin_cases i <;> simp <;> ring
+
+/-- 5.26: {lit}`T⁵ − 6T + 3I = 0`. -/
+theorem aeval_T_5_26 :
+    aeval (T_5_26 (F := F)) (Polynomial.X ^ 5 - Polynomial.C 6 * Polynomial.X +
+      Polynomial.C 3 : Polynomial F) = 0 := by
+  simp only [map_add, map_sub, map_pow, map_mul, Polynomial.aeval_X, Polynomial.aeval_C]
+  apply LinearMap.ext; intro z; funext j
+  fin_cases j <;>
+    simp [T_5_26, pow_succ, Module.End.mul_apply, Module.algebraMap_end_apply]
+  all_goals ring
+
+/-- {lit}`Tᵏe₁ = eₖ₊₁` for {lit}`k = 0, …, 4`. -/
+private lemma T_5_26_pow_single (k : Fin 5) :
+    (T_5_26 (F := F) ^ (k : ℕ)) (Pi.single 0 1) = Pi.single k 1 := by
+  funext i
+  fin_cases k <;> fin_cases i <;>
+    simp [T_5_26, pow_succ, Module.End.mul_apply]
+
+/-- 5.26: the minimal polynomial of {name}`T_5_26` is {lit}`3 − 6z + z⁵`. -/
+theorem minpoly_T_5_26 :
+    minpoly F (T_5_26 (F := F)) =
+      Polynomial.X ^ 5 - Polynomial.C 6 * Polynomial.X + Polynomial.C 3 := by
+  have hdeg : (Polynomial.X ^ 5 - Polynomial.C 6 * Polynomial.X +
+      Polynomial.C 3 : Polynomial F).degree = 5 := by compute_degree!
+  symm
+  refine minpoly.unique F _ (by monicity!) aeval_T_5_26 fun q hq hq0 => ?_
+  rw [hdeg]
+  -- if {lit}`deg q < 5`, then {lit}`q(T)e₁ = 0` is a dependence among
+  -- {lit}`e₁, …, e₅`, so all coefficients of {lit}`q` vanish
+  by_contra hlt
+  have hnat : q.natDegree < 5 :=
+    (Polynomial.natDegree_lt_iff_degree_lt hq.ne_zero).mpr (not_le.mp hlt)
+  have h0 : ∑ k : Fin 5, q.coeff k • (Pi.single k 1 : Fin 5 → F) = 0 := by
+    have h := LinearMap.congr_fun hq0 (Pi.single 0 1 : Fin 5 → F)
+    rw [Polynomial.aeval_eq_sum_range' hnat, LinearMap.sum_apply, Finset.sum_range] at h
+    simpa only [LinearMap.smul_apply, T_5_26_pow_single, LinearMap.zero_apply] using h
+  have hcoeff : q.coeff q.natDegree = 0 := by
+    simpa [Finset.sum_apply, Pi.single_apply] using congrFun h0 ⟨q.natDegree, hnat⟩
+  rw [hq.coeff_natDegree] at hcoeff
+  exact one_ne_zero hcoeff
 
 /-! 5.27 Eigenvalues are the zeros of the minimal polynomial.
 
 (a) is mathlib's {name}`Module.End.hasEigenvalue_iff_isRoot`; we give Axler's
 proof. -/
 
+@[avoiding Module.End.hasEigenvalue_iff_isRoot, Module.End.hasEigenvalue_of_isRoot,
+  Module.End.isRoot_of_hasEigenvalue]
 theorem isEigenvalue_iff_isRoot [Finite F V] (T : V →ₗ[F] V) (γ : F) :
     HasEigenvalue T γ ↔ (minpoly F T).IsRoot γ := by
   rw [Module.End.hasEigenvalue_iff_exists]
@@ -490,24 +545,15 @@ theorem minpoly_eq_prod_roots {V : Type*} [AddCommGroup V] [Module ℂ V]
   · intro lam
     rw [Polynomial.mem_roots hmonic.ne_zero, isEigenvalue_iff_isRoot]
 
-/-! 5.28 Example: an operator whose eigenvalues cannot be found exactly. Axler's
-operator {lit}`T(z₁,…,z₅) = (−3z₅, z₁+6z₅, z₂, z₃, z₄)` on {lit}`ℂ⁵` satisfies
-{lit}`T⁵ − 6T + 3 = 0`; the polynomial {lit}`X⁵ − 6X + 3` is its minimal polynomial
-(over {lit}`ℚ` it is Eisenstein-irreducible at {lit}`3`), and Galois theory shows
-its roots — the eigenvalues of {lit}`T` — are not expressible in radicals. We
-formalize the concrete algebraic content: {lit}`T` annihilates {lit}`X⁵ − 6X + 3`. -/
+/-! 5.28 Example: an operator whose eigenvalues cannot be found exactly. For the
+operator {name}`T_5_26` on {lit}`ℂ⁵`, 5.27 says that the eigenvalues are the
+solutions of {lit}`3 − 6z + z⁵ = 0`. The book adds, without proof, that no zero of
+this polynomial can be expressed using rational numbers, roots, and the usual
+rules of arithmetic. -/
 
-/-- The operator of Example 5.28 on {lit}`ℂ⁵`. -/
-def T_5_28 : (Fin 5 → ℂ) →ₗ[ℂ] (Fin 5 → ℂ) where
-  toFun z := ![-3 * z 4, z 0 + 6 * z 4, z 1, z 2, z 3]
-  map_add' x y := by funext i; fin_cases i <;> simp <;> ring
-  map_smul' a x := by funext i; fin_cases i <;> simp <;> ring
-
-/-- 5.28: {lit}`T` satisfies {lit}`T⁵ − 6T + 3 = 0`. -/
-theorem T_5_28_annihilator :
-    (T_5_28 ^ 5 : Module.End ℂ (Fin 5 → ℂ)) - (6 : ℂ) • T_5_28 + (3 : ℂ) • 1 = 0 := by
-  apply LinearMap.ext; intro z; funext i
-  fin_cases i <;> simp [pow_succ, Module.End.mul_apply, T_5_28]; ring
+example (γ : ℂ) : HasEigenvalue (T_5_26 (F := ℂ)) γ ↔ γ ^ 5 - 6 * γ + 3 = 0 := by
+  rw [isEigenvalue_iff_isRoot, minpoly_T_5_26]
+  simp [Polynomial.IsRoot]
 
 /-! 5.29 {lit}`q(T) = 0` iff {lit}`q` is a polynomial multiple of the minimal
 polynomial. Axler's proof uses the division algorithm (4.9); mathlib's
@@ -621,22 +667,22 @@ private lemma no_eigenvalue_of_quadratic {W : Type u} [AddCommGroup W]
     [Module ℝ W] {b c : ℝ} (hbc : b ^ 2 < 4 * c) (S : W →ₗ[ℝ] W)
     (hS : aeval S (Polynomial.X ^ 2 + Polynomial.C b * Polynomial.X +
       Polynomial.C c) = 0)
-    (lam : ℝ) (v : W) (hv : v ≠ 0) : S v ≠ lam • v := by
+    (γ : ℝ) (v : W) (hv : v ≠ 0) : S v ≠ γ • v := by
   intro heq
-  have hev : Module.End.HasEigenvector S lam v :=
+  have hev : Module.End.HasEigenvector S γ v :=
     ⟨Module.End.mem_eigenspace_iff.mpr heq, hv⟩
   have h1 := Module.End.aeval_apply_of_hasEigenvector
     (p := Polynomial.X ^ 2 + Polynomial.C b * Polynomial.X +
       Polynomial.C c) hev
   rw [hS, LinearMap.zero_apply] at h1
-  have heval : (lam ^ 2 + b * lam + c) • v = 0 := by
+  have heval : (γ ^ 2 + b * γ + c) • v = 0 := by
     have : (Polynomial.X ^ 2 + Polynomial.C b * Polynomial.X +
-        Polynomial.C c).eval lam = lam ^ 2 + b * lam + c := by
+        Polynomial.C c).eval γ = γ ^ 2 + b * γ + c := by
       simp
     rw [← this]
     exact h1.symm
   rcases smul_eq_zero.mp heval with h | h
-  · nlinarith [sq_nonneg (lam + b / 2)]
+  · nlinarith [sq_nonneg (γ + b / 2)]
   · exact hv h
 
 private lemma even_finrank_of_quadratic_aux {b c : ℝ} (hbc : b ^ 2 < 4 * c)
@@ -764,12 +810,12 @@ the assumption that {lit}`p` has no real zero. -/
 
 private lemma exists_eigenvalue_of_odd_aux (n : ℕ) (hodd : Odd n) (W : Type u)
     [AddCommGroup W] [Module ℝ W] [Module.Finite ℝ W] (hW : finrank ℝ W = n)
-    (T : W →ₗ[ℝ] W) : ∃ lam : ℝ, HasEigenvalue T lam := by
+    (T : W →ₗ[ℝ] W) : ∃ γ : ℝ, HasEigenvalue T γ := by
   induction n using Nat.strong_induction_on generalizing W with
   | _ n ih =>
-    by_cases hroot : ∃ lam : ℝ, (minpoly ℝ T).IsRoot lam
-    · obtain ⟨lam, hlam⟩ := hroot
-      exact ⟨lam, (isEigenvalue_iff_isRoot T lam).mpr hlam⟩
+    by_cases hroot : ∃ γ : ℝ, (minpoly ℝ T).IsRoot γ
+    · obtain ⟨γ, hγ⟩ := hroot
+      exact ⟨γ, (isEigenvalue_iff_isRoot T γ).mpr hγ⟩
     · exfalso
       push Not at hroot
       have hn_pos : 0 < n := hodd.pos
@@ -782,23 +828,23 @@ private lemma exists_eigenvalue_of_odd_aux (n : ℕ) (hodd : Odd n) (W : Type u)
         minpoly.natDegree_pos (Algebra.IsIntegral.isIntegral T)
       -- 4.16: {lit}`p` factors into linear and quadratic factors; since
       -- {lit}`p` has no real zero there are no linear factors.
-      obtain ⟨c, m, M, lams, bs, cs, hdisc, hfact⟩ :=
+      obtain ⟨c, m, M, γs, bs, cs, hdisc, hfact⟩ :=
         LADR.Chapter_4.real_polynomial_factorization p hp_ne
       have hm : m = 0 := by
         by_contra hm0
         have hmpos : 0 < m := Nat.pos_of_ne_zero hm0
-        apply hroot (lams ⟨0, hmpos⟩)
+        apply hroot (γs ⟨0, hmpos⟩)
         rw [Polynomial.IsRoot.def, hfact]
         rw [Polynomial.eval_mul, Polynomial.eval_mul]
-        have : Polynomial.eval (lams ⟨0, hmpos⟩)
-            (∏ k, (Polynomial.X - Polynomial.C (lams k))) = 0 := by
+        have : Polynomial.eval (γs ⟨0, hmpos⟩)
+            (∏ k, (Polynomial.X - Polynomial.C (γs k))) = 0 := by
           rw [Polynomial.eval_prod]
           exact Finset.prod_eq_zero (Finset.mem_univ ⟨0, hmpos⟩) (by simp)
         rw [this, mul_zero, zero_mul]
       subst hm
       -- {lit}`p = C c · ∏ quadratics`, and {lit}`M ≥ 1` since {lit}`p` is
       -- nonconstant.
-      rw [show (∏ k : Fin 0, (Polynomial.X - Polynomial.C (lams k))) = 1 from
+      rw [show (∏ k : Fin 0, (Polynomial.X - Polynomial.C (γs k))) = 1 from
         Finset.prod_of_isEmpty _, mul_one] at hfact
       have hM : 0 < M := by
         by_contra hM0
@@ -863,19 +909,19 @@ private lemma exists_eigenvalue_of_odd_aux (n : ℕ) (hodd : Odd n) (W : Type u)
         exact ⟨i - j, by omega⟩
       -- Induction: {lit}`T|_U` has an eigenvalue, which lifts to {lit}`T`
       -- and is then a real zero of {lit}`p` — contradiction.
-      obtain ⟨lam, hlam⟩ :=
+      obtain ⟨γ, hγ⟩ :=
         ih (finrank ℝ U) hU_lt hU_odd U rfl hU_inv.restrict
-      obtain ⟨u, hu_ne, hu_eq⟩ := Module.End.hasEigenvalue_iff_exists.mp hlam
-      have hTlam : HasEigenvalue T lam := by
+      obtain ⟨u, hu_ne, hu_eq⟩ := Module.End.hasEigenvalue_iff_exists.mp hγ
+      have hTlam : HasEigenvalue T γ := by
         refine Module.End.hasEigenvalue_iff_exists.mpr
           ⟨(u : W), fun h => hu_ne (Subtype.ext h), ?_⟩
         have := congrArg (Subtype.val) hu_eq
         rwa [Submodule.coe_smul] at this
-      exact hroot lam ((isEigenvalue_iff_isRoot T lam).mp hTlam)
+      exact hroot γ ((isEigenvalue_iff_isRoot T γ).mp hTlam)
 
 theorem exists_eigenvalue_of_odd_finrank {V : Type u} [AddCommGroup V]
     [Module ℝ V] [Finite ℝ V] (hodd : Odd (finrank ℝ V)) (T : V →ₗ[ℝ] V) :
-    ∃ lam : ℝ, HasEigenvalue T lam :=
+    ∃ γ : ℝ, HasEigenvalue T γ :=
   exists_eigenvalue_of_odd_aux (finrank ℝ V) hodd V rfl T
 
 /-! # Exercises -/
