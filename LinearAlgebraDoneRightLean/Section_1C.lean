@@ -152,26 +152,33 @@ example (U : Submodule F V) {u : V} (hu : u ∈ U) : -u ∈ U := U.neg_mem hu
 
 /-! 1.35 Example: subspaces / Exercise 1C.2
 
-Verify that the sets in (a)–(e) are subspaces: the carrier together with the
-{lit}`0`-membership, additive-closure, and scalar-closure proofs. -/
+Verify the assertions (a)–(e). -/
 
 /-! 1.35(a) The set {lit}`{(x₁, x₂, x₃, x₄) ∈ F⁴ : x₃ = 5 x₄ + b}` is a
-subspace of {lit}`F⁴` iff {lit}`b = 0` (the {lit}`b = 0` direction is shown
-here; both directions are exercise 1C.1 above). -/
+subspace of {lit}`F⁴` iff {lit}`b = 0`. -/
 
-example : Submodule F (Fin 4 → F) where
-  carrier := {v | v 2 = 5 * v 3}
-  zero_mem' := by simp
-  add_mem' := by
-    intro a b ha hb
-    simp at ha hb ⊢
-    rw [ha, hb]
-    ring
-  smul_mem' := by
-    intro a b hb
-    simp at hb ⊢
-    rw [hb]
-    ring
+example (b : F) :
+    (∃ U : Submodule F (Fin 4 → F), (U : Set (Fin 4 → F)) = {v | v 2 = 5 * v 3 + b}) ↔
+      b = 0 := by
+  constructor
+  · rintro ⟨U, hU⟩
+    -- a subspace contains {lit}`0`, and {lit}`0 = 5 · 0 + b` forces {lit}`b = 0`
+    have h0 : (0 : Fin 4 → F) ∈ (U : Set (Fin 4 → F)) := U.zero_mem
+    rw [hU] at h0
+    simpa using h0.symm
+  · rintro rfl
+    refine ⟨{ carrier := {v | v 2 = 5 * v 3 + 0}
+              zero_mem' := by simp
+              add_mem' := ?_
+              smul_mem' := ?_ }, rfl⟩
+    · intro a b ha hb
+      simp at ha hb ⊢
+      rw [ha, hb]
+      ring
+    · intro a b hb
+      simp at hb ⊢
+      rw [hb]
+      ring
 
 /-! 1.35(b) Continuous real-valued functions on {lit}`[0, 1]` form a subspace
 of {lit}`ℝ^[0,1]`. (Axler uses {lit}`[0, 1]`; we work over all of {lit}`ℝ` —
@@ -205,25 +212,34 @@ example : Submodule ℝ (ℝ → ℝ) where
     exact hf.const_smul a
 
 /-! 1.35(d) Differentiable real-valued functions on {lit}`(0, 3)` such that
-{lit}`f'(2) = 0` form a subspace. We work on all of {lit}`ℝ` and pin the
-derivative at {lit}`2`; both addition and scalar multiplication preserve the
-derivative being zero at a point. -/
+{lit}`f'(2) = b` form a subspace iff {lit}`b = 0`. (We work on all of {lit}`ℝ`.) -/
 
-example : Submodule ℝ (ℝ → ℝ) where
-  carrier := {f | Differentiable ℝ f ∧ deriv f 2 = 0}
-  zero_mem' := ⟨differentiable_const 0, by simp⟩
-  add_mem' := by
-    intro a b ha hb
-    simp at ha hb ⊢
-    constructor
-    · exact ha.1.add hb.1
-    · rw [deriv_add (ha.1 2) (hb.1 2), ha.2, hb.2, add_zero]
-  smul_mem' := by
-    intro a b hb
-    simp at hb ⊢
-    constructor
-    · exact hb.1.const_smul a
-    · rw [deriv_const_smul _ (hb.1 2), hb.2, smul_zero]
+example (b : ℝ) :
+    (∃ U : Submodule ℝ (ℝ → ℝ),
+      (U : Set (ℝ → ℝ)) = {f | Differentiable ℝ f ∧ deriv f 2 = b}) ↔ b = 0 := by
+  constructor
+  · rintro ⟨U, hU⟩
+    -- the zero function lies in the subspace, and its derivative is {lit}`0`
+    have h0 : (0 : ℝ → ℝ) ∈ (U : Set (ℝ → ℝ)) := U.zero_mem
+    rw [hU] at h0
+    have h := h0.2
+    simp at h
+    exact h.symm
+  · rintro rfl
+    refine ⟨{ carrier := {f | Differentiable ℝ f ∧ deriv f 2 = 0}
+              zero_mem' := ⟨differentiable_const 0, by simp⟩
+              add_mem' := ?_
+              smul_mem' := ?_ }, rfl⟩
+    · intro a b ha hb
+      simp at ha hb ⊢
+      constructor
+      · exact ha.1.add hb.1
+      · rw [deriv_add (ha.1 2) (hb.1 2), ha.2, hb.2, add_zero]
+    · intro a b hb
+      simp at hb ⊢
+      constructor
+      · exact hb.1.const_smul a
+      · rw [deriv_const_smul _ (hb.1 2), hb.2, smul_zero]
 
 /-! 1.35(e) Sequences of complex numbers with limit {lit}`0` form a subspace
 of {lit}`ℂ^∞`. In Lean, "sequence" is {lit}`ℕ → ℂ` and "has limit {lit}`0`" is
