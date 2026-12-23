@@ -1,7 +1,6 @@
 module
 
 public import Mathlib.LinearAlgebra.Alternating.Basic
-public import Mathlib.LinearAlgebra.Determinant
 public import Mathlib.LinearAlgebra.Trace
 public import Mathlib.LinearAlgebra.Multilinear.Basic
 public import Mathlib.LinearAlgebra.Multilinear.TensorProduct
@@ -9,10 +8,10 @@ public import Mathlib.LinearAlgebra.Dimension.Finite
 public import Mathlib.LinearAlgebra.FiniteDimensional.Basic
 public import Mathlib.GroupTheory.Perm.Fin
 public import Mathlib.GroupTheory.Perm.Sign
-public import Mathlib.Data.Matrix.Basic
 public import Mathlib.Basic.Real.Basic
 public import Mathlib.Tactic.Linarith
 public import Mathlib.Tactic.Linter.Style
+public import LinearAlgebraDoneRightLean.Section_2A
 public import LinearAlgebraDoneRightLean.Section_2B
 public import LinearAlgebraDoneRightLean.Section_2C
 public import CompanionHelper
@@ -26,39 +25,40 @@ public import CompanionHelper
 namespace LADR.Section_9B
 
 open LADR.Section_2B (IsBasis)
-open Module (Finite finrank)
+open Module (Finite finrank Dual)
+open Equiv (Perm swap)
+
+universe u
 
 variable {F : Type*} [Field F]
   {V : Type*} [AddCommGroup V] [Module F V]
 
-/-! # Alternating Multilinear Forms
+/-! # Multilinear Forms -/
 
-Axler's `V⁽ᵐ⁾` is the space of {lit}`m`-linear forms on {lit}`V`; in mathlib this is
-{name}`MultilinearMap` {lit}`F (fun _ : Fin m => V) F`. The alternating {lit}`m`-linear
-forms `V⁽ᵐ⁾ₐₗₜ` are mathlib's {name}`AlternatingMap`, written
-{lit}`V [⋀^Fin m]→ₗ[F] F`. Throughout, an {lit}`m`-linear form applied to a list
-`v₁, …, vₘ` becomes application to a function {lit}`v : Fin m → V`, and Axler's
-condition "{lit}`vⱼ = vₖ` for some {lit}`j ≠ k`" is {name}`AlternatingMap.map_eq_zero_of_eq`. -/
+/-! 9.24 Definition: {lit}`Vᵐ`. A list {lit}`v₁, …, vₘ` in {lit}`V` is a function
+{lit}`v : Fin m → V`. -/
 
-/-! 9.26 Example: {lit}`m`-linear forms. The type of {lit}`m`-linear forms is
-{name}`MultilinearMap` (9.25). Axler's first example is the product
-{lit}`β(v₁, v₂, v₃, v₄) = α(v₁, v₂) ρ(v₃, v₄)` of two bilinear forms {lit}`α, ρ`,
-which is a {lit}`4`-linear form. We build it from mathlib combinators: the two
-factors act on disjoint pairs of slots, so {lit}`β` is the tensor product
-{name}`MultilinearMap.domCoprod` of {lit}`α` and {lit}`ρ` on {lit}`Fin 2 ⊕ Fin 2`, followed by
-multiplication {name}`LinearMap.mul'` `F F : F ⊗ F → F`, reindexed along
-{name}`finSumFinEquiv` `: Fin 2 ⊕ Fin 2 ≃ Fin 4`. Axler's second example,
-{lit}`β(T₁, …, Tₘ) = tr(T₁ ⋯ Tₘ)` on {lit}`ℒ(V)`, is the trace of the ordered
-product {name}`MultilinearMap.mkPiAlgebraFin` composed with
-{name}`LinearMap.trace`. -/
-open scoped Matrix in
-/-- 9.26: the product `β(v₁,v₂,v₃,v₄) = α(v₁,v₂)·ρ(v₃,v₄)` of two bilinear forms
-is a {lit}`4`-linear form. -/
+/-! 9.25 Definition: {lit}`m`-linear form, {lit}`V⁽ᵐ⁾`, multilinear form. In mathlib
+this is {name}`MultilinearMap` into {lit}`F`: a function on {lit}`Vᵐ` that is linear
+in each slot when the other slots are held fixed. -/
+
+example (m : ℕ) : Type _ := MultilinearMap F (fun _ : Fin m => V) F
+
+/-- {lit}`v ↦ β(u₁, …, uₖ₋₁, v, uₖ₊₁, …, uₘ)` is linear. -/
+example {m : ℕ} (β : MultilinearMap F (fun _ : Fin m => V) F) (u : Fin m → V) (k : Fin m) :
+    IsLinearMap F fun v => β (Function.update u k v) :=
+  ⟨fun v w => β.map_update_add u k v w, fun c v => β.map_update_smul u k c v⟩
+
+example (m : ℕ) : Module F (MultilinearMap F (fun _ : Fin m => V) F) := inferInstance
+
+/-! 9.26 Example: {lit}`m`-linear forms. -/
+
+/-- 9.26, first bullet: {lit}`β(v₁, v₂, v₃, v₄) = α(v₁, v₂) ρ(v₃, v₄)` for
+{lit}`α, ρ ∈ V⁽²⁾`. -/
 noncomputable def prodBilinear (α ρ : MultilinearMap F (fun _ : Fin 2 => V) F) :
     MultilinearMap F (fun _ : Fin 4 => V) F :=
   ((LinearMap.mul' F F).compMultilinearMap (α.domCoprod ρ)).domDomCongr finSumFinEquiv
 
-open scoped Matrix in
 @[simp] theorem prodBilinear_apply (α ρ : MultilinearMap F (fun _ : Fin 2 => V) F)
     (v : Fin 4 → V) : prodBilinear α ρ v = α ![v 0, v 1] * ρ ![v 2, v 3] := by
   rw [prodBilinear, MultilinearMap.domDomCongr_apply, LinearMap.compMultilinearMap_apply,
@@ -67,9 +67,7 @@ open scoped Matrix in
   · congr 1; funext i; fin_cases i <;> rfl
   · congr 1; funext i; fin_cases i <;> rfl
 
-/-- 9.26: the trace of a product `β(T₁, …, Tₘ) = tr(T₁ ⋯ Tₘ)` of operators is an
-{lit}`m`-linear form on {lit}`ℒ(V)` — the ordered algebra product
-{name}`MultilinearMap.mkPiAlgebraFin` followed by {name}`LinearMap.trace`. -/
+/-- 9.26, second bullet: {lit}`β(T₁, …, Tₘ) = tr(T₁ ⋯ Tₘ)` on {lit}`ℒ(V)`. -/
 noncomputable def traceForm (m : ℕ) :
     MultilinearMap F (fun _ : Fin m => Module.End F V) F :=
   (LinearMap.trace F V).compMultilinearMap (MultilinearMap.mkPiAlgebraFin F m (Module.End F V))
@@ -78,294 +76,329 @@ noncomputable def traceForm (m : ℕ) :
     traceForm m T = LinearMap.trace F V (List.ofFn T).prod := by
   simp [traceForm, MultilinearMap.mkPiAlgebraFin_apply]
 
-/-! 9.27 Definition: alternating forms, `V⁽ᵐ⁾ₐₗₜ`
+/-! # Alternating Multilinear Forms -/
 
-An {lit}`m`-linear form is a {name}`MultilinearMap`; it is *alternating* if it
-vanishes whenever two of its inputs are equal, which is exactly the defining
-property of a mathlib {name}`AlternatingMap`. -/
+/-! 9.27 Definition: alternating forms, {lit}`V⁽ᵐ⁾_alt`. An {lit}`m`-linear form is
+alternating if it is {lit}`0` on every list with {lit}`vⱼ = vₖ` for some
+{lit}`j ≠ k`. In mathlib this is {name}`AlternatingMap`, written
+{lit}`V [⋀^Fin m]→ₗ[F] F`. -/
 
-/-- An {lit}`m`-linear form on {lit}`V`. -/
-example (m : ℕ) : Type _ := MultilinearMap F (fun _ : Fin m => V) F
+example {m : ℕ} (α : V [⋀^Fin m]→ₗ[F] F) (v : Fin m → V) {j k : Fin m}
+    (h : v j = v k) (hjk : j ≠ k) : α v = 0 :=
+  α.map_eq_zero_of_eq v h hjk
 
-/-- An alternating {lit}`m`-linear form on {lit}`V`, i.e. {lit}`V⁽ᵐ⁾ₐₗₜ`. -/
-example (m : ℕ) : Type _ := V [⋀^Fin m]→ₗ[F] F
+/-- {lit}`V⁽ᵐ⁾_alt` is a subspace of {lit}`V⁽ᵐ⁾`: it is a vector space, and its
+inclusion into {lit}`V⁽ᵐ⁾` is linear and injective. -/
+example (m : ℕ) : ∃ ι : (V [⋀^Fin m]→ₗ[F] F) →ₗ[F] MultilinearMap F (fun _ : Fin m => V) F,
+    Function.Injective ι ∧ ∀ α v, ι α v = α v :=
+  ⟨AlternatingMap.toMultilinearMapLM, AlternatingMap.coe_multilinearMap_injective,
+    fun _ _ => rfl⟩
 
-example (m : ℕ) : (V [⋀^Fin m]→ₗ[F] F) = AlternatingMap F V F (Fin m) := rfl
-
-/-- The defining property of alternating: {lit}`α(v₁, …, vₘ) = 0` whenever
-{lit}`vⱼ = vₖ` for two distinct slots {lit}`j ≠ k`. -/
-example (m : ℕ) (α : V [⋀^Fin m]→ₗ[F] F) (v : Fin m → V) {i j : Fin m}
-    (h : v i = v j) (hij : i ≠ j) : α v = 0 := α.map_eq_zero_of_eq v h hij
-
-/-- Every alternating form is in particular a multilinear form (an element of
-{lit}`V⁽ᵐ⁾`), via the injective coercion {name}`AlternatingMap.toMultilinearMap`. -/
-example (m : ℕ) (α : V [⋀^Fin m]→ₗ[F] F) : MultilinearMap F (fun _ : Fin m => V) F :=
-  α.toMultilinearMap
-
-/-- {lit}`V⁽ᵐ⁾ₐₗₜ` is a subspace of {lit}`V⁽ᵐ⁾`: mathlib packages it as a module,
-so the zero form, sums, and scalar multiples of alternating forms are again
-alternating. -/
-example (m : ℕ) : Module F (V [⋀^Fin m]→ₗ[F] F) := inferInstance
-
-/-! 9.28 Alternating multilinear forms and linear dependence
-
-If a linearly dependent list is input to an alternating multilinear form, then
-the output is {lit}`0`. In mathlib this is {name}`AlternatingMap.map_linearDependent`
-(the target field {lit}`F` satisfies {name}`NoZeroSMulDivisors`). -/
-
+/-- 9.28 If {lit}`v₁, …, vₘ` is linearly dependent then {lit}`α(v₁, …, vₘ) = 0` for
+every alternating {lit}`α`: some {lit}`vₖ` is a linear combination of
+{lit}`v₁, …, vₖ₋₁` (2.19), and {lit}`α` is {lit}`0` when {lit}`vₖ` is replaced by any
+of those. -/
+@[avoiding AlternatingMap.map_linearDependent]
 theorem map_eq_zero_of_linearDependent {m : ℕ} (α : V [⋀^Fin m]→ₗ[F] F)
-    (v : Fin m → V) (h : ¬ LinearIndependent F v) : α v = 0 :=
-  α.map_linearDependent v h
+    (v : Fin m → V) (h : ¬ LinearIndependent F v) : α v = 0 := by
+  obtain ⟨k, hk, -⟩ := LADR.Section_2A.linearDependence_lemma v h
+  have key : ∀ x ∈ Submodule.span F (v '' {i | i < k}), α (Function.update v k x) = 0 := by
+    intro x hx
+    induction hx using Submodule.span_induction with
+    | mem x hx =>
+      obtain ⟨j, hj, rfl⟩ := hx
+      have hjk : j ≠ k := ne_of_lt hj
+      refine α.map_eq_zero_of_eq _ ?_ hjk
+      rw [Function.update_of_ne hjk, Function.update_self]
+    | zero => exact α.map_update_zero v k
+    | add x y _ _ hx hy => rw [α.map_update_add, hx, hy, add_zero]
+    | smul c x _ hx => rw [α.map_update_smul, hx, smul_zero]
+  rw [← key _ hk, Function.update_eq_self]
 
-/-! 9.29 No nonzero alternating {lit}`m`-linear forms for {lit}`m > dim V`
-
-If {lit}`m > dim V`, then {lit}`0` is the only alternating {lit}`m`-linear form on
-{lit}`V`: any list of {lit}`m` vectors is linearly dependent (2.22), so 9.28
-forces the form to vanish everywhere. -/
-
-theorem eq_zero_of_dim_lt [Finite F V] {m : ℕ} (hm : finrank F V < m)
+/-- 9.29 If {lit}`m > dim V` then {lit}`0` is the only alternating {lit}`m`-linear form
+on {lit}`V`: every list of length {lit}`m` is linearly dependent (2.22). -/
+theorem eq_zero_of_finrank_lt [Finite F V] {m : ℕ} (hm : finrank F V < m)
     (α : V [⋀^Fin m]→ₗ[F] F) : α = 0 := by
   ext v
-  apply α.map_linearDependent v
-  intro hli
-  have hcard : Fintype.card (Fin m) ≤ finrank F V := hli.fintype_card_le_finrank
-  simp only [Fintype.card_fin] at hcard
+  refine map_eq_zero_of_linearDependent α v fun hli => ?_
+  have := hli.fintype_card_le_finrank
+  rw [Fintype.card_fin] at this
   omega
 
 /-! # Alternating Multilinear Forms and Permutations -/
 
-/-! 9.30 Swapping input vectors in an alternating multilinear form
+/-- 9.30 Swapping the vectors in two slots of {lit}`α(v₁, …, vₘ)` multiplies its value
+by {lit}`−1`: put {lit}`vⱼ + vₖ` in both slots and expand. -/
+@[avoiding AlternatingMap.map_swap, AlternatingMap.map_perm]
+theorem map_comp_swap {m : ℕ} (α : V [⋀^Fin m]→ₗ[F] F) (v : Fin m → V)
+    {j k : Fin m} (hjk : j ≠ k) : α (v ∘ swap j k) = -α v := by
+  -- {lit}`g x y` is the list with {lit}`x` in slot {lit}`j` and {lit}`y` in slot {lit}`k`
+  set g : V → V → Fin m → V := fun x y => Function.update (Function.update v j x) k y with hg
+  have hself : ∀ x, α (g x x) = 0 := fun x => by
+    refine α.map_eq_zero_of_eq _ ?_ hjk
+    simp only [hg, Function.update_self, Function.update_of_ne hjk]
+  have haddr : ∀ x y z, α (g x (y + z)) = α (g x y) + α (g x z) := fun x y z =>
+    α.map_update_add _ k y z
+  have haddl : ∀ x y z, α (g (x + y) z) = α (g x z) + α (g y z) := fun x y z => by
+    simp only [hg, Function.update_comm hjk]
+    exact α.map_update_add _ j x y
+  have h1 : g (v j) (v k) = v := by simp only [hg, Function.update_eq_self]
+  have h2 : g (v k) (v j) = v ∘ swap j k := by
+    show Function.update (Function.update v j (v k)) k (v j) = _
+    rw [Equiv.comp_swap_eq_update, Function.update_comm hjk]
+  have h := hself (v j + v k)
+  rw [haddr, haddl, haddl, hself, hself, h1, h2, zero_add, add_zero] at h
+  exact eq_neg_of_add_eq_zero_left h
 
-Swapping the vectors in any two slots of {lit}`α(v₁, …, vₘ)` changes the value of
-{lit}`α` by a factor of {lit}`−1`. In mathlib this is
-{name}`AlternatingMap.map_swap`. -/
+/-! 9.31 Definition: permutation, {lit}`perm m`. In mathlib this is
+{name}`Equiv.Perm` {lit}`(Fin m)`; the list {lit}`(j₁, …, jₘ)` is the function
+{lit}`k ↦ σ k`. -/
 
-theorem map_swap_eq_neg {m : ℕ} (α : V [⋀^Fin m]→ₗ[F] F) (v : Fin m → V)
-    {i j : Fin m} (hij : i ≠ j) :
-    α (v ∘ Equiv.swap i j) = - α v :=
-  α.map_swap (v := v) hij
+/-- {lit}`(2, 3, 4, 5, 1) ∈ perm 5`; with indices starting at {lit}`0` this is
+{lit}`(1, 2, 3, 4, 0)`. -/
+example : ⇑(finRotate 5) = ![1, 2, 3, 4, 0] := by decide
 
-/-! 9.31 Definition: permutation, {lit}`perm m`
+/-- The pairs {lit}`k < ℓ` such that {lit}`k` appears after {lit}`ℓ` in the list
+{lit}`(j₁, …, jₘ)`; the entry {lit}`k` is in position {lit}`σ⁻¹ k`. -/
+def inversions {m : ℕ} (σ : Perm (Fin m)) : Finset (Fin m × Fin m) :=
+  Finset.univ.filter fun p => p.1 < p.2 ∧ σ⁻¹ p.2 < σ⁻¹ p.1
 
-A permutation of {lit}`(1, …, m)` is a rearrangement of the first {lit}`m`
-positive integers. In mathlib, {lit}`perm m` is {name}`Equiv.Perm` {lit}`(Fin m)`:
-a bijection of {lit}`Fin m` with itself. Axler's list {lit}`(j₁, …, jₘ)` is the
-function {lit}`σ : Fin m → Fin m` (which is a bijection). -/
+/-- 9.32 Definition: the sign of a permutation is {lit}`(−1)ᴺ`, where {lit}`N` is the
+number of {name}`inversions`. mathlib's {name}`Equiv.Perm.sign` (valued in
+{lit}`ℤˣ = {1, −1}`) agrees with this. -/
+theorem sign_eq_neg_one_pow {m : ℕ} (σ : Perm (Fin m)) :
+    Perm.sign σ = (-1) ^ (inversions σ).card := by
+  rw [← Perm.sign_inv, Perm.sign_eq_prod_prod_Ioi, ← Finset.prod_const, inversions,
+    Finset.prod_filter, ← Finset.univ_product_univ, Finset.prod_product]
+  refine Finset.prod_congr rfl fun k _ => ?_
+  rw [← Finset.prod_subset (Finset.subset_univ (Finset.Ioi k))]
+  · refine Finset.prod_congr rfl fun l hl => ?_
+    have hkl := Finset.mem_Ioi.mp hl
+    have hne : σ⁻¹ k ≠ σ⁻¹ l := fun h => hkl.ne (σ⁻¹.injective h)
+    rcases lt_or_gt_of_ne hne with h | h
+    · rw [ite_eq_left h, ite_eq_right fun h' => h.asymm h'.2]
+    · rw [ite_eq_right h.asymm, ite_eq_left ⟨hkl, h⟩]
+  · intro l _ hl
+    simp [show ¬ k < l from fun h => hl (Finset.mem_Ioi.mpr h)]
 
-example (m : ℕ) : Type _ := Equiv.Perm (Fin m)
+/-! 9.33 Example: signs. -/
 
-/-- For example, {lit}`(2, 3, 4, 5, 1) ∈ perm 5`: the rotation
-{name}`finRotate` {lit}`5` sends each entry to the next one (and {lit}`5 ↦ 1`). -/
-example : Equiv.Perm (Fin 5) := finRotate 5
+/-- {lit}`(1, …, m)` has sign {lit}`1`. -/
+example (m : ℕ) : Perm.sign (1 : Perm (Fin m)) = 1 := Perm.sign_one
 
-/-! 9.32 Definition: sign of a permutation
+/-- {lit}`(2, 1, 3, 4)` has sign {lit}`−1`, its only inversion being {lit}`(1, 2)`. -/
+example : inversions (swap (0 : Fin 4) 1) = {(0, 1)} ∧ Perm.sign (swap (0 : Fin 4) 1) = -1 := by
+  decide
 
-The sign of a permutation is {lit}`(−1)ᴺ`, where {lit}`N` counts the inversions
-(pairs out of their natural order). Equivalently, it is {lit}`1` for an even and
-{lit}`−1` for an odd number of transpositions. mathlib's
-{name}`Equiv.Perm.sign` is exactly this, valued in {lit}`ℤˣ`. -/
-
-example (m : ℕ) (σ : Equiv.Perm (Fin m)) : ℤˣ := Equiv.Perm.sign σ
-
-/-! 9.33 Example: signs -/
-
-/-- The identity permutation {lit}`(1, …, m)` has sign {lit}`1`. -/
-example (m : ℕ) : Equiv.Perm.sign (1 : Equiv.Perm (Fin m)) = 1 :=
-  Equiv.Perm.sign_one
-
-/-- The permutation {lit}`(2, 1, 3, 4)` — the transposition of the first two
-entries — has sign {lit}`−1`. -/
-example : Equiv.Perm.sign (Equiv.swap (0 : Fin 4) 1) = -1 :=
-  Equiv.Perm.sign_swap (by decide)
-
-/-- The permutation {lit}`(2, 3, …, m, 1)` — the rotation {name}`finRotate`
-{lit}`m` — has sign {lit}`(−1)ᵐ⁻¹`. Here {lit}`m = n + 1`. -/
-example (n : ℕ) : Equiv.Perm.sign (finRotate (n + 1)) = (-1) ^ n :=
+/-- {lit}`(2, 3, …, m, 1)` has sign {lit}`(−1)ᵐ⁻¹`; here {lit}`m = n + 1`. -/
+example (n : ℕ) : Perm.sign (finRotate (n + 1)) = (-1) ^ n :=
   (sign_finRotate (n + 1)).trans (by simp)
 
-/-! 9.34 Swapping two entries in a permutation
+/-- 9.34 Swapping two entries in a permutation multiplies its sign by {lit}`−1`. We use
+that mathlib's {name}`Equiv.Perm.sign` is multiplicative, in place of Axler's count of
+the pairs that change order. -/
+theorem sign_mul_swap {m : ℕ} (σ : Perm (Fin m)) {j k : Fin m} (hjk : j ≠ k) :
+    Perm.sign (σ * swap j k) = -Perm.sign σ := by
+  rw [Perm.sign_mul, Perm.sign_swap hjk, mul_neg_one]
 
-Swapping two entries in a permutation multiplies its sign by {lit}`−1`. In terms
-of {name}`Equiv.Perm.sign` (which is multiplicative, {name}`Equiv.Perm.sign_mul`,
-with {name}`Equiv.Perm.sign_swap` giving {lit}`−1` for a transposition): -/
+/-- 9.35 {lit}`α(v_{j₁}, …, v_{jₘ}) = (sign(j₁, …, jₘ)) α(v₁, …, vₘ)`: build the
+permutation by swaps, each of which changes both sides by a factor of {lit}`−1`
+(9.30, 9.34). -/
+@[avoiding AlternatingMap.map_perm]
+theorem map_comp_perm {m : ℕ} (α : V [⋀^Fin m]→ₗ[F] F) (v : Fin m → V) (σ : Perm (Fin m)) :
+    α (v ∘ σ) = Perm.sign σ • α v := by
+  induction σ using Perm.swap_induction_on' with
+  | one => rw [Perm.sign_one, one_smul, Perm.coe_one, Function.comp_id]
+  | mul_swap σ j k hjk ih =>
+    rw [Perm.coe_mul, ← Function.comp_assoc, map_comp_swap α _ hjk, ih, sign_mul_swap σ hjk,
+      Units.neg_smul]
 
-theorem sign_mul_swap {m : ℕ} (σ : Equiv.Perm (Fin m)) {i j : Fin m} (hij : i ≠ j) :
-    Equiv.Perm.sign (σ * Equiv.swap i j) = - Equiv.Perm.sign σ := by
-  rw [Equiv.Perm.sign_mul, Equiv.Perm.sign_swap hij, mul_neg_one]
+/-- 9.36 Formula for {lit}`(dim V)`-linear alternating forms. If
+{lit}`vₖ = b₁,ₖe₁ + ⋯ + bₙ,ₖeₙ` for each {lit}`k`, then
+{lit}`α(v₁, …, vₙ) = α(e₁, …, eₙ) ∑ (sign(j₁, …, jₙ)) b_{j₁,1} ⋯ b_{jₙ,n}`, the sum
+running over {lit}`(j₁, …, jₙ) ∈ perm n`. (Axler takes {lit}`e₁, …, eₙ` to be a basis,
+which guarantees that such {lit}`bⱼ,ₖ` exist.) -/
+@[avoiding AlternatingMap.eq_smul_basis_det, AlternatingMap.map_perm]
+theorem alternating_formula {n : ℕ} (α : V [⋀^Fin n]→ₗ[F] F) (e v : Fin n → V)
+    (b : Matrix (Fin n) (Fin n) F) (hb : ∀ k, v k = ∑ j, b j k • e j) :
+    α v = α e * ∑ σ : Perm (Fin n), Perm.sign σ • ∏ k, b (σ k) k := by
+  -- expand every slot, giving a sum over all functions {lit}`k ↦ jₖ`
+  have hexp : α v = ∑ r : Fin n → Fin n, (∏ k, b (r k) k) * α (e ∘ r) := by
+    rw [show v = fun k => ∑ j, b j k • e j from funext hb, ← AlternatingMap.coe_multilinearMap,
+      MultilinearMap.map_sum]
+    refine Finset.sum_congr rfl fun r _ => ?_
+    rw [MultilinearMap.map_smul_univ, smul_eq_mul]
+    rfl
+  rw [hexp, Finset.mul_sum]
+  symm
+  -- only the permutations contribute
+  refine Finset.sum_of_injOn (fun σ : Perm (Fin n) => ⇑σ) (DFunLike.coe_injective.injOn)
+    (fun _ _ => Finset.mem_coe.mpr (Finset.mem_univ _)) (fun r _ hr => ?_) fun σ _ => ?_
+  · have hninj : ¬ Function.Injective r := fun hinj =>
+      hr ⟨Equiv.ofBijective r (Finite.injective_iff_bijective.mp hinj),
+        Finset.mem_coe.mpr (Finset.mem_univ _), rfl⟩
+    obtain ⟨j, k, hrjk, hjk⟩ := Function.not_injective_iff.mp hninj
+    rw [α.map_eq_zero_of_eq (e ∘ r) (congrArg e hrjk) hjk, mul_zero]
+  · rw [map_comp_perm, mul_smul_comm, mul_smul_comm, mul_comm]
 
-/-! 9.35 Permutations and alternating multilinear forms
+/-- 9.38 For {lit}`φ₁, …, φₙ ∈ V'`, the alternating {lit}`n`-linear form
+{lit}`α(v₁, …, vₙ) = ∑ (sign(j₁, …, jₙ)) φ_{j₁}(v₁) ⋯ φ_{jₙ}(vₙ)`. It is alternating
+because, when {lit}`vⱼ = vₖ`, the terms of two permutations that differ by the swap of
+entries {lit}`j` and {lit}`k` cancel. -/
+def dualForm {n : ℕ} (φ : Fin n → Dual F V) : V [⋀^Fin n]→ₗ[F] F :=
+  { ∑ σ : Perm (Fin n), Perm.sign σ •
+      (MultilinearMap.mkPiAlgebra F (Fin n) F).compLinearMap fun k => φ (σ k) with
+    map_eq_zero_of_eq' := by
+      intro v j k hv hjk
+      simp only [MultilinearMap.toFun_eq_coe, sum_apply,
+        smul_apply, MultilinearMap.compLinearMap_apply,
+        MultilinearMap.mkPiAlgebra_apply]
+      refine Finset.sum_involution (fun σ _ => σ * swap j k) (fun σ _ => ?_) (fun σ _ _ h => ?_)
+        (fun _ _ => Finset.mem_univ _) (fun σ _ => ?_)
+      · have : ∏ i, φ ((σ * swap j k) i) (v i) = ∏ i, φ (σ i) (v i) := by
+          refine Fintype.prod_equiv (swap j k) _ _ fun i => ?_
+          have hvi : v (swap j k i) = v i := by
+            rcases eq_or_ne i j with rfl | hij
+            · rw [Equiv.swap_apply_left, hv]
+            rcases eq_or_ne i k with rfl | hik
+            · rw [Equiv.swap_apply_right, hv]
+            · rw [Equiv.swap_apply_of_ne_of_ne hij hik]
+          rw [Perm.mul_apply, hvi]
+        rw [this, sign_mul_swap σ hjk, Units.neg_smul, add_neg_cancel]
+      · exact hjk (Equiv.swap_eq_one_iff.mp (mul_eq_left.mp h))
+      · rw [mul_assoc, Equiv.swap_mul_self, mul_one] }
 
-For {lit}`α ∈ V⁽ᵐ⁾ₐₗₜ`,
-{lit}`α(v_{j₁}, …, v_{jₘ}) = (sign(j₁, …, jₘ)) α(v₁, …, vₘ)`. In mathlib this is
-{name}`AlternatingMap.map_perm`: reindexing the inputs by {lit}`σ` scales the
-value by {lit}`sign σ`. -/
+theorem dualForm_apply {n : ℕ} (φ : Fin n → Dual F V) (v : Fin n → V) :
+    dualForm φ v = ∑ σ : Perm (Fin n), Perm.sign σ • ∏ k, φ (σ k) (v k) := by
+  show (∑ σ : Perm (Fin n), Perm.sign σ •
+      (MultilinearMap.mkPiAlgebra F (Fin n) F).compLinearMap fun k => φ (σ k)) v = _
+  simp only [sum_apply, smul_apply,
+    MultilinearMap.compLinearMap_apply, MultilinearMap.mkPiAlgebra_apply]
 
-theorem map_perm_eq_sign_smul {m : ℕ} (α : V [⋀^Fin m]→ₗ[F] F) (v : Fin m → V)
-    (σ : Equiv.Perm (Fin m)) :
-    α (v ∘ σ) = Equiv.Perm.sign σ • α v :=
-  α.map_perm v σ
+/-- If {lit}`φⱼ(eₖ)` is {lit}`1` for {lit}`j = k` and {lit}`0` otherwise, then the form
+9.38 has {lit}`α(e₁, …, eₙ) = 1`: only the identity permutation contributes. -/
+theorem dualForm_apply_self {n : ℕ} (φ : Fin n → Dual F V) (e : Fin n → V)
+    (h : ∀ j k, φ j (e k) = if j = k then 1 else 0) : dualForm φ e = 1 := by
+  rw [dualForm_apply, Finset.sum_eq_single 1]
+  · simp [h]
+  · intro σ _ hσ
+    obtain ⟨k, hk⟩ : ∃ k, σ k ≠ k := by
+      by_contra! hall
+      exact hσ (Equiv.ext hall)
+    rw [Finset.prod_eq_zero (Finset.mem_univ k) (by rw [h, ite_eq_right hk]), smul_zero]
+  · exact fun h => absurd (Finset.mem_univ _) h
 
-/-! 9.36 Formula for {lit}`(dim V)`-linear alternating forms on {lit}`V`
+/-- A nonzero alternating {lit}`(dim V)`-linear form exists: 9.38 for the dual basis. -/
+theorem exists_alternating_ne_zero [Finite F V] {n : ℕ} (hn : n = finrank F V) :
+    ∃ α : V [⋀^Fin n]→ₗ[F] F, α ≠ 0 := by
+  subst hn
+  let e := Module.finBasis F V
+  refine ⟨dualForm e.coord, fun h => one_ne_zero (α := F) ?_⟩
+  rw [← dualForm_apply_self e.coord e fun j k => ?_, h, zero_apply]
+  rw [Module.Basis.coord_apply, Module.Basis.repr_self, Finsupp.single_apply]
+  exact if_congr eq_comm rfl rfl
 
-Let {lit}`n = dim V` with basis {lit}`e₁, …, eₙ`. Writing {lit}`vₖ = ∑ⱼ bⱼ,ₖ eⱼ`
-(so {lit}`bⱼ,ₖ = eⱼ'(vₖ)` are the basis coordinates), every alternating
-{lit}`n`-linear form {lit}`α` satisfies
-{lit}`α(v₁, …, vₙ) = α(e₁, …, eₙ) · ∑_{σ ∈ perm n} sign(σ) b_{σ1,1} ⋯ b_{σn,n}`.
+/-- 9.39 Let {lit}`n = dim V` and let {lit}`α` be a nonzero alternating {lit}`n`-linear
+form. Then {lit}`α(e₁, …, eₙ) ≠ 0` iff {lit}`e₁, …, eₙ` is linearly independent. If the
+list is independent it is a basis (2.38), so {lit}`α(e₁, …, eₙ) = 0` would give
+{lit}`α = 0` by 9.36. -/
+@[avoiding AlternatingMap.map_basis_ne_zero_iff, AlternatingMap.map_linearDependent]
+theorem map_ne_zero_iff_linearIndependent [Finite F V] {n : ℕ} (hn : n = finrank F V)
+    (α : V [⋀^Fin n]→ₗ[F] F) (hα : α ≠ 0) (e : Fin n → V) :
+    α e ≠ 0 ↔ LinearIndependent F e := by
+  refine ⟨fun h => by_contra fun hdep => h (map_eq_zero_of_linearDependent α e hdep),
+    fun hli h0 => hα ?_⟩
+  have he := LADR.Section_2C.isBasis_of_linearIndependent_of_card_eq e hli hn
+  ext v
+  rw [alternating_formula α e v (fun j k => he.toModuleBasis.repr (v k) j) fun k => ?_, h0,
+    zero_mul, zero_apply]
+  conv_lhs => rw [← he.toModuleBasis.sum_repr (v k)]
+  simp only [IsBasis.toModuleBasis_apply]
 
-mathlib packages the permutation sum as the determinant {name}`Module.Basis.det`
-of the coordinate matrix ({name}`Module.Basis.det_apply` and
-{name}`Matrix.det_apply`), and the whole statement is
-{name}`AlternatingMap.eq_smul_basis_det`: {lit}`α = α(e) • e.det`. -/
+/-- The first part of the proof of 9.37: if {lit}`α ≠ 0`, every alternating
+{lit}`(dim V)`-linear form {lit}`α'` is a scalar multiple of {lit}`α`. -/
+@[avoiding AlternatingMap.eq_smul_basis_det]
+theorem exists_eq_smul [Finite F V] {n : ℕ} (hn : n = finrank F V)
+    (α α' : V [⋀^Fin n]→ₗ[F] F) (hα : α ≠ 0) : ∃ c : F, α' = c • α := by
+  obtain ⟨e, he0⟩ : ∃ e, α e ≠ 0 := by
+    by_contra! h
+    exact hα (AlternatingMap.ext h)
+  have he := LADR.Section_2C.isBasis_of_linearIndependent_of_card_eq e
+    ((map_ne_zero_iff_linearIndependent hn α hα e).mp he0) hn
+  refine ⟨α' e / α e, AlternatingMap.ext fun v => ?_⟩
+  have hv : ∀ k, v k = ∑ j, he.toModuleBasis.repr (v k) j • e j := fun k => by
+    conv_lhs => rw [← he.toModuleBasis.sum_repr (v k)]
+    simp only [IsBasis.toModuleBasis_apply]
+  rw [smul_apply, smul_eq_mul,
+    alternating_formula α' e v (fun j k => he.toModuleBasis.repr (v k) j) hv,
+    alternating_formula α e v (fun j k => he.toModuleBasis.repr (v k) j) hv, ← mul_assoc,
+    div_mul_cancel₀ _ he0]
 
-theorem alternating_formula {n : ℕ} (e : Fin n → V) (he : IsBasis F e)
-    (α : V [⋀^Fin n]→ₗ[F] F) (v : Fin n → V) :
-    α v =
-      α e •
-        ∑ σ : Equiv.Perm (Fin n),
-          Equiv.Perm.sign σ • ∏ k, he.toModuleBasis.repr (v k) (σ k) := by
-  set b := he.toModuleBasis with hb
-  -- {lit}`⇑b = e`, so {lit}`α ⇑b = α e`.
-  have hbe : (⇑b : Fin n → V) = e := funext fun k => he.toModuleBasis_apply k
-  -- Axler's formula is {name}`AlternatingMap.eq_smul_basis_det` expanded via the
-  -- Leibniz formula for {name}`Module.Basis.det`.
-  have hexp : b.det v = ∑ σ : Equiv.Perm (Fin n),
-      Equiv.Perm.sign σ • ∏ k, b.repr (v k) (σ k) := by
-    simp only [Module.Basis.det_apply, Matrix.det_apply, Module.Basis.toMatrix_apply]
-  have happ := DFunLike.congr_fun (AlternatingMap.eq_smul_basis_det (e := b) α) v
-  rw [smul_apply] at happ
-  rw [happ, hbe, hexp]
-
-/-! 9.37 `dim V⁽ᵈⁱᵐ ⱽ⁾ₐₗₜ = 1`
-
-The vector space of alternating {lit}`(dim V)`-linear forms on {lit}`V` has dimension
-one. By 9.36 every such form is a scalar multiple of {name}`Module.Basis.det`,
-which is nonzero ({name}`Module.Basis.det_ne_zero`); hence {lit}`{e.det}` is a
-basis of a one-dimensional space. -/
-
+/-- 9.37 {lit}`dim V⁽ᵈⁱᵐ ⱽ⁾_alt = 1`. -/
 theorem finrank_alternating_eq_one [Finite F V] :
     finrank F (V [⋀^Fin (finrank F V)]→ₗ[F] F) = 1 := by
-  classical
-  let b : Module.Basis (Fin (finrank F V)) F V := Module.finBasis F V
-  refine finrank_eq_one b.det b.det_ne_zero (fun α => ⟨α b, ?_⟩)
-  exact (AlternatingMap.eq_smul_basis_det (e := b) α).symm
-
-/-! 9.38 A nonzero alternating {lit}`n`-linear form exists
-
-Axler constructs a nonzero alternating {lit}`n`-form directly from the dual basis
-(formula 9.38), used above to rule out {lit}`dim V⁽ⁿ⁾ₐₗₜ = 0`. mathlib's
-{name}`Module.Basis.det` *is* that form: it is alternating, and 9.38 evaluated at
-{lit}`vₖ = eₖ` gives {lit}`α(e₁, …, eₙ) = 1`, which is
-{name}`Module.Basis.det_self`. -/
-
-example {n : ℕ} (e : Fin n → V) (he : IsBasis F e) :
-    he.toModuleBasis.det he.toModuleBasis = 1 :=
-  he.toModuleBasis.det_self
-
-/-! 9.39 Alternating {lit}`(dim V)`-linear forms and linear independence
-
-Let {lit}`n = dim V` and let {lit}`α` be a *nonzero* alternating {lit}`n`-linear form.
-Then {lit}`α(e₁, …, eₙ) ≠ 0` if and only if {lit}`e₁, …, eₙ` is linearly
-independent. (The forward direction is 9.28; the reverse uses that a linearly
-independent list of length {lit}`n = dim V` is a basis (2.38), and that a nonzero
-alternating form is nonzero on any basis, {name}`AlternatingMap.map_basis_ne_zero_iff`.) -/
-
-theorem apply_basis_ne_zero_iff_linearIndependent [Finite F V]
-    (e : Fin (finrank F V) → V) (α : V [⋀^Fin (finrank F V)]→ₗ[F] F) (hα : α ≠ 0) :
-    α e ≠ 0 ↔ LinearIndependent F e := by
-  constructor
-  · -- If {lit}`α(e) ≠ 0`, then {lit}`e` is linearly independent (else 9.28 gives
-    -- {lit}`α(e) = 0`).
-    intro he
-    by_contra hdep
-    exact he (α.map_linearDependent e hdep)
-  · -- If {lit}`e` is linearly independent of length {lit}`dim V`, it is a basis,
-    -- and a nonzero alternating form is nonzero on a basis.
-    intro hli
-    have hb : IsBasis F e :=
-      LADR.Section_2C.isBasis_of_linearIndependent_of_card_eq e hli rfl
-    have hbe : (⇑hb.toModuleBasis : Fin (finrank F V) → V) = e :=
-      funext fun k => hb.toModuleBasis_apply k
-    have := (AlternatingMap.map_basis_ne_zero_iff hb.toModuleBasis α).mpr hα
-    rwa [hbe] at this
-
-/-- 9.40 Definition: {lit}`α_T`. For {lit}`α` an alternating {lit}`m`-linear form
-and {lit}`T ∈ ℒ(V)`, Axler defines {lit}`α_T(v₁, …, vₘ) = α(Tv₁, …, Tvₘ)`, the
-precomposition of {lit}`α` with {lit}`T` in every slot — mathlib's
-{name}`AlternatingMap.compLinearMap`. -/
-def altCompOp {m : ℕ} (α : V [⋀^Fin m]→ₗ[F] F) (T : V →ₗ[F] V) : V [⋀^Fin m]→ₗ[F] F :=
-  α.compLinearMap T
-
-theorem altCompOp_apply {m : ℕ} (α : V [⋀^Fin m]→ₗ[F] F) (T : V →ₗ[F] V) (v : Fin m → V) :
-    altCompOp α T v = α (fun i => T (v i)) :=
-  rfl
-
-/-! 9.41 Definition: determinant of an operator, {lit}`det T`. Axler defines
-{lit}`det T` as the unique scalar with {lit}`α_T = (det T) · α` for every alternating
-{lit}`(dim V)`-form {lit}`α` (well-defined because {lit}`dim V⁽ⁿ⁾ₐₗₜ = 1`, 9.37,
-so any two top alternating forms are proportional). This companion uses mathlib's
-{name}`LinearMap.det` throughout Section 9C, where its determinant properties
-(9.42–9.61) are developed. -/
+  obtain ⟨α, hα⟩ := exists_alternating_ne_zero (F := F) (V := V) rfl
+  exact finrank_eq_one α hα fun α' =>
+    (exists_eq_smul rfl α α' hα).imp fun _ h => h.symm
 
 /-! # Exercises 9B -/
 
-/-- 9B.1 {lit}`dim V⁽ᵐ⁾ = (dim V)ᵐ`: the space of {lit}`m`-linear forms on an
-{lit}`n`-dimensional space has dimension {lit}`nᵐ`. -/
+/-- 9B.1 {lit}`dim V⁽ᵐ⁾ = (dim V)ᵐ`. -/
 theorem exercise_9B_1 [Finite F V] (m : ℕ) :
-    finrank F (MultilinearMap F (fun _ : Fin m => V) F) = (finrank F V) ^ m := by
+    finrank F (MultilinearMap F (fun _ : Fin m => V) F) = finrank F V ^ m := by
   sorry
 
-/-- 9B.2 For {lit}`n ≥ 3`, the map {lit}`α` on {lit}`Fⁿ × Fⁿ × Fⁿ` given by
-{lit}`x₁y₂z₃ − x₂y₁z₃ − x₃y₂z₁ − x₁y₃z₂ + x₃y₁z₂ + x₂y₃z₁` is an alternating
-3-linear form. (Indices are 0-based here.) -/
-theorem exercise_9B_2 {n : ℕ} [NeZero n] (hn : 3 ≤ n) :
-    ∃ α : (Fin n → F) [⋀^Fin 3]→ₗ[F] F,
-      ∀ x y z : Fin n → F,
+/-- 9B.2 For {lit}`n ≥ 3` (written {lit}`n + 3` here), the function
+{lit}`α(x, y, z) = x₁y₂z₃ − x₂y₁z₃ − x₃y₂z₁ − x₁y₃z₂ + x₃y₁z₂ + x₂y₃z₁` is an
+alternating {lit}`3`-linear form on {lit}`Fⁿ`. -/
+theorem exercise_9B_2 (n : ℕ) :
+    ∃ α : (Fin (n + 3) → F) [⋀^Fin 3]→ₗ[F] F,
+      ∀ x y z : Fin (n + 3) → F,
         α ![x, y, z] =
           x 0 * y 1 * z 2 - x 1 * y 0 * z 2 - x 2 * y 1 * z 0
             - x 0 * y 2 * z 1 + x 2 * y 0 * z 1 + x 1 * y 2 * z 0 := by
   sorry
 
-/-- 9B.3 If an {lit}`m`-linear form vanishes whenever two *adjacent* inputs are equal
-({lit}`vⱼ = vⱼ₊₁`), then it is alternating (vanishes whenever any two inputs are
-equal). -/
+/-- 9B.3 If an {lit}`m`-linear form is {lit}`0` on every list with {lit}`vⱼ = vⱼ₊₁` for
+some {lit}`j`, then it is alternating. -/
 theorem exercise_9B_3 {m : ℕ} (α : MultilinearMap F (fun _ : Fin m => V) F)
     (h : ∀ (v : Fin m → V) (j k : Fin m), (k : ℕ) = (j : ℕ) + 1 → v j = v k → α v = 0) :
-    ∀ (v : Fin m → V) (i j : Fin m), v i = v j → i ≠ j → α v = 0 := by
+    ∀ (v : Fin m → V) (j k : Fin m), v j = v k → j ≠ k → α v = 0 := by
   sorry
 
-/-- 9B.4 Prove or give a counterexample: for {lit}`α ∈ V⁽⁴⁾ₐₗₜ`, the zero set
-{lit}`{(v₁, v₂, v₃, v₄) : α(v₁, v₂, v₃, v₄) = 0}` is a subspace of {lit}`V⁴`. This
-is *false*; we exhibit an {lit}`α` on {lit}`ℝ⁴` and two {lit}`4`-tuples in the zero set
-whose sum is not, so the zero set is not closed under addition. -/
-theorem exercise_9B_4 :
-    ∃ (α : (Fin 4 → ℝ) [⋀^Fin 4]→ₗ[ℝ] ℝ) (a b : Fin 4 → (Fin 4 → ℝ)),
-      α a = 0 ∧ α b = 0 ∧ α (a + b) ≠ 0 := by
+/-- 9B.4 Prove or give a counterexample: if {lit}`α ∈ V⁽⁴⁾_alt`, then
+{lit}`{(v₁, v₂, v₃, v₄) ∈ V⁴ : α(v₁, v₂, v₃, v₄) = 0}` is a subspace of {lit}`V⁴`. -/
+def exercise_9B_4 (K : Type u) [Field K] :
+    Decidable (∀ (E : Type u) [AddCommGroup E] [Module K E] [Finite K E]
+      (α : E [⋀^Fin 4]→ₗ[K] K),
+      ∃ U : Submodule K (Fin 4 → E), (U : Set (Fin 4 → E)) = {v | α v = 0}) := by
   sorry
 
-/-- 9B.5 If {lit}`β` is an {lit}`m`-linear form, then
-{lit}`α(v₁, …, vₘ) = ∑_{σ ∈ perm m} sign(σ) β(v_{σ1}, …, v_{σm})` is an
-*alternating* {lit}`m`-linear form. -/
+/-- 9B.5 For an {lit}`m`-linear form {lit}`β`, the {lit}`m`-linear form
+{lit}`α(v₁, …, vₘ) = ∑ (sign(j₁, …, jₘ)) β(v_{j₁}, …, v_{jₘ})` is alternating. -/
+@[avoiding MultilinearMap.alternatization]
 theorem exercise_9B_5 {m : ℕ} (β : MultilinearMap F (fun _ : Fin m => V) F) :
     ∃ α : V [⋀^Fin m]→ₗ[F] F,
-      ∀ v : Fin m → V,
-        α v = ∑ σ : Equiv.Perm (Fin m), Equiv.Perm.sign σ • β (v ∘ σ) := by
+      ∀ v : Fin m → V, α v = ∑ σ : Perm (Fin m), Perm.sign σ • β (v ∘ σ) := by
   sorry
 
-/-- 9B.6 If {lit}`β` is an {lit}`m`-linear form, then
-{lit}`α(v₁, …, vₘ) = ∑_{σ ∈ perm m} β(v_{σ1}, …, v_{σm})` is *symmetric*:
-{lit}`α(v_{k₁}, …, v_{kₘ}) = α(v₁, …, vₘ)` for every permutation {lit}`(k₁, …, kₘ)`. -/
+/-- 9B.6 For an {lit}`m`-linear form {lit}`β`, the {lit}`m`-linear form
+{lit}`α(v₁, …, vₘ) = ∑ β(v_{j₁}, …, v_{jₘ})` satisfies
+{lit}`α(v_{k₁}, …, v_{kₘ}) = α(v₁, …, vₘ)` for all {lit}`(k₁, …, kₘ) ∈ perm m`. -/
 theorem exercise_9B_6 {m : ℕ} (β : MultilinearMap F (fun _ : Fin m => V) F) :
     ∃ α : MultilinearMap F (fun _ : Fin m => V) F,
-      (∀ v : Fin m → V, α v = ∑ σ : Equiv.Perm (Fin m), β (v ∘ σ)) ∧
-      ∀ (v : Fin m → V) (τ : Equiv.Perm (Fin m)), α (v ∘ τ) = α v := by
+      (∀ v : Fin m → V, α v = ∑ σ : Perm (Fin m), β (v ∘ σ)) ∧
+      ∀ (v : Fin m → V) (τ : Perm (Fin m)), α (v ∘ τ) = α v := by
   sorry
 
-/-- 9B.7 A nonzero alternating 2-linear form {lit}`α` on {lit}`ℝ³` and a linearly
-independent list {lit}`v₁, v₂` in {lit}`ℝ³` with {lit}`α(v₁, v₂) = 0`. This shows
-9.39 can fail without the hypothesis {lit}`n = dim V` (here {lit}`2 < 3`). -/
-theorem exercise_9B_7 :
-    ∃ (α : (Fin 3 → ℝ) [⋀^Fin 2]→ₗ[ℝ] ℝ) (v : Fin 2 → (Fin 3 → ℝ)),
-      α ≠ 0 ∧ LinearIndependent ℝ v ∧ α v = 0 := by
+/-- 9B.7: the alternating {lit}`2`-linear form on {lit}`ℝ³` to be found. -/
+def α_9B_7 : (Fin 3 → ℝ) [⋀^Fin 2]→ₗ[ℝ] ℝ := sorry
+
+/-- 9B.7: the list {lit}`v₁, v₂` in {lit}`ℝ³` to be found. -/
+def v_9B_7 : Fin 2 → (Fin 3 → ℝ) := sorry
+
+/-- 9B.7 9.39 can fail without the hypothesis {lit}`n = dim V`. -/
+theorem exercise_9B_7 : α_9B_7 ≠ 0 ∧ LinearIndependent ℝ v_9B_7 ∧ α_9B_7 v_9B_7 = 0 := by
   sorry
 
 end LADR.Section_9B
