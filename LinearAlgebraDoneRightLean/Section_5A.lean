@@ -60,7 +60,7 @@ variable {F : Type*} [Field F]
 
 A linear map from a vector space to itself is called an *operator*;
 Axler writes {lit}`ℒ(V) = ℒ(V, V)`. In Lean an operator is simply
-{lit}`T : V →ₗ[F] V`; mathlib's {name}`Module.End` is a synomym
+{lit}`T : V →ₗ[F] V`; mathlib's {name}`Module.End` is a synonym
 for linear endomorphisms. -/
 
 example : Module.End F V = (V →ₗ[F] V) := rfl
@@ -130,11 +130,11 @@ theorem span_singleton_invariant_iff (T : V →ₗ[F] V) {v : V} :
   · intro h
     have hTv : T v ∈ Submodule.span F {v} :=
       h v (Submodule.mem_span_singleton_self v)
-    obtain ⟨lam, hlam⟩ := Submodule.mem_span_singleton.mp hTv
-    exact ⟨lam, hlam.symm⟩
-  · rintro ⟨lam, hlam⟩ u hu
+    obtain ⟨lam, hγ⟩ := Submodule.mem_span_singleton.mp hTv
+    exact ⟨lam, hγ.symm⟩
+  · rintro ⟨lam, hγ⟩ u hu
     obtain ⟨a, rfl⟩ := Submodule.mem_span_singleton.mp hu
-    rw [map_smul, hlam, smul_smul]
+    rw [map_smul, hγ, smul_smul]
     exact Submodule.mem_span_singleton.mpr ⟨a * lam, rfl⟩
 
 /-! 5.5 Definition: eigenvalue.
@@ -327,9 +327,10 @@ since the surviving coefficients carry nonzero factors {lit}`λᵢ − λₘ` th
 vanish, and then {lit}`cₘvₘ = 0` forces {lit}`cₘ = 0` as well.
 (mathlib's own version is {name}`Module.End.eigenvectors_linearIndependent'`.) -/
 
+@[avoiding Module.End.eigenvectors_linearIndependent, Module.End.eigenvectors_linearIndependent']
 theorem eigenvectors_linearIndependent (T : V →ₗ[F] V) {m : ℕ}
-    (lam : Fin m → F) (hlam : Function.Injective lam) (v : Fin m → V)
-    (hv : ∀ k, HasEigenvector T (lam k) (v k)) :
+    (γ : Fin m → F) (hγ : Function.Injective γ) (v : Fin m → V)
+    (hv : ∀ k, HasEigenvector T (γ k) (v k)) :
     LinearIndependent F v := by
   induction m with
   | zero =>
@@ -339,15 +340,15 @@ theorem eigenvectors_linearIndependent (T : V →ₗ[F] V) {m : ℕ}
     -- Work with the linear-combination characterization of independence.
     rw [Fintype.linearIndependent_iff]
     intro c hc
-    set μ := lam (Fin.last m) with hμ
+    set μ := γ (Fin.last m) with hμ
     -- Apply {lit}`T − μI` to the dependence {lit}`∑ cᵢ vᵢ = 0`. On each
     -- eigenvector it acts as multiplication by {lit}`λᵢ − μ`.
     have key : ∀ i, (T - μ • (LinearMap.id : V →ₗ[F] V)) (v i) =
-        (lam i - μ) • v i := by
+        (γ i - μ) • v i := by
       intro i
       simp only [LinearMap.sub_apply, LinearMap.smul_apply, LinearMap.id_apply]
       rw [Module.End.mem_eigenspace_iff.mp (hv i).1, sub_smul]
-    have hD : ∑ i, c i • ((lam i - μ) • v i) = 0 := by
+    have hD : ∑ i, c i • ((γ i - μ) • v i) = 0 := by
       have h : (T - μ • (LinearMap.id : V →ₗ[F] V)) (∑ i, c i • v i) = 0 := by
         rw [hc, map_zero]
       rw [map_sum] at h
@@ -359,10 +360,10 @@ theorem eigenvectors_linearIndependent (T : V →ₗ[F] V) {m : ℕ}
     simp only [hμ, sub_self, zero_smul, smul_zero, add_zero] at hD
     -- By the induction hypothesis those eigenvectors are independent.
     have hli : LinearIndependent F (v ∘ Fin.castSucc) :=
-      ih (lam ∘ Fin.castSucc) (hlam.comp (Fin.castSucc_injective m))
+      ih (γ ∘ Fin.castSucc) (hγ.comp (Fin.castSucc_injective m))
         (v ∘ Fin.castSucc) fun k => hv k.castSucc
     rw [Fintype.linearIndependent_iff] at hli
-    have hzero : ∀ i : Fin m, c i.castSucc * (lam i.castSucc - μ) = 0 := by
+    have hzero : ∀ i : Fin m, c i.castSucc * (γ i.castSucc - μ) = 0 := by
       apply hli
       simpa only [smul_smul, Function.comp_apply] using hD
     -- Distinct eigenvalues make each factor {lit}`λᵢ − μ` nonzero, so each
@@ -371,7 +372,7 @@ theorem eigenvectors_linearIndependent (T : V →ₗ[F] V) {m : ℕ}
       intro i
       rcases mul_eq_zero.mp (hzero i) with h | h
       · exact h
-      · exact absurd (hlam (sub_eq_zero.mp h)) (Fin.castSucc_lt_last i).ne
+      · exact absurd (hγ (sub_eq_zero.mp h)) (Fin.castSucc_lt_last i).ne
     -- Finally {lit}`cₘ vₘ = 0` with {lit}`vₘ ≠ 0` forces {lit}`cₘ = 0`.
     have hclast : c (Fin.last m) = 0 := by
       rw [Fin.sum_univ_castSucc] at hc
@@ -383,14 +384,14 @@ theorem eigenvectors_linearIndependent (T : V →ₗ[F] V) {m : ℕ}
 vector space. -/
 
 theorem card_eigenvalues_le_finrank [Finite F V] (T : V →ₗ[F] V) {m : ℕ}
-    (lam : Fin m → F) (hlam : Function.Injective lam)
-    (hev : ∀ k, HasEigenvalue T (lam k)) : m ≤ finrank F V := by
+    (γ : Fin m → F) (hγ : Function.Injective γ)
+    (hev : ∀ k, HasEigenvalue T (γ k)) : m ≤ finrank F V := by
   -- Choose an eigenvector for each eigenvalue; by 5.11 the list is linearly
   -- independent, so its length is at most {lit}`dim V` (2.22).
   simp only [Module.End.hasEigenvalue_iff_exists] at hev
   choose v hv_ne hv_eq using hev
   have hli : LinearIndependent F v :=
-    eigenvectors_linearIndependent T lam hlam v
+    eigenvectors_linearIndependent T γ hγ v
       fun k => Module.End.hasEigenvector_iff_and.mpr ⟨hv_ne k, hv_eq k⟩
   simpa using hli.fintype_card_le_finrank
 
@@ -635,25 +636,25 @@ def T_ex_5A_6 : (Fin 2 → F) →ₗ[F] (Fin 2 → F) where
     funext i
     fin_cases i <;> simp
 
-/-- The set of eigenvalues of {lit}`T_ex_5A_6`. Solving {lit}`T v = lam v`
-gives {lit}`lam² = 1`, so the eigenvalues are {lit}`1` and {lit}`-1`. -/
+/-- The set of eigenvalues of {lit}`T_ex_5A_6`. Solving {lit}`T v = γ v`
+gives {lit}`γ² = 1`, so the eigenvalues are {lit}`1` and {lit}`-1`. -/
 def eigenvalues_5A_6 (F : Type*) [Field F] : Set F := {1, -1}
 
-/-- The set of eigenvectors of {lit}`T_ex_5A_6` for a scalar {lit}`lam` (empty
-when {lit}`lam` is not an eigenvalue). The {lit}`1`-eigenvectors are the nonzero
+/-- The set of eigenvectors of {lit}`T_ex_5A_6` for a scalar {lit}`γ` (empty
+when {lit}`γ` is not an eigenvalue). The {lit}`1`-eigenvectors are the nonzero
 multiples of {lit}`(1, 1)` (the vectors with {lit}`v₀ = v₁`); the
 {lit}`-1`-eigenvectors are the nonzero multiples of {lit}`(1, -1)`. -/
-noncomputable def eigenvectors_5A_6 (F : Type*) [Field F] (lam : F) :
+noncomputable def eigenvectors_5A_6 (F : Type*) [Field F] (γ : F) :
     Set (Fin 2 → F) :=
   open Classical in
-  if lam = 1 then {v | v 0 = v 1 ∧ v ≠ 0}
-  else if lam = -1 then {v | v 1 = -v 0 ∧ v ≠ 0}
+  if γ = 1 then {v | v 0 = v 1 ∧ v ≠ 0}
+  else if γ = -1 then {v | v 1 = -v 0 ∧ v ≠ 0}
   else ∅
 
-/-- {lit}`T v = lam • v` unpacks into the two coordinate equations of
+/-- {lit}`T v = γ • v` unpacks into the two coordinate equations of
 {lit}`T(w, z) = (z, w)`. -/
-private theorem T_ex_5A_6_apply_eq_smul (lam : F) (v : Fin 2 → F) :
-    (T_ex_5A_6 (F := F)) v = lam • v ↔ v 1 = lam * v 0 ∧ v 0 = lam * v 1 := by
+private theorem T_ex_5A_6_apply_eq_smul (γ : F) (v : Fin 2 → F) :
+    (T_ex_5A_6 (F := F)) v = γ • v ↔ v 1 = γ * v 0 ∧ v 0 = γ * v 1 := by
   constructor
   · intro h
     exact ⟨by have := congrFun h 0; simpa [T_ex_5A_6] using this,
@@ -665,27 +666,27 @@ private theorem T_ex_5A_6_apply_eq_smul (lam : F) (v : Fin 2 → F) :
     · simpa [T_ex_5A_6] using h1
 
 /-- From the two coordinate equations and {lit}`v ≠ 0`, the scalar satisfies
-{lit}`lam² = 1`. -/
-private theorem T_ex_5A_6_sq (lam : F) (v : Fin 2 → F) (hne : v ≠ 0)
-    (h0 : v 1 = lam * v 0) (h1 : v 0 = lam * v 1) : lam * lam = 1 := by
+{lit}`γ² = 1`. -/
+private theorem T_ex_5A_6_sq (γ : F) (v : Fin 2 → F) (hne : v ≠ 0)
+    (h0 : v 1 = γ * v 0) (h1 : v 0 = γ * v 1) : γ * γ = 1 := by
   have hor : v 0 ≠ 0 ∨ v 1 ≠ 0 := by
     by_contra hc
     push Not at hc
     exact hne (by funext i; fin_cases i <;> simp [hc.1, hc.2])
   rcases hor with h | h
-  · have hz : (lam * lam - 1) * v 0 = 0 := by linear_combination -lam * h0 - h1
+  · have hz : (γ * γ - 1) * v 0 = 0 := by linear_combination -γ * h0 - h1
     exact sub_eq_zero.mp ((mul_eq_zero.mp hz).resolve_right h)
-  · have hz : (lam * lam - 1) * v 1 = 0 := by linear_combination -h0 - lam * h1
+  · have hz : (γ * γ - 1) * v 1 = 0 := by linear_combination -h0 - γ * h1
     exact sub_eq_zero.mp ((mul_eq_zero.mp hz).resolve_right h)
 
-theorem exercise_5A_6a (lam : F) :
-    HasEigenvalue (T_ex_5A_6 (F := F)) lam ↔ lam ∈ eigenvalues_5A_6 F := by
+theorem exercise_5A_6a (γ : F) :
+    HasEigenvalue (T_ex_5A_6 (F := F)) γ ↔ γ ∈ eigenvalues_5A_6 F := by
   rw [Module.End.hasEigenvalue_iff_exists, eigenvalues_5A_6,
     Set.mem_insert_iff, Set.mem_singleton_iff]
   constructor
   · rintro ⟨v, hv, hTv⟩
     rw [T_ex_5A_6_apply_eq_smul] at hTv
-    exact mul_self_eq_one_iff.mp (T_ex_5A_6_sq lam v hv hTv.1 hTv.2)
+    exact mul_self_eq_one_iff.mp (T_ex_5A_6_sq γ v hv hTv.1 hTv.2)
   · rintro (rfl | rfl)
     · refine ⟨![1, 1], ?_, ?_⟩
       · intro h; have := congrFun h 0; simp at this
@@ -694,17 +695,17 @@ theorem exercise_5A_6a (lam : F) :
       · intro h; have := congrFun h 0; simp at this
       · rw [T_ex_5A_6_apply_eq_smul]; constructor <;> simp
 
-theorem exercise_5A_6b (lam : F) (v : Fin 2 → F) :
-    HasEigenvector (T_ex_5A_6 (F := F)) lam v ↔ v ∈ eigenvectors_5A_6 F lam := by
+theorem exercise_5A_6b (γ : F) (v : Fin 2 → F) :
+    HasEigenvector (T_ex_5A_6 (F := F)) γ v ↔ v ∈ eigenvectors_5A_6 F γ := by
   rw [Module.End.hasEigenvector_iff, Module.End.mem_eigenspace_iff,
     T_ex_5A_6_apply_eq_smul, eigenvectors_5A_6]
-  by_cases h1 : lam = 1
+  by_cases h1 : γ = 1
   · subst h1
     simp only [one_mul]
     constructor
     · rintro ⟨⟨ha, _⟩, hne⟩; exact ⟨ha.symm, hne⟩
     · rintro ⟨h, hne⟩; exact ⟨⟨h.symm, h⟩, hne⟩
-  · by_cases h2 : lam = -1
+  · by_cases h2 : γ = -1
     · subst h2
       simp only [ite_eq_right h1, neg_one_mul]
       constructor
@@ -712,7 +713,7 @@ theorem exercise_5A_6b (lam : F) (v : Fin 2 → F) :
       · rintro ⟨h, hne⟩; exact ⟨⟨h, by rw [h, neg_neg]⟩, hne⟩
     · simp only [ite_eq_right h1, ite_eq_right h2, Set.mem_empty_iff_false, iff_false]
       rintro ⟨⟨ha, hb⟩, hne⟩
-      rcases mul_self_eq_one_iff.mp (T_ex_5A_6_sq lam v hne ha hb) with h | h
+      rcases mul_self_eq_one_iff.mp (T_ex_5A_6_sq γ v hne ha hb) with h | h
       · exact h1 h
       · exact h2 h
 
@@ -733,24 +734,24 @@ def T_ex_5A_7 : (Fin 3 → F) →ₗ[F] (Fin 3 → F) where
 -- l =/ 0 -> y = 0, x = 0, z arbitrary nonzero, l = 5 -> eigenv [0, 0, z]
 def eigenvalues_5A_7 (F : Type*) [Field F] : Set F := {0, 5}
 
-/-- The set of eigenvectors of {lit}`T_ex_5A_7` for a scalar {lit}`lam` (empty
-when {lit}`lam` is not an eigenvalue). For {lit}`lam = 0` these are the nonzero
+/-- The set of eigenvectors of {lit}`T_ex_5A_7` for a scalar {lit}`γ` (empty
+when {lit}`γ` is not an eigenvalue). For {lit}`γ = 0` these are the nonzero
 solutions of {lit}`2·v₁ = 0` and {lit}`5·v₂ = 0` (equations kept unsimplified so
-the description stays correct in every characteristic); for {lit}`lam = 5` they
+the description stays correct in every characteristic); for {lit}`γ = 5` they
 are the nonzero vectors with {lit}`v₀ = v₁ = 0`, i.e. the multiples of
 {lit}`(0, 0, 1)`. -/
-noncomputable def eigenvectors_5A_7 (F : Type*) [Field F] (lam : F) :
+noncomputable def eigenvectors_5A_7 (F : Type*) [Field F] (γ : F) :
     Set (Fin 3 → F) :=
   open Classical in
-  if lam = 0 then {v | 2 * v 1 = 0 ∧ 5 * v 2 = 0 ∧ v ≠ 0}
-  else if lam = 5 then {v | v 0 = 0 ∧ v 1 = 0 ∧ v ≠ 0}
+  if γ = 0 then {v | 2 * v 1 = 0 ∧ 5 * v 2 = 0 ∧ v ≠ 0}
+  else if γ = 5 then {v | v 0 = 0 ∧ v 1 = 0 ∧ v ≠ 0}
   else ∅
 
-/-- {lit}`T v = lam • v` unpacks into the three coordinate equations of
+/-- {lit}`T v = γ • v` unpacks into the three coordinate equations of
 {lit}`T(z₁, z₂, z₃) = (2z₂, 0, 5z₃)`. -/
-private theorem T_ex_5A_7_apply_eq_smul (lam : F) (v : Fin 3 → F) :
-    (T_ex_5A_7 (F := F)) v = lam • v ↔
-      2 * v 1 = lam * v 0 ∧ lam * v 1 = 0 ∧ 5 * v 2 = lam * v 2 := by
+private theorem T_ex_5A_7_apply_eq_smul (γ : F) (v : Fin 3 → F) :
+    (T_ex_5A_7 (F := F)) v = γ • v ↔
+      2 * v 1 = γ * v 0 ∧ γ * v 1 = 0 ∧ 5 * v 2 = γ * v 2 := by
   constructor
   · intro h
     refine ⟨?_, ?_, ?_⟩
@@ -764,8 +765,8 @@ private theorem T_ex_5A_7_apply_eq_smul (lam : F) (v : Fin 3 → F) :
     · simpa [T_ex_5A_7] using h1.symm
     · simpa [T_ex_5A_7] using h2
 
-theorem exercise_5A_7a (lam : F) :
-    HasEigenvalue (T_ex_5A_7 (F := F)) lam ↔ lam ∈ eigenvalues_5A_7 F := by
+theorem exercise_5A_7a (γ : F) :
+    HasEigenvalue (T_ex_5A_7 (F := F)) γ ↔ γ ∈ eigenvalues_5A_7 F := by
   rw [Module.End.hasEigenvalue_iff_exists, eigenvalues_5A_7,
     Set.mem_insert_iff, Set.mem_singleton_iff]
   constructor
@@ -778,10 +779,10 @@ theorem exercise_5A_7a (lam : F) :
     apply hv
     have hv1 : v 1 = 0 := (mul_eq_zero.mp h1).resolve_left hlam0
     have hv0 : v 0 = 0 := by
-      have : lam * v 0 = 0 := by rw [← h0, hv1, mul_zero]
+      have : γ * v 0 = 0 := by rw [← h0, hv1, mul_zero]
       exact (mul_eq_zero.mp this).resolve_left hlam0
     have hv2 : v 2 = 0 := by
-      have h5 : (5 - lam) * v 2 = 0 := by linear_combination h2
+      have h5 : (5 - γ) * v 2 = 0 := by linear_combination h2
       rcases mul_eq_zero.mp h5 with h | h
       · exact absurd (sub_eq_zero.mp h).symm hlam5
       · exact h
@@ -794,18 +795,18 @@ theorem exercise_5A_7a (lam : F) :
       · intro h; have := congrFun h 2; simp at this
       · rw [T_ex_5A_7_apply_eq_smul]; refine ⟨?_, ?_, ?_⟩ <;> simp
 
-theorem exercise_5A_7b (lam : F) (v : Fin 3 → F) :
-    HasEigenvector (T_ex_5A_7 (F := F)) lam v ↔ v ∈ eigenvectors_5A_7 F lam := by
+theorem exercise_5A_7b (γ : F) (v : Fin 3 → F) :
+    HasEigenvector (T_ex_5A_7 (F := F)) γ v ↔ v ∈ eigenvectors_5A_7 F γ := by
   rw [Module.End.hasEigenvector_iff, Module.End.mem_eigenspace_iff,
     T_ex_5A_7_apply_eq_smul, eigenvectors_5A_7]
-  by_cases h0 : lam = 0
+  by_cases h0 : γ = 0
   · rw [ite_eq_left h0, Set.mem_ofPred_eq, h0]
     simp only [zero_mul]
     constructor
     · rintro ⟨⟨ha, _, hc⟩, hne⟩; exact ⟨ha, hc, hne⟩
     · rintro ⟨ha, hc, hne⟩; exact ⟨⟨ha, trivial, hc⟩, hne⟩
   · rw [ite_eq_right h0]
-    by_cases h5 : lam = 5
+    by_cases h5 : γ = 5
     · rw [ite_eq_left h5, Set.mem_ofPred_eq, h5]
       have h50 : (5 : F) ≠ 0 := h5 ▸ h0
       constructor
@@ -823,10 +824,10 @@ theorem exercise_5A_7b (lam : F) (v : Fin 3 → F) :
       apply hne
       have hv1 : v 1 = 0 := (mul_eq_zero.mp hb).resolve_left h0
       have hv0 : v 0 = 0 := by
-        have : lam * v 0 = 0 := by rw [← ha, hv1, mul_zero]
+        have : γ * v 0 = 0 := by rw [← ha, hv1, mul_zero]
         exact (mul_eq_zero.mp this).resolve_left h0
       have hv2 : v 2 = 0 := by
-        have h5' : (5 - lam) * v 2 = 0 := by linear_combination hc
+        have h5' : (5 - γ) * v 2 = 0 := by linear_combination hc
         rcases mul_eq_zero.mp h5' with h | h
         · exact absurd (sub_eq_zero.mp h).symm h5
         · exact h
@@ -859,11 +860,11 @@ eigenvectors. -/
 -- Hence the only eigenvalue is `0`.
 def eigenvalues_5A_9 : Set ℝ := {0}
 
-/-- The eigenvectors of differentiation for a scalar {lit}`lam`: for
-{lit}`lam = 0` they are the nonzero polynomials with zero derivative — i.e. the
+/-- The eigenvectors of differentiation for a scalar {lit}`γ`: for
+{lit}`γ = 0` they are the nonzero polynomials with zero derivative — i.e. the
 nonzero constants — and there are none otherwise. -/
-noncomputable def eigenvectors_5A_9 (lam : ℝ) : Set (Polynomial ℝ) :=
-  if lam = 0 then {p | Polynomial.derivative p = 0 ∧ p ≠ 0} else ∅
+noncomputable def eigenvectors_5A_9 (γ : ℝ) : Set (Polynomial ℝ) :=
+  if γ = 0 then {p | Polynomial.derivative p = 0 ∧ p ≠ 0} else ∅
 
 /-- Key fact: if a nonzero polynomial is an eigenvector of differentiation, its
 eigenvalue must be {lit}`0`, because differentiation strictly lowers degree. -/
@@ -933,9 +934,9 @@ noncomputable def T_ex_5A_10 :
 -- the eigenvalues are all integers i = 0, 1, 2, 3, 4.
 def eigenvalues_5A_10 : Set ℝ := {x.val | x : Fin 5}
 
-/-- The eigenvectors of {lit}`T_ex_5A_10` for a scalar {lit}`lam`: the nonzero
-polynomials supported only in degree {lit}`lam` — i.e. the nonzero scalar
-multiples of {lit}`X ^ lam` when {lit}`lam ∈ {0, 1, 2, 3, 4}` (and none
+/-- The eigenvectors of {lit}`T_ex_5A_10` for a scalar {lit}`γ`: the nonzero
+polynomials supported only in degree {lit}`γ` — i.e. the nonzero scalar
+multiples of {lit}`X ^ γ` when {lit}`γ ∈ {0, 1, 2, 3, 4}` (and none
 otherwise, since a nonzero degree-{lit}`< 5` polynomial must have a nonzero
 coefficient at some {lit}`n ∈ {0, …, 4}`). -/
 def eigenvectors_5A_10 (γ : ℝ) : Set (Polynomial.degreeLT ℝ 5) :=
@@ -1050,12 +1051,12 @@ theorem exercise_5A_11 {V : Type*} [AddCommGroup V] [Module ℂ V]
 
 /-- The eigenvalues of the projection {lit}`P` — to be determined. -/
 
--- P(u + w) = u , so for eigenvalue eq, either w = 0 -> lam = 1, and eigenvector any u in U
--- or u = 0 - so lam = 0, and eigenvector any w in W.
+-- P(u + w) = u , so for eigenvalue eq, either w = 0 -> γ = 1, and eigenvector any u in U
+-- or u = 0 - so γ = 0, and eigenvector any w in W.
 def eigenvalues_5A_12 (F : Type*) [Field F] : Set F := {0, 1}
 
 /-- The eigenvectors of the projection {lit}`P` onto {lit}`U` along {lit}`W`
-for a scalar {lit}`lam` — to be determined (empty when {lit}`lam` is not an
+for a scalar {lit}`γ` — to be determined (empty when {lit}`γ` is not an
 eigenvalue). -/
 noncomputable
 def eigenvectors_5A_12 (U W : Submodule F V) (γ : F) : Set V :=
@@ -1351,16 +1352,16 @@ open LADR.Section_1B (Complexification exercise_1B_8) in
 open LADR.Section_3B (complexification_map) in
 /-- 5A.18 -/
 theorem exercise_5A_18 {V : Type*} [AddCommGroup V] [Module ℝ V]
-    (T : V →ₗ[ℝ] V) (lam : ℂ) :
+    (T : V →ₗ[ℝ] V) (γ : ℂ) :
     letI : Module ℂ (Complexification V) := exercise_1B_8 V
-    (HasEigenvalue (complexification_map T) lam ↔
-      HasEigenvalue (complexification_map T) (conj lam)) := by
+    (HasEigenvalue (complexification_map T) γ ↔
+      HasEigenvalue (complexification_map T) (conj γ)) := by
   -- same as 17, after expanding
-  -- T v = lam v, we have (T v1, T v2) = (lam.re • v1 - lam.im • v2, lam.re • v2 + lam.im • v1)
+  -- T v = γ v, we have (T v1, T v2) = (γ.re • v1 - γ.im • v2, γ.re • v2 + γ.im • v1)
   -- now if we use (-v1, v2), in (T -v1, T v2) =
-  -- (lam.re • (-v1) - lam.im • v2, lam.re • v2 + lam.im • (-v1)) =
-  -- (-(lam.re • v1 + lam.im • v2), lam.re • v2 - lam.im • v1) =
-  -- (conj lam) • (-v1, v2)
+  -- (γ.re • (-v1) - γ.im • v2, γ.re • v2 + γ.im • (-v1)) =
+  -- (-(γ.re • v1 + γ.im • v2), γ.re • v2 - γ.im • v1) =
+  -- (conj γ) • (-v1, v2)
   let : Module ℂ (Complexification V) := exercise_1B_8 V
   -- If `(v₁, v₂)` is an eigenvector for `μ`, then `(v₁, -v₂)` is one for `conj μ`.
   have key : ∀ μ : ℂ,
@@ -1382,9 +1383,9 @@ theorem exercise_5A_18 {V : Type*} [AddCommGroup V] [Module ℝ V]
       rw [h2]; abel
   rw [Module.End.hasEigenvalue_iff_exists, Module.End.hasEigenvalue_iff_exists]
   constructor
-  · exact key lam
+  · exact key γ
   · intro h
-    simpa using key (conj lam) h
+    simpa using key (conj γ) h
 
 /-- 5A.19 -/
 def forwardShift : (ℕ → F) →ₗ[F] (ℕ → F) where
@@ -1880,7 +1881,7 @@ theorem exercise_5A_29 (T : (Fin 3 → ℝ) →ₗ[ℝ] (Fin 3 → ℝ))
   have ds9 : Real.sqrt 7 ≠ 9 := by intro h; nlinarith [hs5]
   have h9 : ¬ HasEigenvalue T (9 : ℝ) := by
     intro h9
-    have hlam : Function.Injective ![(-4 : ℝ), 5, Real.sqrt 7, 9] := by
+    have hγ : Function.Injective ![(-4 : ℝ), 5, Real.sqrt 7, 9] := by
       intro i j hij
       fin_cases i <;> fin_cases j <;> simp_all [Fin.ext_iff]
     have hev : ∀ k, HasEigenvalue T (![(-4 : ℝ), 5, Real.sqrt 7, 9] k) := by
@@ -1889,7 +1890,7 @@ theorem exercise_5A_29 (T : (Fin 3 → ℝ) →ₗ[ℝ] (Fin 3 → ℝ))
       · exact h5
       · exact h7
       · exact h9
-    have hle := card_eigenvalues_le_finrank T ![(-4 : ℝ), 5, Real.sqrt 7, 9] hlam hev
+    have hle := card_eigenvalues_le_finrank T ![(-4 : ℝ), 5, Real.sqrt 7, 9] hγ hev
     simp only [Module.finrank_pi, Fintype.card_fin] at hle
     omega
   -- `9` not an eigenvalue ⟹ `T - 9•I` is surjective (5.7, `tfae_isEigenvalue`).
