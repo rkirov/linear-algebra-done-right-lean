@@ -152,42 +152,61 @@ example (a : F) (x : Fin n → F) : a • x = fun i => a * x i := rfl
 
 Exercises 1A.1–1A.6 are stated inline in Properties 1.3 above. -/
 
+/-- 1A.7 {lit}`(−1 + √3 i)/2` is a cube root of {lit}`1`. -/
 theorem exercise_1A_7 :
     ((-1 + Real.sqrt 3 * I) / 2) ^ 3 = 1 := by
   sorry
 
+/-- 1A.8: the first square root of {lit}`i`. -/
+noncomputable def exercise_1A_8_z : ℂ := sorry
+
+/-- 1A.8: the second square root of {lit}`i`. -/
+noncomputable def exercise_1A_8_w : ℂ := sorry
+
+/-- 1A.8 Find two distinct square roots of {lit}`i`. -/
 theorem exercise_1A_8 :
-    ∃ z w : ℂ, z ≠ w ∧ z ^ 2 = I ∧ w ^ 2 = I := by
+    exercise_1A_8_z ≠ exercise_1A_8_w ∧ exercise_1A_8_z ^ 2 = I ∧
+      exercise_1A_8_w ^ 2 = I := by
   sorry
 
+/-- 1A.9: the vector to find. -/
+noncomputable def exercise_1A_9_x : Fin 4 → ℝ := sorry
+
+/-- 1A.9 Find {lit}`x ∈ ℝ⁴` with {lit}`(4, −3, 1, 7) + 2x = (5, 9, −6, 8)`. -/
 theorem exercise_1A_9 :
-    ∃ x : Fin 4 → ℝ,
-      (![4, -3, 1, 7] : Fin 4 → ℝ) + (2 : ℝ) • x = ![5, 9, -6, 8] := by
+    (![4, -3, 1, 7] : Fin 4 → ℝ) + (2 : ℝ) • exercise_1A_9_x = ![5, 9, -6, 8] := by
   sorry
 
+/-- 1A.10 No {lit}`λ ∈ ℂ` satisfies
+{lit}`λ(2 − 3i, 5 + 4i, −6 + 7i) = (12 − 5i, 7 + 22i, −32 − 9i)`. -/
 theorem exercise_1A_10 :
-    ¬ ∃ lam : ℂ, lam • (![2 - 3 * I, 5 + 4 * I, -6 + 7 * I] : Fin 3 → ℂ) =
+    ¬ ∃ γ : ℂ, γ • (![2 - 3 * I, 5 + 4 * I, -6 + 7 * I] : Fin 3 → ℂ) =
       ![12 - 5 * I, 7 + 22 * I, -32 - 9 * I] := by
   sorry
 
+/-- 1A.11 Addition in {lit}`Fⁿ` is associative. -/
 @[avoiding Pi.addSemigroup]
 theorem exercise_1A_11 (x y z : Fin n → F) :
     (x + y) + z = x + (y + z) := by sorry
 
+/-- 1A.12 {lit}`(ab)x = a(bx)` in {lit}`Fⁿ`. -/
 @[avoiding mul_smul, smul_smul]
 theorem exercise_1A_12 (a b : F) (x : Fin n → F) :
     (a * b) • x = a • (b • x) := by
   sorry
 
+/-- 1A.13 {lit}`1x = x` in {lit}`Fⁿ`. -/
 @[avoiding one_smul]
 theorem exercise_1A_13 (x : Fin n → F) : (1 : F) • x = x := by
   sorry
 
+/-- 1A.14 {lit}`λ(x + y) = λx + λy` in {lit}`Fⁿ`. -/
 @[avoiding smul_add]
 theorem exercise_1A_14 (γ : F) (x y : Fin n → F) :
     γ • (x + y) = γ • x + γ • y := by
   sorry
 
+/-- 1A.15 {lit}`(a + b)x = ax + bx` in {lit}`Fⁿ`. -/
 @[avoiding add_smul]
 theorem exercise_1A_15 (a b : F) (x : Fin n → F) :
     (a + b) • x = a • x + b • x := by
