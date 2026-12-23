@@ -77,8 +77,8 @@ example {n : Type*} [Fintype n] [DecidableEq n] (A B : Matrix n n F) :
 
 -- {lit}`λI` commutes with every operator, and {lit}`p(T)` commutes with
 -- {lit}`q(T)` (5.17).
-example (T : V →ₗ[F] V) (lam : F) :
-    Commute (lam • LinearMap.id : V →ₗ[F] V) T := by
+example (T : V →ₗ[F] V) (γ : F) :
+    Commute (γ • LinearMap.id : V →ₗ[F] V) T := by
   rw [Commute, SemiconjBy]
   ext v
   simp
@@ -149,8 +149,8 @@ theorem commute_iff_matrixOf_commute {n : ℕ} {v : Fin n → V}
 /-! 5.75 Eigenspaces are invariant under commuting operators. -/
 
 theorem eigenspace_invariant_of_commute (S T : V →ₗ[F] V)
-    (hcomm : Commute S T) (lam : F) :
-    InvariantUnder T (Module.End.eigenspace S lam) := by
+    (hcomm : Commute S T) (γ : F) :
+    InvariantUnder T (Module.End.eigenspace S γ) := by
   intro v hv
   rw [Module.End.mem_eigenspace_iff] at hv ⊢
   -- {lit}`S(Tv) = T(Sv) = T(λv) = λ(Tv)`.
@@ -198,20 +198,20 @@ theorem commute_iff_simultaneously_diagonalizable [Finite F V]
     obtain ⟨nS, vS, hvS, hAS⟩ := hS
     set s : Finset F := Finset.univ.image fun k => matrixOf hvS hvS S k k
       with hs_def
-    set mu : Fin s.card → F := fun k => (s.equivFin.symm k : F) with hmu_def
-    have htop : (⨆ k, Module.End.eigenspace S (mu k)) = ⊤ := by
+    set μ : Fin s.card → F := fun k => (s.equivFin.symm k : F) with hmu_def
+    have htop : (⨆ k, Module.End.eigenspace S (μ k)) = ⊤ := by
       rw [eq_top_iff, ← hvS.2, Submodule.span_le]
       rintro x ⟨j, rfl⟩
       have hj_mem : matrixOf hvS hvS S j j ∈ s :=
         Finset.mem_image_of_mem _ (Finset.mem_univ j)
       refine Submodule.mem_iSup_of_mem (s.equivFin ⟨_, hj_mem⟩) ?_
-      have hval : mu (s.equivFin ⟨_, hj_mem⟩) = matrixOf hvS hvS S j j := by
+      have hval : μ (s.equivFin ⟨_, hj_mem⟩) = matrixOf hvS hvS S j j := by
         simp only [hmu_def, Equiv.symm_apply_apply]
       rw [hval]
       exact Module.End.mem_eigenspace_iff.mpr
         (apply_eq_smul_of_isDiag hvS S hAS j)
-    have hinv : ∀ k, InvariantUnder T (Module.End.eigenspace S (mu k)) :=
-      fun k => eigenspace_invariant_of_commute S T hcomm (mu k)
+    have hinv : ∀ k, InvariantUnder T (Module.End.eigenspace S (μ k)) :=
+      fun k => eigenspace_invariant_of_commute S T hcomm (μ k)
     have hrestr : ∀ k, IsDiagonalizable (hinv k).restrict :=
       fun k => isDiagonalizable_restrict T hT _ (hinv k)
     choose M u hu hdiag using hrestr
@@ -226,7 +226,7 @@ theorem commute_iff_simultaneously_diagonalizable [Finite F V]
       refine iSup_congr fun k => ?_
       have h1 : Submodule.span F
           (Set.range fun i => ((u k i : _) : V)) =
-          Submodule.map (Module.End.eigenspace S (mu k)).subtype
+          Submodule.map (Module.End.eigenspace S (μ k)).subtype
             (Submodule.span F (Set.range (u k))) := by
         rw [Submodule.map_span, ← Set.range_comp]
         rfl
@@ -237,9 +237,9 @@ theorem commute_iff_simultaneously_diagonalizable [Finite F V]
       isDiag_matrixOf_of_eigenvectors hv T ?_⟩
     · intro j
       obtain ⟨p, hp⟩ := hsub ⟨j, rfl⟩
-      refine ⟨mu (finSigmaFinEquiv.symm p).1, ?_⟩
+      refine ⟨μ (finSigmaFinEquiv.symm p).1, ?_⟩
       have hmem : v j ∈ Module.End.eigenspace S
-          (mu (finSigmaFinEquiv.symm p).1) := by
+          (μ (finSigmaFinEquiv.symm p).1) := by
         rw [← hp]
         exact (u _ _).2
       exact Module.End.mem_eigenspace_iff.mp hmem
@@ -270,25 +270,25 @@ has a common eigenvector. -/
 theorem exists_common_eigenvector {V : Type*} [AddCommGroup V] [Module ℂ V]
     [Finite ℂ V] [Nontrivial V] (S T : V →ₗ[ℂ] V)
     (hcomm : Commute S T) :
-    ∃ v : V, (∃ lam : ℂ, HasEigenvector S lam v) ∧
-      ∃ mu : ℂ, HasEigenvector T mu v := by
+    ∃ v : V, (∃ γ : ℂ, HasEigenvector S γ v) ∧
+      ∃ μ : ℂ, HasEigenvector T μ v := by
   -- {lit}`S` has an eigenvalue {lit}`λ` (5.19); the eigenspace
   -- {lit}`E(λ, S)` is invariant under {lit}`T` (5.75), so {lit}`T`
   -- restricted to it has an eigenvector (5.19 again).
-  obtain ⟨lam, hlam⟩ := LADR.Section_5B.exists_eigenvalue S
-  have hE_ne : Nontrivial (Module.End.eigenspace S lam) := by
-    obtain ⟨x, hx_ne, hx_eq⟩ := Module.End.hasEigenvalue_iff_exists.mp hlam
+  obtain ⟨γ, hγ⟩ := LADR.Section_5B.exists_eigenvalue S
+  have hE_ne : Nontrivial (Module.End.eigenspace S γ) := by
+    obtain ⟨x, hx_ne, hx_eq⟩ := Module.End.hasEigenvalue_iff_exists.mp hγ
     exact ⟨⟨x, Module.End.mem_eigenspace_iff.mpr hx_eq⟩, 0,
       fun h => hx_ne (by simpa using congrArg Subtype.val h)⟩
-  have hinv : InvariantUnder T (Module.End.eigenspace S lam) :=
-    eigenspace_invariant_of_commute S T hcomm lam
+  have hinv : InvariantUnder T (Module.End.eigenspace S γ) :=
+    eigenspace_invariant_of_commute S T hcomm γ
   obtain ⟨nu, hnu⟩ := LADR.Section_5B.exists_eigenvalue hinv.restrict
   obtain ⟨u, hu_ne, hu_eq⟩ := Module.End.hasEigenvalue_iff_exists.mp hnu
   have hv_ne : (u : V) ≠ 0 := fun h => hu_ne (Subtype.ext h)
   have hTu : T (u : V) = nu • (u : V) := by
     have h := congrArg Subtype.val hu_eq
     rwa [Submodule.coe_smul, hinv.restrict_apply] at h
-  exact ⟨(u : V), ⟨lam, u.2, hv_ne⟩,
+  exact ⟨(u : V), ⟨γ, u.2, hv_ne⟩,
     ⟨nu, Module.End.mem_eigenspace_iff.mpr hTu, hv_ne⟩⟩
 
 /-! 5.79 Example: the partial differentiation operators on {lit}`𝒫ₘ(ℝ², ℂ)`
@@ -526,15 +526,15 @@ private lemma matrixOf_add {n : ℕ} {v : Fin n → V} (hv : IsBasis F v)
 
 theorem eigenvalue_add_of_commute {V : Type u} [AddCommGroup V]
     [Module ℂ V] [Finite ℂ V] (S T : V →ₗ[ℂ] V)
-    (hcomm : Commute S T) (alpha : ℂ)
-    (h : HasEigenvalue (S + T) alpha) :
-    ∃ lam mu : ℂ, HasEigenvalue S lam ∧ HasEigenvalue T mu ∧
-      alpha = lam + mu := by
+    (hcomm : Commute S T) (α : ℂ)
+    (h : HasEigenvalue (S + T) α) :
+    ∃ γ μ : ℂ, HasEigenvalue S γ ∧ HasEigenvalue T μ ∧
+      α = γ + μ := by
   obtain ⟨n, v, hv, hAS, hAT⟩ := exists_simultaneous_upperTriangular S T hcomm
   have hsum : IsUpperTriangular (matrixOf hv hv (S + T)) := by
     rw [matrixOf_add hv S T]
     exact isUpperTriangular_add hAS hAT
-  obtain ⟨k, hk⟩ := (isEigenvalue_iff_diag hv (S + T) hsum alpha).mp h
+  obtain ⟨k, hk⟩ := (isEigenvalue_iff_diag hv (S + T) hsum α).mp h
   rw [matrixOf_add hv S T, Matrix.add_apply] at hk
   exact ⟨matrixOf hv hv S k k, matrixOf hv hv T k k,
     (isEigenvalue_iff_diag hv S hAS _).mpr ⟨k, rfl⟩,
@@ -542,17 +542,17 @@ theorem eigenvalue_add_of_commute {V : Type u} [AddCommGroup V]
 
 theorem eigenvalue_mul_of_commute {V : Type u} [AddCommGroup V]
     [Module ℂ V] [Finite ℂ V] (S T : V →ₗ[ℂ] V)
-    (hcomm : Commute S T) (alpha : ℂ)
-    (h : HasEigenvalue (S ∘ₗ T) alpha) :
-    ∃ lam mu : ℂ, HasEigenvalue S lam ∧ HasEigenvalue T mu ∧
-      alpha = lam * mu := by
+    (hcomm : Commute S T) (α : ℂ)
+    (h : HasEigenvalue (S ∘ₗ T) α) :
+    ∃ γ μ : ℂ, HasEigenvalue S γ ∧ HasEigenvalue T μ ∧
+      α = γ * μ := by
   obtain ⟨n, v, hv, hAS, hAT⟩ := exists_simultaneous_upperTriangular S T hcomm
   have hprod_eq : matrixOf hv hv (S ∘ₗ T) =
       matrixOf hv hv S * matrixOf hv hv T := matrixOf_comp hv hv hv S T
   have hprod : IsUpperTriangular (matrixOf hv hv (S ∘ₗ T)) := by
     rw [hprod_eq]
     exact isUpperTriangular_mul hAS hAT
-  obtain ⟨k, hk⟩ := (isEigenvalue_iff_diag hv (S ∘ₗ T) hprod alpha).mp h
+  obtain ⟨k, hk⟩ := (isEigenvalue_iff_diag hv (S ∘ₗ T) hprod α).mp h
   rw [hprod_eq, mul_diag_of_isUpperTriangular hAS hAT] at hk
   exact ⟨matrixOf hv hv S k k, matrixOf hv hv T k k,
     (isEigenvalue_iff_diag hv S hAS _).mpr ⟨k, rfl⟩,
@@ -607,38 +607,38 @@ private lemma span_common_eigenvectors_eq_top (d : ℕ) :
     ∀ {V : Type u} [AddCommGroup V] [Module F V] [Finite F V],
       finrank F V = d → ∀ 𝒮 : Set (V →ₗ[F] V), (∀ E ∈ 𝒮, IsDiagonalizable E) →
       (∀ E ∈ 𝒮, ∀ E' ∈ 𝒮, Commute E E') →
-      Submodule.span F {v : V | ∀ E ∈ 𝒮, ∃ mu : F, E v = mu • v} = ⊤ := by
+      Submodule.span F {v : V | ∀ E ∈ 𝒮, ∃ μ : F, E v = μ • v} = ⊤ := by
   induction d using Nat.strong_induction_on with
   | _ d ih =>
   intro V _ _ _ hd 𝒮 hdiag hcomm
-  by_cases hscalar : ∀ E ∈ 𝒮, ∃ mu : F, E = mu • LinearMap.id
+  by_cases hscalar : ∀ E ∈ 𝒮, ∃ μ : F, E = μ • LinearMap.id
   · -- every vector is a common eigenvector
     rw [eq_top_iff]
     intro v _
     apply Submodule.subset_span
     intro E hE
-    obtain ⟨mu, rfl⟩ := hscalar E hE
-    exact ⟨mu, rfl⟩
+    obtain ⟨μ, rfl⟩ := hscalar E hE
+    exact ⟨μ, rfl⟩
   · push Not at hscalar
     obtain ⟨E₀, hE₀, hne⟩ := hscalar
     -- {lit}`V` is the sum of the eigenspaces of {lit}`E₀`
-    have htop : (⨆ mu : F, Module.End.eigenspace E₀ mu) = ⊤ := by
+    have htop : (⨆ μ : F, Module.End.eigenspace E₀ μ) = ⊤ := by
       obtain ⟨n, v, hv, hA⟩ := hdiag E₀ hE₀
       rw [eq_top_iff, ← hv.2, Submodule.span_le]
       rintro x ⟨j, rfl⟩
       exact Submodule.mem_iSup_of_mem (matrixOf hv hv E₀ j j)
         (Module.End.mem_eigenspace_iff.mpr (apply_eq_smul_of_isDiag hv E₀ hA j))
     rw [eq_top_iff, ← htop, iSup_le_iff]
-    intro mu
-    set U := Module.End.eigenspace E₀ mu
+    intro μ
+    set U := Module.End.eigenspace E₀ μ
     have hinv : ∀ E ∈ 𝒮, InvariantUnder E U := fun E hE =>
-      eigenspace_invariant_of_commute E₀ E (hcomm E₀ hE₀ E hE) mu
+      eigenspace_invariant_of_commute E₀ E (hcomm E₀ hE₀ E hE) μ
     -- {lit}`U ≠ V`, since otherwise {lit}`E₀ = μI`
     have hlt : finrank F U < d := by
       rw [← hd]
       apply Submodule.finrank_lt
       intro hU
-      apply hne mu
+      apply hne μ
       refine LinearMap.ext fun v => ?_
       have hv : v ∈ U := hU ▸ Submodule.mem_top
       exact Module.End.mem_eigenspace_iff.mp hv
@@ -699,7 +699,7 @@ theorem exercise_5E_2 [Finite F V] (𝒮 : Set (V →ₗ[F] V))
     have hspan := span_common_eigenvectors_eq_top _ rfl 𝒮 hdiag hcomm
     -- extract a basis consisting of common eigenvectors
     obtain ⟨b, hbC, hbspan, hbli⟩ := exists_linearIndependent F
-      {v : V | ∀ E ∈ 𝒮, ∃ mu : F, E v = mu • v}
+      {v : V | ∀ E ∈ 𝒮, ∃ μ : F, E v = μ • v}
     have : Fintype b := @Fintype.ofFinite b hbli.finite
     set e := Fintype.equivFin b
     have hrange : Set.range (fun j => (e.symm j : V)) = b := by
@@ -834,26 +834,26 @@ theorem exercise_5E_7 {V : Type*} [AddCommGroup V] [Module ℂ V]
   -- since S is diag, V = Π eigenspaces of S
   classical
   set s := (Module.End.finite_hasEigenvalue S).toFinset
-  set mu : Fin s.card → ℂ := fun k => (s.equivFin.symm k : ℂ)
-  have hmu : Function.Injective mu := fun a b h =>
+  set μ : Fin s.card → ℂ := fun k => (s.equivFin.symm k : ℂ)
+  have hμ : Function.Injective μ := fun a b h =>
     s.equivFin.symm.injective (Subtype.ext h)
-  have hall : ∀ γ : ℂ, HasEigenvalue S γ ↔ ∃ k, mu k = γ := by
+  have hall : ∀ γ : ℂ, HasEigenvalue S γ ↔ ∃ k, μ k = γ := by
     intro γ
     constructor
     · intro hγ
       have hγs : γ ∈ s := (Set.Finite.mem_toFinset _).mpr hγ
-      exact ⟨s.equivFin ⟨γ, hγs⟩, by simp [mu]⟩
+      exact ⟨s.equivFin ⟨γ, hγs⟩, by simp [μ]⟩
     · rintro ⟨k, rfl⟩
       exact (Set.Finite.mem_toFinset _).mp (s.equivFin.symm k).2
   -- (5.55)
-  have htop : (⨆ k, Module.End.eigenspace S (mu k)) = ⊤ :=
-    ((LADR.Section_5D.tfae_isDiagonalizable S mu hmu hall).out 1 3).mp hS
-  have hint : DirectSum.IsInternal fun k => Module.End.eigenspace S (mu k) :=
+  have htop : (⨆ k, Module.End.eigenspace S (μ k)) = ⊤ :=
+    ((LADR.Section_5D.tfae_isDiagonalizable S μ hμ hall).out 1 3).mp hS
+  have hint : DirectSum.IsInternal fun k => Module.End.eigenspace S (μ k) :=
     DirectSum.isInternal_submodule_of_iSupIndep_of_iSup_eq_top
-      ((Module.End.eigenspaces_iSupIndep S).comp hmu) htop
+      ((Module.End.eigenspaces_iSupIndep S).comp hμ) htop
   -- each eigenspace is T-invariant due to commutativity
-  have hinv : ∀ k, InvariantUnder T (Module.End.eigenspace S (mu k)) :=
-    fun k => eigenspace_invariant_of_commute S T hcomm (mu k)
+  have hinv : ∀ k, InvariantUnder T (Module.End.eigenspace S (μ k)) :=
+    fun k => eigenspace_invariant_of_commute S T hcomm (μ k)
   -- within each eigenspace, S = λ I, which means it is diag for all bases
   -- so we can pick a basis for each eigenspace to upper triangularize T restricted to it
   -- (by theorem in complex VS)
@@ -872,12 +872,12 @@ theorem exercise_5E_7 {V : Type*} [AddCommGroup V] [Module ℂ V]
     ((tfae_upperTriangular hw T).out 1 3).mpr fun j => ?_⟩
   · obtain ⟨p, rfl⟩ := finSigmaFinEquiv.surjective j
     rw [hb]
-    exact ⟨mu p.1, Module.End.mem_eigenspace_iff.mp (u p.1 p.2).2⟩
+    exact ⟨μ p.1, Module.End.mem_eigenspace_iff.mp (u p.1 p.2).2⟩
   · obtain ⟨⟨k, a⟩, rfl⟩ := finSigmaFinEquiv.surjective j
     have h3 := ((tfae_upperTriangular (hu k) (hinv k).restrict).out 1 3).mp (htri k)
     have h := h3 a
     have h' := Submodule.mem_map_of_mem
-      (f := (Module.End.eigenspace S (mu k)).subtype) h
+      (f := (Module.End.eigenspace S (μ k)).subtype) h
     rw [Submodule.map_span, ← Set.image_comp] at h'
     rw [hb]
     refine Submodule.span_mono ?_ h'
@@ -889,10 +889,10 @@ theorem exercise_5E_7 {V : Type*} [AddCommGroup V] [Module ℂ V]
 
 /-- Exponents {lit}`(a, b)` of the monomials {lit}`xᵃ yᵇ` in the basis of
 5E.8: {lit}`1, x, x², x³, y, xy, x²y, y², xy², y³`. -/
-private def exps5E8 : Fin 10 → ℕ × ℕ :=
+def exps5E8 : Fin 10 → ℕ × ℕ :=
   ![(0, 0), (1, 0), (2, 0), (3, 0), (0, 1), (1, 1), (2, 1), (0, 2), (1, 2), (0, 3)]
 
-private noncomputable def mono5E8 (k : Fin 10) : Fin 2 →₀ ℕ :=
+noncomputable def mono5E8 (k : Fin 10) : Fin 2 →₀ ℕ :=
   Finsupp.equivFunOnFinite.symm ![(exps5E8 k).1, (exps5E8 k).2]
 
 private lemma mono5E8_apply (k : Fin 10) (i : Fin 2) :
@@ -948,10 +948,47 @@ private lemma mono5E8_table (i : Fin 2) (prev : Fin 10 → Fin 10)
     rw [Finsupp.coe_tsub, Pi.sub_apply, mono5E8_apply, mono5E8_apply, h,
       Finsupp.single_apply]
 
-/-- 5E.8 A basis of {lit}`𝒫₃(ℝ²)` with respect to which the two partial
-differentiation operators both have upper-triangular matrices. (Stated for
-any pair of operators implementing {lit}`∂/∂x` and {lit}`∂/∂y` on the space
-of polynomials in two variables of total degree at most {lit}`3`.) -/
+/-- The monomials of {lit}`mono5E8` have total degree at most {lit}`3`. -/
+theorem mono5E8_mem (k : Fin 10) : MvPolynomial.monomial (mono5E8 k) (1 : ℝ) ∈
+    MvPolynomial.restrictTotalDegree (Fin 2) ℝ 3 := by
+  show _ ∈ MvPolynomial.restrictSupport ℝ _
+  rw [MvPolynomial.monomial_mem_restrictSupport]
+  left
+  show (mono5E8 k).sum (fun _ e => e) ≤ 3
+  rw [sum_fin_two_exps, mono5E8_apply, mono5E8_apply]
+  revert k
+  decide
+
+/-- 5E.8: the basis of {lit}`𝒫₃(ℝ²)` to find. -/
+-- take the basis - const, x, x^2, x^3, y, xy, x^2y, y^2, xy^2, y^3
+noncomputable def exercise_5E_8_v : Fin 10 → MvPolynomial.restrictTotalDegree (Fin 2) ℝ 3 :=
+  fun k => ⟨_, mono5E8_mem k⟩
+
+/-- 5E.8: {name}`exercise_5E_8_v` is a basis. -/
+theorem exercise_5E_8_isBasis : IsBasis ℝ exercise_5E_8_v := by
+  constructor
+  · apply LinearIndependent.of_comp (MvPolynomial.restrictTotalDegree (Fin 2) ℝ 3).subtype
+    have := (MvPolynomial.basisMonomials (Fin 2) ℝ).linearIndependent.comp
+      mono5E8 mono5E8_injective
+    rw [MvPolynomial.coe_basisMonomials] at this
+    exact this
+  · show Submodule.span ℝ (Set.range exercise_5E_8_v) = ⊤
+    apply Submodule.map_injective_of_injective
+      (MvPolynomial.restrictTotalDegree (Fin 2) ℝ 3).injective_subtype
+    rw [Submodule.map_span, Submodule.map_subtype_top, ← Set.range_comp]
+    apply le_antisymm
+    · rw [Submodule.span_le]
+      rintro _ ⟨k, rfl⟩
+      exact mono5E8_mem k
+    · refine le_trans (MvPolynomial.restrictSupport_eq_span (R := ℝ) _).le ?_
+      apply Submodule.span_mono
+      rintro _ ⟨n, hn, rfl⟩
+      obtain ⟨k, rfl⟩ := mono5E8_surj n (by rw [← sum_fin_two_exps]; exact hn)
+      exact ⟨k, rfl⟩
+
+/-- 5E.8 Find a basis of {lit}`𝒫₃(ℝ²)` with respect to which the partial
+differentiation operators {lit}`Dₓ` and {lit}`D_y` both have upper-triangular
+matrices. -/
 theorem exercise_5E_8
     (Dx Dy : MvPolynomial.restrictTotalDegree (Fin 2) ℝ 3 →ₗ[ℝ]
       MvPolynomial.restrictTotalDegree (Fin 2) ℝ 3)
@@ -959,43 +996,10 @@ theorem exercise_5E_8
       MvPolynomial.pderiv 0 (p : MvPolynomial (Fin 2) ℝ))
     (hDy : ∀ p, (Dy p : MvPolynomial (Fin 2) ℝ) =
       MvPolynomial.pderiv 1 (p : MvPolynomial (Fin 2) ℝ)) :
-    ∃ (n : ℕ) (v : Fin n → MvPolynomial.restrictTotalDegree (Fin 2) ℝ 3)
-      (hv : IsBasis ℝ v),
-      IsUpperTriangular (matrixOf hv hv Dx) ∧
-        IsUpperTriangular (matrixOf hv hv Dy) := by
-  -- take the basis - const, x, x^2, x^3, y, xy, x^2y, y^2, xy^2, y^3
-  have hmem : ∀ k, MvPolynomial.monomial (mono5E8 k) (1 : ℝ) ∈
-      MvPolynomial.restrictTotalDegree (Fin 2) ℝ 3 := by
-    intro k
-    show _ ∈ MvPolynomial.restrictSupport ℝ _
-    rw [MvPolynomial.monomial_mem_restrictSupport]
-    left
-    show (mono5E8 k).sum (fun _ e => e) ≤ 3
-    rw [sum_fin_two_exps, mono5E8_apply, mono5E8_apply]
-    revert k
-    decide
-  let v : Fin 10 → MvPolynomial.restrictTotalDegree (Fin 2) ℝ 3 :=
-    fun k => ⟨_, hmem k⟩
-  have hv : IsBasis ℝ v := by
-    constructor
-    · apply LinearIndependent.of_comp (MvPolynomial.restrictTotalDegree (Fin 2) ℝ 3).subtype
-      have := (MvPolynomial.basisMonomials (Fin 2) ℝ).linearIndependent.comp
-        mono5E8 mono5E8_injective
-      rw [MvPolynomial.coe_basisMonomials] at this
-      exact this
-    · show Submodule.span ℝ (Set.range v) = ⊤
-      apply Submodule.map_injective_of_injective
-        (MvPolynomial.restrictTotalDegree (Fin 2) ℝ 3).injective_subtype
-      rw [Submodule.map_span, Submodule.map_subtype_top, ← Set.range_comp]
-      apply le_antisymm
-      · rw [Submodule.span_le]
-        rintro _ ⟨k, rfl⟩
-        exact hmem k
-      · refine le_trans (MvPolynomial.restrictSupport_eq_span (R := ℝ) _).le ?_
-        apply Submodule.span_mono
-        rintro _ ⟨n, hn, rfl⟩
-        obtain ⟨k, rfl⟩ := mono5E8_surj n (by rw [← sum_fin_two_exps]; exact hn)
-        exact ⟨k, rfl⟩
+    IsUpperTriangular (matrixOf exercise_5E_8_isBasis exercise_5E_8_isBasis Dx) ∧
+      IsUpperTriangular (matrixOf exercise_5E_8_isBasis exercise_5E_8_isBasis Dy) := by
+  have hv := exercise_5E_8_isBasis
+  set v := exercise_5E_8_v
   -- easy to see that diff in both x and y for a fixed basis element only contributes
   -- to basis elements that came before it.
   have key : ∀ (D : MvPolynomial.restrictTotalDegree (Fin 2) ℝ 3 →ₗ[ℝ]
@@ -1016,7 +1020,7 @@ theorem exercise_5E_8
     rcases hprev k with h | ⟨hlt, _⟩
     · simp [h]
     · rw [ite_eq_right (hlt.trans hkj).ne, smul_zero]
-  refine ⟨10, v, hv, key Dx 0 ![0, 0, 1, 2, 4, 4, 5, 7, 7, 9] hDx
+  exact ⟨key Dx 0 ![0, 0, 1, 2, 4, 4, 5, 7, 7, 9] hDx
     (mono5E8_table _ _ (by decide)), key Dy 1 ![0, 0, 0, 0, 0, 1, 2, 4, 5, 7] hDy
     (mono5E8_table _ _ (by decide))⟩
 
