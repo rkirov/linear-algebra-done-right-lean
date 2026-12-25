@@ -819,7 +819,7 @@ theorem exercise_8A_16b (S T : V →ₗ[F] V) (hS : IsNilpotent S) (hT : IsNilpo
 
 /-- 8A.17 (a) If {lit}`Tᵐ = 0`, then {lit}`I − T` is invertible and
 {lit}`(I − T)⁻¹ = I + T + ⋯ + Tᵐ⁻¹`. -/
-theorem exercise_8A_17 (T : V →ₗ[F] V) {m : ℕ} (hm : 0 < m) (hT : T ^ m = 0) :
+theorem exercise_8A_17 (T : V →ₗ[F] V) {m : ℕ} (hT : T ^ m = 0) :
     IsUnit (1 - T) ∧ Ring.inverse (1 - T) = ∑ i ∈ Finset.range m, T ^ i := by
   sorry
 
@@ -901,7 +901,7 @@ basis giving the form of 8.18(c). -/
 theorem exercise_8A_25 {𝕜 : Type*} [RCLike 𝕜] {E : Type*} [NormedAddCommGroup E]
     [InnerProductSpace 𝕜 E] [FiniteDimensional 𝕜 E] [Nontrivial E] (T : E →ₗ[𝕜] E)
     (hT : IsNilpotent T) :
-    ∃ (n : ℕ) (e : Fin n → E) (he : Orthonormal 𝕜 e) (hb : IsBasis 𝕜 e),
+    ∃ (n : ℕ) (e : Fin n → E) (_ : Orthonormal 𝕜 e) (hb : IsBasis 𝕜 e),
       IsUpperTriangular (matrixOf hb hb T) ∧ ∀ k, matrixOf hb hb T k k = 0 := by
   sorry
 
