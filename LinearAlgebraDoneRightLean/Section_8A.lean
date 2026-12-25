@@ -1527,15 +1527,55 @@ theorem exercise_8A_22 (T : (Fin 5 → ℂ) →ₗ[ℂ] (Fin 5 → ℂ))
 /-- The operator of 8A.23 — to be found. -/
 -- use 90deg rotation in xy, and zero in z direction
 -- T(x,y,z) = (-y, x, 0)
--- 0 is the only eigenvalue, but T^4 = T ≠ 0, hence not nilpotent.
-def T_8A_23 : (Fin 3 → ℝ) →ₗ[ℝ] (Fin 3 → ℝ) := sorry
+-- 0 is the only eigenvalue, but T^5 = T ≠ 0 (T^4 is the projection onto the xy-plane), hence not nilpotent.
+def T_8A_23 : (Fin 3 → ℝ) →ₗ[ℝ] (Fin 3 → ℝ) where
+  toFun v := ![-v 1, v 0, 0]
+  map_add' x y := by funext i; fin_cases i <;> simp; ring
+  map_smul' a x := by funext i; fin_cases i <;> simp
 
 /-- 8A.23 An operator on a real vector space whose only eigenvalue is {lit}`0`
 but which is not nilpotent. -/
 theorem exercise_8A_23 :
     HasEigenvalue T_8A_23 0 ∧ (∀ γ : ℝ, HasEigenvalue T_8A_23 γ → γ = 0) ∧
       ¬ IsNilpotent T_8A_23 := by
-  sorry
+  refine ⟨?_, ?_, ?_⟩
+  · -- e₃ is an eigenvector for 0
+    refine Module.End.hasEigenvalue_iff_exists.mpr ⟨![0, 0, 1], ?_, ?_⟩
+    · intro h; have := congrFun h 2; simp at this
+    · funext i; fin_cases i <;> simp [T_8A_23]
+  · -- T v = γ v forces γ v₂ = 0, and (1 + γ²) v₁ = 0, so v = 0 unless γ = 0
+    intro γ hγ
+    obtain ⟨v, hv, hTv⟩ := Module.End.hasEigenvalue_iff_exists.mp hγ
+    by_contra hγ0
+    have h0 := congrFun hTv 0
+    have h1 := congrFun hTv 1
+    have h2 := congrFun hTv 2
+    simp [T_8A_23] at h0 h1 h2
+    have hv2 : v 2 = 0 := h2.resolve_left hγ0
+    have hv1 : v 1 = 0 := by
+      have : (1 + γ ^ 2) * v 1 = 0 := by linear_combination -h0 - γ * h1
+      exact (mul_eq_zero.mp this).resolve_left (by positivity)
+    have hv0 : v 0 = 0 := by rw [hv1, mul_zero] at h1; exact h1
+    exact hv (funext fun i => by fin_cases i <;> simp [hv0, hv1, hv2])
+  · -- T^5 = T, so T^(4k+1) = T for all k; if T^k = 0 then T = T^(4k+1) = 0
+    have h5 : T_8A_23 ^ 5 = T_8A_23 := by
+      apply LinearMap.ext
+      intro v
+      funext i
+      fin_cases i <;> simp [pow_succ, Module.End.mul_apply, T_8A_23]
+    have hcyc : ∀ k, T_8A_23 ^ (4 * k + 1) = T_8A_23 := by
+      intro k
+      induction k with
+      | zero => simp
+      | succ k ih => rw [show 4 * (k + 1) + 1 = (4 * k + 1) + 4 by ring, pow_add, ih, ← pow_succ',
+          h5]
+    have hne : T_8A_23 ≠ 0 := by
+      intro h
+      have := congrFun (LinearMap.congr_fun h ![1, 0, 0]) 1
+      simp [T_8A_23] at this
+    rintro ⟨k, hk⟩
+    apply hne
+    rw [← hcyc k, show 4 * k + 1 = k + (3 * k + 1) by ring, pow_add, hk, zero_mul]
 
 /-! 8A.24 For each operator of Example 8.15, find a basis putting it into the
 form of 8.18(c). -/
